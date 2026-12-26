@@ -4913,13 +4913,11 @@ private:
                             ctx_tgt_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_RS ||
                             n_swa > 0);
 
-                    // With a single checkpoint slot on non-SWA hybrid/recurrent models, defer
-                    // checkpointing to exact prompt end (try_create_post_prefill_checkpoint) so
-                    // follow-up turns after <think>-stripping hit 100% of the prompt without
-                    // paying a redundant mid-prompt copy that prompt-end would immediately evict.
+                    // With one checkpoint on a non-SWA hybrid, never split a text prompt
+                    // for an intermediate snapshot. The prompt-end hook saves the only
+                    // checkpoint when caching is requested, and skips uncached requests.
                     if (do_checkpoint && n_swa == 0 && params_base.n_ctx_checkpoints == 1 &&
-                        slot.task->params.cache_prompt && !slot.task->tokens.has_media() &&
-                        !slot.prompt.tokens.has_media()) {
+                        !slot.task->tokens.has_media() && !slot.prompt.tokens.has_media()) {
                         do_checkpoint = false;
                     }
 

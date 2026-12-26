@@ -1608,6 +1608,13 @@ void llama_model_loader::init_mappings(bool prefetch, llama_mlocks * mlock_mmaps
     if (use_mmap) {
         mappings.reserve(files.size());
         mmaps_used.reserve(files.size());
+#ifdef _WIN32
+        // Qwen4 hashes into scattered rows of a multi-GiB table. Reading it
+        // sequentially evicts CPU experts before the first prompt. Preserve
+        // read-ahead on both sides when other weights share the same file.
+        const auto * ple = prefetch && get_arch() == LLM_ARCH_QWEN4EXP
+                ? get_weight("per_layer_token_embd.weight") : nullptr;
+#endif
         for (const auto & file : files) {
             bool is_numa = false;
 
@@ -1620,7 +1627,22 @@ void llama_model_loader::init_mappings(bool prefetch, llama_mlocks * mlock_mmaps
                 }
             }
 
-            std::unique_ptr<llama_mmap> mapping = std::make_unique<llama_mmap>(file.get(), prefetch ? -1 : 0, is_numa);
+            size_t prefix = prefetch ? file->size() : 0;
+#ifdef _WIN32
+            const bool has_ple = ple && ple->idx == mappings.size();
+            if (has_ple) {
+                prefix = ple->offs;
+            }
+#endif
+            auto mapping = std::make_unique<llama_mmap>(file.get(), prefix, is_numa);
+#ifdef _WIN32
+            if (has_ple) {
+                const size_t end = ple->offs + ggml_nbytes(ple->tensor);
+                if (end < mapping->size()) {
+                    llama_mmap::prefetch_range(static_cast<char *>(mapping->addr()) + end, mapping->size() - end);
+                }
+            }
+#endif
             mmaps_used.emplace_back(mapping->size(), 0);
             if (mlock_mmaps) {
                 std::unique_ptr<llama_mlock> mlock_mmap(new llama_mlock());
