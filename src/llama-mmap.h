@@ -56,6 +56,9 @@ struct llama_mmap {
     void * addr() const;
 
     void unmap_fragment(size_t first, size_t last);
+#ifdef _WIN32
+    static bool prefetch_range(void * data, size_t bytes);
+#endif
 
     static const bool SUPPORTED;
 

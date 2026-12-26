@@ -16,6 +16,22 @@ The defaults are port 1235, one inference slot, a 4096-token context, Flash Atte
 
 The listener accepts local IPv4 clients only. Other applications on this computer can access it without a key by default. The native executable supports `--api-key-file`. No model management UI, upstream proxy, or network listener for other devices is provided.
 
+### Qwen4 on an 8 GB Turing GPU
+
+For the two-shard Qwen4-35B-A3B UD-Q4_K_M quantization, put both original
+GGUF files in `models/Qwen4-35B-A3B-UD-Q4_K_M/` and run
+`.\scripts\serve-qwen4.ps1` from the project root. The model ID is
+`Qwen4-35B-A3B`. This launcher leaves the default model setting alone.
+
+The profile uses a 2,048-token context, six CPU threads and a 256-token
+microbatch. It places the first eight blocks' routed experts on the GPU and
+memory-maps the others on the CPU. This placement is specific to the tensor
+sizes in this quantization. Close GPU-heavy applications if VRAM is tight, or
+use `-CpuExpertLayers 35` to keep the first 35 blocks' experts on the CPU
+instead. The profile also accepts `-Port` and `-Context`. Longer contexts
+require additional memory. The first prompt can take longer while Windows
+reads expert weights from disk.
+
 ## Connect a client
 
 In another PowerShell window, discover the model and send a request.
