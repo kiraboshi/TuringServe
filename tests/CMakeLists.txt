@@ -1,0 +1,5 @@
+find_package(Threads REQUIRED)
+add_executable(test-backend-ops test-backend-ops.cpp)
+target_compile_features(test-backend-ops PRIVATE cxx_std_17)
+target_link_libraries(test-backend-ops PRIVATE llama-common Threads::Threads)
+add_test(NAME delta-net COMMAND test-backend-ops test -b CUDA0 -o GATED_DELTA_NET)

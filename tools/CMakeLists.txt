@@ -1,0 +1,5 @@
+find_package(Threads REQUIRED)
+llama_add_compile_flags()
+add_subdirectory(llama-bench)
+add_subdirectory(completion)
+add_subdirectory(mtmd EXCLUDE_FROM_ALL)
