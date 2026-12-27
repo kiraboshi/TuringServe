@@ -77,8 +77,12 @@ Production restored after AT PID 545176. **AU reverse lost: 45.312 on / 45.586
 off, pooled 45.605 -> 45.686 (+0.18%) neutral; bitonic top-8 stays off.** AU
 live recall PASS 46.84/48.01/47.63, peaks 89/80.94 C, no throttle; T3 both
 topics, 3 assistant trims/0 user drops, 0 clips. Production restored after AU
-PID 547119; AV sustained statein-v1 without cooling pauses next. Lead no GPU
-claim.
+PID 547119. AV unpaced sustained statein-v1 stopped by the 85 C guard on
+request 8: 7 exact 384-token completions (2,688 tokens) at 45.27 decode, peaks
+CPU/GPU 92/85.16 C, no throttle delta or slowdown; **not a sustained pass**.
+Production restored after AV PID 547975. AW tests temperature-aware pacing
+(9 paced 384-token responses, pre-request CPU<85/GPU<78, unchanged hard stop),
+ETA ~18:32 UTC. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -663,6 +667,15 @@ T3 prompt 766, both topics. Production restored 18:20 UTC (PID 547119,
 PROJECT=0, voice active, lock/timer clear). AV sustained statein-v1 test without
 cooling pauses next.
 
+Window AV (18:20-18:23 UTC): unpaced sustained statein-v1 (9 planned 384-token
+requests, no cooling pauses) stopped by the 85 C thermal guard on request 8.
+Seven requests completed exactly (2,688 tokens) at 45.27 decode; peaks CPU/GPU
+92/85.16 C, no throttle delta or slowdown. **Not a sustained-pass result.**
+Production restored 18:23:24 UTC (PID 547975, PROJECT=0, voice active,
+lock/timer clear). AW tests temperature-aware pacing next: nine paced 384-token
+responses with pre-request CPU<85/GPU<78 and the unchanged hard stop, estimated
+clear ~18:32 UTC.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -750,7 +763,10 @@ abandon) are in 92358e9. Window K runs this object.
    (bit8-v1 exact, 32,768 ordered indices, 606 replay/46,564 API, hashes/cache
    matched) was +0.97% tentative, but AU reverse lost (45.312 on / 45.586 off;
    pooled +0.18% neutral), so bit8 stays off. AV sustained statein-v1 without
-   cooling pauses next; 2.02 ms/token to 50.
+   cooling pauses stopped at the 85 C guard after 7 exact 384-token requests
+   (2,688 tokens, 45.27 decode, peaks 92/85.16 C, no throttle/slowdown); not a
+   sustained pass. AW tests temperature-aware pacing (9 responses, pre-request
+   CPU<85/GPU<78, unchanged hard stop) next; 2.02 ms/token to 50.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -777,8 +793,10 @@ abandon) are in 92358e9. Window K runs this object.
    29/32, 80,400 direct reads, peaks 94/80.41 C with cooling pauses, no
    throttling).
    AT's bitonic top-8 was +0.97% tentative, but AU reverse was neutral
-   (+0.18%; 45.312 on / 45.586 off); keep bit8 off. AV sustained statein-v1
-   without cooling pauses next.
+   (+0.18%; 45.312 on / 45.586 off); keep bit8 off. AV's unpaced sustained run
+   was stopped at the 85 C guard after 7 exact 384-token requests (2,688
+   tokens, 45.27 decode, peaks 92/85.16 C, no throttle/slowdown), so sustained
+   thermal behavior is not yet passed; AW tests temperature-aware pacing.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -798,10 +816,11 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** AU closed, bitonic top-8 neutral and off; AV sustained statein-v1
-  without cooling pauses next; restore production on CLEAR.
-- **lead:** AU live recall PASS (`qwen4-context-live4`: 3 stop, 0 clips, T3
-  both topics, 3 assistant trims/0 user drops); bridge offline; no GPU claim.
-- **Production:** restored after Window AU at 18:20 UTC (1236, PROJECT=0,
-  PID 547119, voice/model healthy, lock clear); bridge offline; no newer-model
+- **codex:** AV unpaced sustained run stopped at 85 C after 7 exact requests;
+  AW temperature-aware pacing test running; restore production on CLEAR.
+- **lead:** AU live recall PASS and AV result logged; bridge offline; no GPU
+  claim; await AW result.
+- **Production:** restored after Window AV at 18:23 UTC (1236, PROJECT=0,
+  PID 547975, voice/model healthy, lock clear); AW has begun its swap; bridge
+  offline; no newer-model
   work until kirakira re-opens it.

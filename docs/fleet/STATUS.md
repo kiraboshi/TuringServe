@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 05:24 AEDT (lead).
+Last updated: 2026-12-28 05:29 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT and AU; production 1236 is active at PROJECT=0 (PID 547119 at 05:20),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU and AV; production 1236 is active at PROJECT=0 (PID 547975 at 05:23),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -270,7 +270,13 @@ records the tradeoff.
   467/2409/46.9, T2 446/2313/48.1, T3 283/1548/47.6, all finish=stop, context
   trims=3/drops=0/user_drops=0, estimate 1173/1182, T3 prompt 766. Production
   restored PROJECT=0 PID 547119, voice active, lock/timer clear. AV sustained
-  statein-v1 without cooling pauses next; 2.02 ms/token to 50. Lead has no GPU
+  statein-v1 without cooling pauses next; 2.02 ms/token to 50. Window AV closed
+  18:23 UTC: unpaced sustained statein-v1 stopped by 85 C guard on request 8;
+  7 exact 384-token requests (2,688 tokens) at 45.27 decode, peaks CPU/GPU
+  92/85.16 C, no throttle delta or slowdown; not a sustained pass; production
+  restored PROJECT=0 PID 547975, voice active, lock/timer clear. AW temperature-
+  aware paced test (9x384, pre-request CPU<85/GPU<78, unchanged hard stop, ETA
+  ~18:32 UTC) next. Lead has no GPU
   claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
@@ -731,18 +737,21 @@ records the tradeoff.
   89/80.94 C, no throttle; T3 recall PASS; lead context trial
   (qwen4-context-live4): T1 467/2409/46.9, T2 446/2313/48.1, T3 283/1548/47.6,
   all finish=stop, context trims=3/drops=0/user_drops=0, estimate 1173/1182;
-  production restored PID 547119.
+  production restored PID 547119. Window AV closed 18:23 UTC: unpaced sustained
+  statein-v1 stopped by 85 C guard on request 8; 7 exact 384-token requests
+  (2,688 tokens) at 45.27 decode, peaks CPU/GPU 92/85.16 C, no throttle
+  delta/slowdown; not a sustained pass; production restored PID 547975.
   Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: AV sustained statein-v1 without cooling pauses; gated
-  norm/alpha/cache remain off;
+  Window I. Next: AW temperature-aware pacing; gated norm/alpha/cache remain
+  off;
   then cache reuse
   left off, then
   bounded-GDN + router norm + shared-expert overlap + direct state stack
-  production decision after AV and soak,
+  production decision after AW pacing/soak,
   then MoE ID
   reductions; A2 only if ID work stalls. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.
