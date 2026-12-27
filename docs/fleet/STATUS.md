@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 07:25 AEDT (lead).
+Last updated: 2026-12-28 07:36 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ, BA, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK, BL, BM, BN, BO and BP; production 1236 is active at PROJECT=0 (PID 578813 at 07:20),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ, BA, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK, BL, BM, BN, BO, BP and BQ; production 1236 is active at PROJECT=0 (PID 582445 at 07:28),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -377,6 +377,14 @@ records the tradeoff.
   578813, voice active, timer/lock clear. New speed-confirmed best 47.361 (1.11
   ms/token to 50), quality pending. BQ nine 384-token bursts >=45 s apart at
   92/81 guards, then frozen quality, then lead fresh-room live recall (around
+  20:39 UTC).
+  Window BQ closed 20:28 UTC: nine spaced 384-token bursts all exact, avg
+  44.214 decode, wall 9.051 s including pauses over 381.84 s, peaks 86/76.19 C,
+  no thermal flag; last three 41.07/40.06/41.03; free-VRAM sample fell ~763 ->
+  ~586 MiB from request six, no causal conclusion; production restored PID
+  582445, voice active, timer/lock clear. 47.361 remains a short-run figure.
+  BR/BS deferred under HOLD: desktop GPU 18-36% busy, free 4339 vs 4495 MiB,
+  desktop left undisturbed; lead waits explicit HANDOFF (may move later than
   20:39 UTC).
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
@@ -910,12 +918,18 @@ records the tradeoff.
   Window BP closed 20:20 UTC: paired DMA confirmed; reverse 47.385 on / 47.076
   off; pooled 47.361 vs 47.101 (+0.55%), all exact; production restored PID
   578813. New speed-confirmed best 47.361 (quality pending).
+  Window BQ closed 20:28 UTC: nine spaced 384-token bursts all exact, avg
+  44.214 decode, wall 9.051 s including pauses over 381.84 s, peaks 86/76.19 C,
+  no thermal flag; last three 41.07/40.06/41.03; free-VRAM sample fell ~763 ->
+  ~586 MiB from request six, no causal conclusion; production restored PID
+  582445. 47.361 remains a short-run figure.
   Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: BQ nine-burst cadence + frozen quality + fresh live recall;
+  Window I. Next: BR/BS deferred until desktop idle; lead fresh live recall
+  after explicit HANDOFF; gated
   gated
   norm/alpha/cache remain off;
   then cache reuse

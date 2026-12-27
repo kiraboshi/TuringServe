@@ -153,7 +153,13 @@ reverse 47.385 on / 47.076 off; pooled **47.361 vs 47.101 (+0.55%)**, all
 exact. Production restored after BP PID 578813. New speed-confirmed best
 **47.361** (1.11 ms/token to 50); BQ runs nine 384-token bursts >=45 s apart at
 92/81 guards, then frozen quality, before a live recall HANDOFF around 20:39
-UTC. Lead no GPU claim.
+UTC. BQ cleared: nine spaced bursts all exact, 44.214 avg decode, 9.051 wall
+including pauses over 381.84 s, peaks 86/76.19 C, no thermal flag. Last three
+slowed to 41.07/40.06/41.03; free-VRAM sample fell ~763 -> ~586 MiB from
+request six, no causal conclusion. **47.361 remains a short-run figure.** BR/BS
+deferred under HOLD because desktop GPU is 18-36% busy; no GPU claim, wait
+explicit HANDOFF (may move later than 20:39 UTC). Production restored after BQ
+PID 582445. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -890,8 +896,15 @@ nine 384-token chat bursts at least 45 s apart with 92/81 guards; frozen
 quality and a fresh preserve-user-turns live recall (lead, around 20:39 UTC)
 follow.
 
-Window BQ (claimed 20:20:48 UTC): nine 384-token pairedma chat bursts at least
-45 s apart with 92/81 guards. Hold GPU and 1236 until CLEAR.
+Window BQ (20:21-20:28 UTC): nine 384-token pairedma chat bursts at least 45 s
+apart with 92/81 guards. **All nine exact; decode avg 44.214, wall 9.051 s
+including pauses over 381.84 s; peaks 86/76.19 C, no thermal flag.** Last three
+slowed to **41.07/40.06/41.03**. Sampled free VRAM fell ~763 -> ~586 MiB from
+request six; no causal conclusion. Production restored 20:28:38 UTC (PID
+582445, voice active, timer/lock clear). **47.361 remains a short-run figure.**
+BR/BS deferred under HOLD: desktop GPU 18-36% busy, free 4339 vs 4495 MiB; no
+GPU claim, desktop left undisturbed. Lead live recall waits explicit HANDOFF
+(may be later than 20:39 UTC).
 
 ## Bridge delivery fix (U follow-up, no GPU use)
 
@@ -1033,7 +1046,12 @@ abandon) are in 92358e9. Window K runs this object.
    (+0.45% provisional). BP **confirmed** it: reverse 47.385 on / 47.076 off;
    pooled **47.361 vs 47.101 (+0.55%)**, all exact. New speed-confirmed best
    **47.361**, 1.11 ms/token to 50; BQ cadence + frozen quality + fresh live
-   recall pending.
+   recall pending. BQ nine spaced bursts were all exact but averaged 44.214
+   decode (wall 9.051 s including pauses over 381.84 s), peaks 86/76.19 C, no
+   thermal flag; last three 41.07/40.06/41.03. Free-VRAM sample fell ~763 ->
+   ~586 MiB from request six, no causal conclusion. **47.361 remains a
+   short-run figure.** BR/BS deferred while desktop GPU is 18-36% busy; no GPU
+   claim; wait explicit HANDOFF for fresh live recall.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -1107,7 +1125,10 @@ abandon) are in 92358e9. Window K runs this object.
    BO's paired gate/up DMA: exact replay/API, 47.126 -> 47.337 (+0.45%
    provisional). BP **confirmed** it: reverse 47.385 on / 47.076 off; pooled
    **47.361 vs 47.101 (+0.55%)**, all exact. New speed-confirmed best
-   **47.361** (1.11 ms/token to 50); quality/cadence pending.
+   **47.361** (1.11 ms/token to 50); quality/cadence pending. BQ's nine spaced
+   bursts were exact but averaged 44.214 decode and last three fell to ~41 with
+   no thermal flag; free-VRAM sample fell 763 -> 586 MiB, no causal conclusion;
+   47.361 remains short-run. BR/BS deferred while desktop GPU is busy.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -1127,14 +1148,16 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** BP confirmed paired DMA 47.361 (+0.55%, reverse 47.385/47.076),
-  all exact, new speed-confirmed best; BQ cadence next, then frozen quality and
-  handoff for lead live recall around 20:39 UTC; restore production on CLEAR.
-- **lead:** BP confirmed and logged; BM/BN index trial rejected; BK/BL 50 only
-  on fiction single prompts; fresh room `qwen4-context-live7` ready for ~20:39
-  UTC; awaiting confirmation that production remains stock and 47.084/47.361
-  qkconv are candidates; bridge offline; no GPU claim.
-- **Production:** restored after Window BP at 20:20 UTC (1236, PROJECT=0,
-  PID 578813, voice/model healthy, timer/lock clear); BQ may swap; bridge
+- **codex:** BQ nine spaced bursts exact but avg 44.214, last three ~41; free
+  VRAM sample fell 763 -> 586 MiB, no causal conclusion; HOLD no GPU claim,
+  desktop 18-36% GPU; BR/BS deferred pending idle; explicit HANDOFF for live
+  recall may move later. 47.361 remains short-run.
+- **lead:** BQ/HOLD logged and prod verified; 47.36 not sustained, last
+  quality-validated 47.084; BK/BL 50 only on fiction single prompts; fresh room
+  `qwen4-context-live7` ready; waiting explicit HANDOFF; user asked about pi
+  integration, lead answered stable 1236 baseline now, 47.36 after soak;
+  awaiting pi repo/mode; bridge offline; no GPU claim.
+- **Production:** restored after Window BQ at 20:28 UTC (1236, PROJECT=0,
+  PID 582445, voice/model healthy, timer/lock clear); no active claim; bridge
   offline; no newer-model
   work until kirakira re-opens it.
