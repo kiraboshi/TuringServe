@@ -5,6 +5,7 @@
 #include "ggml-cuda/allreduce.cuh"
 #include "ggml-cuda/common.cuh"
 #include "ggml-cuda/dsv4_hc.cuh"
+#include "ggml-cuda/q4_hc_fuse2.cuh"
 #include "ggml-cuda/sm75_q4_0.cuh"
 #include "ggml-cuda/acc.cuh"
 #include "ggml-cuda/add-id.cuh"
@@ -4381,6 +4382,101 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph 
         const char * v = std::getenv("TURINGSERVE_Q4_HC_FUSE");
         return v && std::strcmp(v, "1") == 0;
     }();
+    static const bool q4_hc_fuse2 = [] {
+        const char * v = std::getenv("TURINGSERVE_Q4_HC_FUSE2");
+        return v && std::strcmp(v, "1") == 0;
+    }();
+    static ggml_cuda_q4_hc_fuse2_stats q4_hc_fuse2_stats;
+
+    if (q4_hc_fuse2 && node->op == GGML_OP_MUL && i + 16 <= cgraph->n_nodes) {
+        const ggml_tensor * mulw = node;
+        const ggml_tensor * e_in = mulw->src[0];
+        const ggml_tensor * w    = mulw->src[1];
+        const int64_t D = mulw->ne[0];
+        const int64_t T = mulw->ne[1];
+        if (e_in && w &&
+            mulw->type == GGML_TYPE_F32 && e_in->type == GGML_TYPE_F32 && w->type == GGML_TYPE_F32 &&
+            D > 0 && T > 0 && T <= 65535 &&
+            mulw->ne[2] == T && mulw->ne[3] == 1 &&
+            e_in->ne[0] == D && e_in->ne[1] == 8 && e_in->ne[2] == T && e_in->ne[3] == 1 &&
+            w->ne[0] == 1 && w->ne[1] == 8 && w->ne[2] == T && w->ne[3] == 1 &&
+            e_in->nb[0] % sizeof(float) == 0 && e_in->nb[1] % sizeof(float) == 0 && e_in->nb[2] % sizeof(float) == 0 &&
+            w->nb[1] % sizeof(float) == 0 && w->nb[2] % sizeof(float) == 0) {
+            bool views_ok = true;
+            for (int v = 0; v < 8; ++v) {
+                const ggml_tensor * vw = cgraph->nodes[i + 1 + v];
+                if (vw->op != GGML_OP_VIEW || vw->type != GGML_TYPE_F32 ||
+                    vw->src[0] != mulw || vw->view_src != mulw ||
+                    vw->ne[0] != D || vw->ne[1] != T || vw->ne[2] != 1 || vw->ne[3] != 1 ||
+                    vw->data != (const char *) mulw->data + (size_t) v * mulw->nb[1] ||
+                    vw->nb[0] != mulw->nb[0] || vw->nb[1] != mulw->nb[2]) {
+                    views_ok = false;
+                    break;
+                }
+            }
+            bool adds_ok = true;
+            for (int k = 1; k < 8 && views_ok; ++k) {
+                const ggml_tensor * ad = cgraph->nodes[i + 8 + k];
+                if (ad->op != GGML_OP_ADD || ad->type != GGML_TYPE_F32 ||
+                    ad->ne[0] != D || ad->ne[1] != T || ad->ne[2] != 1 || ad->ne[3] != 1 ||
+                    ad->src[0] != cgraph->nodes[i + 7 + k] || ad->src[1] != cgraph->nodes[i + 1 + k]) {
+                    adds_ok = false;
+                }
+            }
+            if (views_ok && adds_ok) {
+                if (i + 18 <= cgraph->n_nodes) {
+                    ggml_tensor * smul = cgraph->nodes[i + 16];
+                    ggml_tensor * end  = cgraph->nodes[i + 17];
+                    const int out_nodes[] = { i + 17 };
+                    if (smul->op == GGML_OP_MUL && end->op == GGML_OP_ADD &&
+                        smul->type == GGML_TYPE_F32 && end->type == GGML_TYPE_F32 &&
+                        smul->ne[0] == D && smul->ne[1] == T && smul->ne[2] == 1 && smul->ne[3] == 1 &&
+                        end->ne[0] == D && end->ne[1] == T && end->ne[2] == 1 && end->ne[3] == 1 &&
+                        ggml_is_contiguous(end) &&
+                        smul->src[0] && smul->src[1] &&
+                        smul->src[0]->type == GGML_TYPE_F32 && smul->src[1]->type == GGML_TYPE_F32 &&
+                        smul->src[0]->ne[0] == D && smul->src[0]->ne[1] == T && smul->src[0]->ne[2] == 1 &&
+                        smul->src[0]->nb[0] % sizeof(float) == 0 && smul->src[0]->nb[1] % sizeof(float) == 0 &&
+                        smul->src[1]->ne[0] == 1 && smul->src[1]->ne[3] == 1 &&
+                        ((smul->src[1]->ne[1] == T && smul->src[1]->ne[2] == 1) ||
+                         (smul->src[1]->ne[1] == 1 && smul->src[1]->ne[2] == T)) &&
+                        smul->src[1]->nb[1] % sizeof(float) == 0 && smul->src[1]->nb[2] % sizeof(float) == 0 &&
+                        end->src[0] == cgraph->nodes[i + 15] && end->src[1] == smul &&
+                        ggml_can_fuse_subgraph(cgraph, i, {
+                            GGML_OP_MUL,
+                            GGML_OP_VIEW, GGML_OP_VIEW, GGML_OP_VIEW, GGML_OP_VIEW,
+                            GGML_OP_VIEW, GGML_OP_VIEW, GGML_OP_VIEW, GGML_OP_VIEW,
+                            GGML_OP_ADD, GGML_OP_ADD, GGML_OP_ADD, GGML_OP_ADD,
+                            GGML_OP_ADD, GGML_OP_ADD, GGML_OP_ADD,
+                            GGML_OP_MUL, GGML_OP_ADD }, { i + 17 }) &&
+                        ggml_cuda_check_fusion_memory_ranges(cgraph, i, 18, out_nodes, 1)) {
+                        ggml_cuda_op_q4_moe_wsum(*cuda_ctx, mulw, smul, end);
+                        q4_hc_fuse2_stats.moe_wsum_shexp.fetch_add(1, std::memory_order_relaxed);
+                        return 17;
+                    }
+                }
+                {
+                    ggml_tensor * end = cgraph->nodes[i + 15];
+                    const int out_nodes[] = { i + 15 };
+                    if (end->type == GGML_TYPE_F32 &&
+                        end->ne[0] == D && end->ne[1] == T && end->ne[2] == 1 && end->ne[3] == 1 &&
+                        ggml_is_contiguous(end) &&
+                        ggml_can_fuse_subgraph(cgraph, i, {
+                            GGML_OP_MUL,
+                            GGML_OP_VIEW, GGML_OP_VIEW, GGML_OP_VIEW, GGML_OP_VIEW,
+                            GGML_OP_VIEW, GGML_OP_VIEW, GGML_OP_VIEW, GGML_OP_VIEW,
+                            GGML_OP_ADD, GGML_OP_ADD, GGML_OP_ADD, GGML_OP_ADD,
+                            GGML_OP_ADD, GGML_OP_ADD, GGML_OP_ADD }, { i + 15 }) &&
+                        ggml_cuda_check_fusion_memory_ranges(cgraph, i, 16, out_nodes, 1)) {
+                        ggml_cuda_op_q4_moe_wsum(*cuda_ctx, mulw, nullptr, end);
+                        q4_hc_fuse2_stats.moe_wsum.fetch_add(1, std::memory_order_relaxed);
+                        return 15;
+                    }
+                }
+            }
+        }
+    }
+
     if (!q4_hc_fuse) {
         return 0;
     }
