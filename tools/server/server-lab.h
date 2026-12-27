@@ -60,7 +60,12 @@ struct server_lab_exec_result {
     json        body;
 };
 
-// JSON conversion helpers (also unit-tested standalone)
+// JSON conversion helpers (also unit-tested standalone).
+// Validation failures throw std::invalid_argument (mapped to HTTP 400 by server_lab_execute);
+// nlohmann::json type/out_of_range errors are also surfaced for malformed field types.
+// Caps: 4096 total intervention rules per request (4096 after merge), 65536 indices/values
+// per rule, 1024 direction entries with rank <= 1024 and inner dim == n_embd > 0,
+// 4096 probe layer indices, raw_dim_limit clamped to [0, 65536], 4096 sweep trials.
 llama_lab_intervention_spec server_lab_parse_interventions(const json & j);
 json                        server_lab_interventions_to_json(const llama_lab_intervention_spec & spec);
 

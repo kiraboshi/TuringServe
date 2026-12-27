@@ -20,6 +20,17 @@
 
 namespace {
 
+// Defensive caps for user-supplied lab JSON (see server-lab.h).
+constexpr size_t  k_max_intervention_rules = 4096;
+constexpr size_t  k_max_indices_per_rule   = 65536;
+constexpr size_t  k_max_direction_entries  = 1024;
+constexpr size_t  k_max_direction_rank     = 1024;
+constexpr size_t  k_max_probe_layers       = 4096;
+constexpr int32_t k_max_raw_dim_limit      = 65536;
+constexpr size_t  k_max_sweep_trials       = 4096;
+constexpr size_t  k_max_prompt_tokens      = 1048576;
+constexpr size_t  k_max_prompt_messages    = 65536;
+
 static std::string sanitize_utf8_token(const std::string & raw) {
     const size_t valid_len = validate_utf8(raw);
     if (valid_len == raw.size()) {
@@ -69,10 +80,18 @@ static llama_tokens resolve_prompt_tokens(
     }
 
     if (payload.contains("tokens") && payload["tokens"].is_array()) {
+        if (payload["tokens"].size() > k_max_prompt_tokens) {
+            throw std::invalid_argument("'tokens' array exceeds maximum prompt token count");
+        }
+        const int32_t n_vocab = llama_vocab_n_tokens(vocab);
         llama_tokens toks;
         toks.reserve(payload["tokens"].size());
         for (const auto & item : payload["tokens"]) {
-            toks.push_back(item.get<llama_token>());
+            const llama_token t = item.get<llama_token>();
+            if (t < 0 || t >= n_vocab) {
+                throw std::invalid_argument("Token id in 'tokens' is out of vocabulary range");
+            }
+            toks.push_back(t);
         }
         out_formatted_prompt.clear();
         for (llama_token t : toks) {
@@ -87,6 +106,9 @@ static llama_tokens resolve_prompt_tokens(
     }
 
     if (payload.contains("messages") && payload["messages"].is_array()) {
+        if (payload["messages"].size() > k_max_prompt_messages) {
+            throw std::invalid_argument("'messages' array exceeds maximum message count");
+        }
         if (chat_params && chat_params->tmpls) {
             common_chat_templates_inputs inputs;
             inputs.use_jinja        = chat_params->use_jinja;
@@ -727,13 +749,25 @@ llama_lab_intervention_spec server_lab_parse_interventions(const json & j) {
     }
     llama_lab_intervention_spec spec;
 
+    size_t rule_count = 0;
+    auto count_rules = [&](size_t n) {
+        if (n > k_max_intervention_rules - rule_count) {
+            throw std::invalid_argument("Intervention rules exceed maximum of 4096 total rules across neurons/heads/experts");
+        }
+        rule_count += n;
+    };
+
     if (j.contains("neurons") && j["neurons"].is_array()) {
+        count_rules(j["neurons"].size());
         for (const auto & item : j["neurons"]) {
             if (!item.is_object()) {
                 throw std::invalid_argument("Each entry in 'neurons' must be an object");
             }
             llama_lab_neuron_rule r;
             r.layer = item.at("layer").get<int32_t>();
+            if (r.layer < 0) {
+                throw std::invalid_argument("Neuron rule 'layer' must be non-negative");
+            }
             const std::string site_str = item.value("site", "residual_post_ffn");
             if (!llama_lab_site_from_name(site_str, r.site)) {
                 throw std::invalid_argument("Unknown neuron hook site: " + site_str);
@@ -743,30 +777,61 @@ llama_lab_intervention_spec server_lab_parse_interventions(const json & j) {
                 throw std::invalid_argument("Unknown neuron op: " + op_str);
             }
             if (item.contains("indices") && item["indices"].is_array()) {
+                if (item["indices"].size() > k_max_indices_per_rule) {
+                    throw std::invalid_argument("Neuron rule 'indices' exceeds maximum of 65536 entries");
+                }
                 for (const auto & idx : item["indices"]) {
-                    r.indices.push_back(idx.get<int32_t>());
+                    const int32_t v = idx.get<int32_t>();
+                    if (v < 0) {
+                        throw std::invalid_argument("Neuron rule 'indices' entries must be non-negative");
+                    }
+                    r.indices.push_back(v);
                 }
             }
             r.value = item.value("value", 0.0f);
+            if (!std::isfinite(r.value)) {
+                throw std::invalid_argument("Neuron rule 'value' must be finite");
+            }
             if (item.contains("values") && item["values"].is_array()) {
-                for (const auto & v : item["values"]) {
-                    r.values.push_back(v.get<float>());
+                if (item["values"].size() > k_max_indices_per_rule) {
+                    throw std::invalid_argument("Neuron rule 'values' exceeds maximum of 65536 entries");
                 }
+                for (const auto & v : item["values"]) {
+                    const float f = v.get<float>();
+                    if (!std::isfinite(f)) {
+                        throw std::invalid_argument("Neuron rule 'values' entries must be finite");
+                    }
+                    r.values.push_back(f);
+                }
+            }
+            if (!r.values.empty() && r.values.size() != r.indices.size()) {
+                throw std::invalid_argument("Neuron rule 'values' length must match 'indices' length");
             }
             spec.neurons.push_back(std::move(r));
         }
     }
 
     if (j.contains("heads") && j["heads"].is_array()) {
+        count_rules(j["heads"].size());
         for (const auto & item : j["heads"]) {
             if (!item.is_object()) {
                 throw std::invalid_argument("Each entry in 'heads' must be an object");
             }
             llama_lab_head_rule r;
             r.layer = item.at("layer").get<int32_t>();
+            if (r.layer < 0) {
+                throw std::invalid_argument("Head rule 'layer' must be non-negative");
+            }
             if (item.contains("heads") && item["heads"].is_array()) {
+                if (item["heads"].size() > k_max_indices_per_rule) {
+                    throw std::invalid_argument("Head rule 'heads' exceeds maximum of 65536 entries");
+                }
                 for (const auto & h : item["heads"]) {
-                    r.heads.push_back(h.get<int32_t>());
+                    const int32_t v = h.get<int32_t>();
+                    if (v < 0) {
+                        throw std::invalid_argument("Head rule 'heads' entries must be non-negative");
+                    }
+                    r.heads.push_back(v);
                 }
             }
             const std::string op_str = item.value("op", "zero");
@@ -775,27 +840,44 @@ llama_lab_intervention_spec server_lab_parse_interventions(const json & j) {
             } else {
                 r.scale = item.value("scale", item.value("value", 0.0f));
             }
+            if (!std::isfinite(r.scale)) {
+                throw std::invalid_argument("Head rule 'scale' must be finite");
+            }
             spec.heads.push_back(std::move(r));
         }
     }
 
     if (j.contains("experts") && j["experts"].is_array()) {
+        count_rules(j["experts"].size());
         for (const auto & item : j["experts"]) {
             if (!item.is_object()) {
                 throw std::invalid_argument("Each entry in 'experts' must be an object");
             }
             llama_lab_moe_rule r;
             r.layer = item.at("layer").get<int32_t>();
+            if (r.layer < 0) {
+                throw std::invalid_argument("Expert rule 'layer' must be non-negative");
+            }
             const std::string op_str = item.value("op", "disable");
             if (!llama_lab_moe_op_from_name(op_str, r.op)) {
                 throw std::invalid_argument("Unknown MoE expert op: " + op_str);
             }
             if (item.contains("experts") && item["experts"].is_array()) {
+                if (item["experts"].size() > k_max_indices_per_rule) {
+                    throw std::invalid_argument("Expert rule 'experts' exceeds maximum of 65536 entries");
+                }
                 for (const auto & e : item["experts"]) {
-                    r.experts.push_back(e.get<int32_t>());
+                    const int32_t v = e.get<int32_t>();
+                    if (v < 0) {
+                        throw std::invalid_argument("Expert rule 'experts' entries must be non-negative");
+                    }
+                    r.experts.push_back(v);
                 }
             }
             r.value = item.value("value", 0.0f);
+            if (!std::isfinite(r.value)) {
+                throw std::invalid_argument("Expert rule 'value' must be finite");
+            }
             spec.experts.push_back(std::move(r));
         }
     }
@@ -852,6 +934,12 @@ std::vector<llama_residual_proj_spec_entry> server_lab_parse_direction_entries(
     if (!j_entries.is_array()) {
         throw std::invalid_argument("'entries' must be an array");
     }
+    if (n_embd <= 0) {
+        throw std::invalid_argument("Direction n_embd must be positive");
+    }
+    if (j_entries.size() > k_max_direction_entries) {
+        throw std::invalid_argument("'entries' exceeds maximum of 1024 direction entries");
+    }
     std::vector<llama_residual_proj_spec_entry> out;
     out.reserve(j_entries.size());
 
@@ -861,7 +949,13 @@ std::vector<llama_residual_proj_spec_entry> server_lab_parse_direction_entries(
         }
         llama_residual_proj_spec_entry e;
         e.layer          = item.at("layer").get<int32_t>();
+        if (e.layer < 0) {
+            throw std::invalid_argument("Direction entry 'layer' must be non-negative");
+        }
         e.strength       = item.value("strength", 1.0f);
+        if (!std::isfinite(e.strength)) {
+            throw std::invalid_argument("Direction entry 'strength' must be finite");
+        }
         e.orthonormalize = item.value("orthonormalize", true);
 
         const std::string sub = item.value("sublayer", "both");
@@ -881,23 +975,34 @@ std::vector<llama_residual_proj_spec_entry> server_lab_parse_direction_entries(
         const auto & vecs = item["vectors"];
         // Accept either a single vector [float, ...] or a list of basis vectors [[float, ...], ...]
         if (vecs[0].is_number()) {
-            if ((int32_t) vecs.size() != n_embd) {
+            if (vecs.size() != static_cast<size_t>(n_embd)) {
                 throw std::invalid_argument("Direction vector length must equal model n_embd (" + std::to_string(n_embd) + ")");
             }
             e.rank = 1;
             e.basis_row_major.reserve((size_t) n_embd);
             for (const auto & v : vecs) {
-                e.basis_row_major.push_back(v.get<float>());
+                const float f = v.get<float>();
+                if (!std::isfinite(f)) {
+                    throw std::invalid_argument("Direction vector elements must be finite");
+                }
+                e.basis_row_major.push_back(f);
             }
         } else {
+            if (vecs.size() > k_max_direction_rank) {
+                throw std::invalid_argument("Direction basis rank exceeds maximum of 1024 vectors");
+            }
             e.rank = (int32_t) vecs.size();
             e.basis_row_major.reserve((size_t) e.rank * (size_t) n_embd);
             for (const auto & row : vecs) {
-                if (!row.is_array() || (int32_t) row.size() != n_embd) {
+                if (!row.is_array() || row.size() != static_cast<size_t>(n_embd)) {
                     throw std::invalid_argument("Each direction vector must have length n_embd (" + std::to_string(n_embd) + ")");
                 }
                 for (const auto & v : row) {
-                    e.basis_row_major.push_back(v.get<float>());
+                    const float f = v.get<float>();
+                    if (!std::isfinite(f)) {
+                        throw std::invalid_argument("Direction vector elements must be finite");
+                    }
+                    e.basis_row_major.push_back(f);
                 }
             }
         }
@@ -919,12 +1024,19 @@ llama_neuron_probe_config server_lab_parse_probe_config(const json & j) {
     cfg.capture_moe_router  = j.value("capture_moe_router", false);
     cfg.top_k_neurons       = std::clamp(j.value("top_k_neurons", 16), 0, 256);
     cfg.return_raw_residual = j.value("return_raw_residual", false);
-    cfg.raw_dim_limit       = std::max(0, j.value("raw_dim_limit", 0));
+    cfg.raw_dim_limit       = std::clamp(j.value("raw_dim_limit", 0), 0, k_max_raw_dim_limit);
     cfg.logit_lens_top_k    = std::clamp(j.value("logit_lens_top_k", 0), 0, 64);
 
     if (j.contains("layers") && j["layers"].is_array()) {
+        if (j["layers"].size() > k_max_probe_layers) {
+            throw std::invalid_argument("Probe 'layers' exceeds maximum of 4096 entries");
+        }
         for (const auto & l : j["layers"]) {
-            cfg.layers.push_back(l.get<int32_t>());
+            const int32_t layer = l.get<int32_t>();
+            if (layer < 0) {
+                throw std::invalid_argument("Probe 'layers' entries must be non-negative");
+            }
+            cfg.layers.push_back(layer);
         }
     }
     return cfg;
@@ -955,10 +1067,11 @@ bool server_lab_detect_degeneracy_loop(
     // 2. Periodic n-gram cycle of length k in [2..8] repeated max_ngram_repeats times at tail
     if (max_ngram_repeats > 1) {
         for (int32_t k = 2; k <= 8; ++k) {
-            const int32_t span = k * max_ngram_repeats;
-            if (n < span) {
+            const int64_t span64 = static_cast<int64_t>(k) * max_ngram_repeats;
+            if (span64 > n) {
                 continue;
             }
+            const int32_t span = static_cast<int32_t>(span64);
             bool cycle = true;
             for (int32_t i = 0; i < span - k; ++i) {
                 if (tokens[(size_t) (n - 1 - i)] != tokens[(size_t) (n - 1 - i - k)]) {
@@ -1093,6 +1206,9 @@ server_lab_exec_result server_lab_execute(
                         prev_spec.experts.insert(prev_spec.experts.end(), next_spec.experts.begin(), next_spec.experts.end());
                         next_spec = std::move(prev_spec);
                     }
+                    if (next_spec.neurons.size() + next_spec.heads.size() + next_spec.experts.size() > k_max_intervention_rules) {
+                        throw std::invalid_argument("Merged intervention rules exceed maximum of 4096 total rules");
+                    }
                 } else if (mode != "replace") {
                     throw std::invalid_argument("Invalid mode '" + mode + "' (expected 'replace' or 'merge')");
                 }
@@ -1149,7 +1265,7 @@ server_lab_exec_result server_lab_execute(
                 pcfg.enabled = true;
 
                 const int32_t logits_top_k = std::clamp(payload.value("logits_top_k", 10), 1, 64);
-                const int64_t timeout_ms   = std::clamp<int64_t>(payload.value("timeout_ms", 30000), 500, 300000);
+                const int64_t timeout_ms   = std::clamp<int64_t>(payload.value("timeout_ms", int64_t{30000}), 500, 300000);
                 const bool    has_inline   = payload.contains("interventions") || payload.contains("directions");
                 const bool    auto_restore = payload.value("auto_restore", true);
                 const bool    use_scratch  = can_use_scratch_context(ectx, payload, tokens.size(), 0);
@@ -1206,13 +1322,17 @@ server_lab_exec_result server_lab_execute(
                         payload, ectx.vocab, ectx.chat_params, formatted_prompt);
 
                 const int32_t max_tokens       = std::clamp(payload.value("max_tokens", 64), 0, 1024);
-                const float   temperature      = std::max(0.0f, payload.value("temperature", 0.0f));
+                const float   temp_raw         = payload.value("temperature", 0.0f);
+                if (!std::isfinite(temp_raw)) {
+                    throw std::invalid_argument("'temperature' must be finite");
+                }
+                const float   temperature      = std::max(0.0f, temp_raw);
                 const int32_t sampling_top_k   = std::clamp(payload.value("top_k", 40), 1, 256);
                 const uint32_t seed            = payload.value("seed", 42u);
                 const int32_t logits_top_k     = std::clamp(payload.value("logits_top_k", 10), 1, 64);
                 const int32_t diff_top_k       = std::clamp(payload.value("diff_top_k", 10), 1, 64);
                 const bool    degeneracy_guard = payload.value("degeneracy_guard", true);
-                const int64_t timeout_ms       = std::clamp<int64_t>(payload.value("timeout_ms", 60000), 1000, 600000);
+                const int64_t timeout_ms       = std::clamp<int64_t>(payload.value("timeout_ms", int64_t{60000}), 1000, 600000);
                 const bool    auto_restore     = payload.value("auto_restore", true);
                 const std::string baseline_mode = payload.value("baseline_mode", "clean");
 
@@ -1374,16 +1494,23 @@ server_lab_exec_result server_lab_execute(
                 if (!payload.contains("trials") || !payload["trials"].is_array() || payload["trials"].empty()) {
                     throw std::invalid_argument("Sweep requires a non-empty 'trials' array");
                 }
+                if (payload["trials"].size() > k_max_sweep_trials) {
+                    throw std::invalid_argument("Sweep 'trials' exceeds maximum of 4096 trials");
+                }
 
                 std::string formatted_prompt;
                 const llama_tokens tokens = resolve_prompt_tokens(
                         payload, ectx.vocab, ectx.chat_params, formatted_prompt);
 
                 const int32_t max_tokens       = std::clamp(payload.value("max_tokens", 0), 0, 256);
-                const float   temperature      = std::max(0.0f, payload.value("temperature", 0.0f));
+                const float   temp_raw         = payload.value("temperature", 0.0f);
+                if (!std::isfinite(temp_raw)) {
+                    throw std::invalid_argument("'temperature' must be finite");
+                }
+                const float   temperature      = std::max(0.0f, temp_raw);
                 const uint32_t seed            = payload.value("seed", 42u);
                 const int32_t logits_top_k     = std::clamp(payload.value("logits_top_k", 5), 1, 32);
-                const int64_t timeout_ms       = std::clamp<int64_t>(payload.value("timeout_ms", 120000), 1000, 600000);
+                const int64_t timeout_ms       = std::clamp<int64_t>(payload.value("timeout_ms", int64_t{120000}), 1000, 600000);
                 const bool    degeneracy_guard = payload.value("degeneracy_guard", true);
 
                 // Optional target token tracking (classic causal tracing metric)
@@ -1426,6 +1553,9 @@ server_lab_exec_result server_lab_execute(
                         break;
                     }
                     const auto & tr = payload["trials"][ti];
+                    if (!tr.is_object()) {
+                        throw std::invalid_argument("Each sweep trial must be a JSON object");
+                    }
                     const std::string label = tr.value("label", "trial_" + std::to_string(ti));
 
                     // Start each trial from clean unablated state

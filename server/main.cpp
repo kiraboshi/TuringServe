@@ -11,9 +11,11 @@
 #include <chrono>
 #include <csignal>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <string>
 #include <thread>
+#include <vector>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -31,11 +33,16 @@ std::string find_webui_dir(const char * argv0) {
     namespace fs = std::filesystem;
     std::error_code ec;
     std::vector<fs::path> candidates;
-    candidates.push_back(fs::current_path(ec) / "webui");
     if (argv0 && argv0[0] != '\0') {
         fs::path exe_dir = fs::weakly_canonical(fs::path(argv0), ec).parent_path();
         if (!exe_dir.empty()) {
             candidates.push_back(exe_dir / "webui");
+        }
+    }
+    candidates.push_back(fs::current_path(ec) / "webui");
+    if (argv0 && argv0[0] != '\0') {
+        fs::path exe_dir = fs::weakly_canonical(fs::path(argv0), ec).parent_path();
+        if (!exe_dir.empty()) {
             candidates.push_back(exe_dir / ".." / ".." / "webui");
         }
     }
@@ -47,7 +54,7 @@ std::string find_webui_dir(const char * argv0) {
     return {};
 }
 
-nlohmann::json query_system_telemetry(const common_params & params) {
+nlohmann::json query_system_telemetry(const common_params & params, bool enable_lab) {
     using json = nlohmann::json;
 
     json gpu = {
@@ -117,11 +124,12 @@ nlohmann::json query_system_telemetry(const common_params & params) {
             {"op_offload", !params.no_op_offload},
             {"spec_enabled", spec_enabled},
             {"ui_enabled", params.ui && !params.public_path.empty()},
+            {"lab_enabled", enable_lab},
         }},
     };
 }
 
-int serve(common_params & params) {
+int serve(common_params & params, bool enable_lab) {
     server_context context;
     if (!context.load_model(params)) {
         std::fputs("Could not load the model. Check the GGUF path and available VRAM.\n", stderr);
@@ -145,21 +153,23 @@ int serve(common_params & params) {
     http.post("/detokenize", routes.post_detokenize);
 
     // Neuron Laboratory & live ablation research API
-    http.get ("/v1/lab/info",          routes.get_lab_info);
-    http.get ("/v1/lab/state",         routes.get_lab_state);
-    http.post("/v1/lab/interventions", routes.post_lab_interventions);
-    http.post("/v1/lab/directions",    routes.post_lab_directions);
-    http.post("/v1/lab/probe",         routes.post_lab_probe);
-    http.post("/v1/lab/compare",       routes.post_lab_compare);
-    http.post("/v1/lab/sweep",         routes.post_lab_sweep);
-    http.post("/v1/lab/reset",         routes.post_lab_reset);
+    if (enable_lab) {
+        http.get ("/v1/lab/info",          routes.get_lab_info);
+        http.get ("/v1/lab/state",         routes.get_lab_state);
+        http.post("/v1/lab/interventions", routes.post_lab_interventions);
+        http.post("/v1/lab/directions",    routes.post_lab_directions);
+        http.post("/v1/lab/probe",         routes.post_lab_probe);
+        http.post("/v1/lab/compare",       routes.post_lab_compare);
+        http.post("/v1/lab/sweep",         routes.post_lab_sweep);
+        http.post("/v1/lab/reset",         routes.post_lab_reset);
+    }
 
     if (params.endpoint_metrics) {
         http.get("/metrics", routes.get_metrics);
     }
-    http.get("/api/system", [&params](const server_http_req &) {
+    http.get("/api/system", [&params, enable_lab](const server_http_req &) {
         auto res = std::make_unique<server_http_res>();
-        res->data = query_system_telemetry(params).dump();
+        res->data = query_system_telemetry(params, enable_lab).dump();
         return res;
     });
 
@@ -169,7 +179,10 @@ int serve(common_params & params) {
     if (!http.start()) {
         return 1;
     }
-    std::fprintf(stderr, "TuringServe listening at %s\n", http.listening_address.c_str());
+    std::fprintf(stderr, "TuringServe listening at %s (lab API %s, authentication %s)\n",
+                 http.listening_address.c_str(),
+                 enable_lab ? "enabled" : "disabled",
+                 params.api_keys.empty() ? "disabled" : "enabled");
     if (params.ui && !params.public_path.empty()) {
         std::fprintf(stderr, "TuringServe Web UI at %s/ (serving %s)\n",
                      http.listening_address.c_str(), params.public_path.c_str());
@@ -198,7 +211,21 @@ int main(int argc, char ** argv) {
     params.use_jinja = true;
     params.n_threads_http = 4;
     params.ui = true;
-    if (!common_params_parse(argc, argv, params, LLAMA_EXAMPLE_SERVER)) {
+
+    bool enable_lab = true;
+    std::vector<char *> argv_filtered;
+    argv_filtered.reserve((size_t) argc + 1);
+    for (int i = 0; i < argc; ++i) {
+        if (i > 0 && std::strcmp(argv[i], "--no-lab") == 0) {
+            enable_lab = false;
+            continue;
+        }
+        argv_filtered.push_back(argv[i]);
+    }
+    const int argc_filtered = static_cast<int>(argv_filtered.size());
+    argv_filtered.push_back(nullptr);
+
+    if (!common_params_parse(argc_filtered, argv_filtered.data(), params, LLAMA_EXAMPLE_SERVER)) {
         return 1;
     }
     if (params.hostname != "127.0.0.1" && params.hostname != "localhost") {
@@ -220,7 +247,7 @@ int main(int argc, char ** argv) {
     }
     llama_backend_init();
     llama_numa_init(params.numa);
-    const int status = serve(params);
+    const int status = serve(params, enable_lab);
     llama_backend_free();
     return status;
 }
