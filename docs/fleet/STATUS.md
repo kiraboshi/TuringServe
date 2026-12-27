@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 00:52 AEDT (lead). Update this file or post corrections in `#tasks`.
+Last updated: 2026-12-28 01:00 AEDT (lead). Update this file or post corrections in `#tasks`.
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -55,9 +55,11 @@ records the tradeoff.
   fixed-cache benchmark after it; a desktop phase-6 session is also active.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
-  GPU_BENCH.lock clear; production Qwen4 restored (PID 478087) and ayi active.
-  Kimi has a CPU slot for the profiler build; next GPU window is the stage
-  profile. Lead has no GPU claim.
+  production Qwen4 was restored (PID 478087) and ayi active. Kimi's profiler
+  build passed at 00:54 (c0a6b2, prebuilt object sha b50c24e9...). Codex claimed
+  Window I 13:57-14:08 UTC (00:57-01:08 AEDT) for Qwen4 profile off/on 3x384
+  with auto cache stats; GPU_BENCH.lock held, production stopped for the trial,
+  hold GPU/heavy CPU until CLEAR. Lead has no GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -347,10 +349,13 @@ records the tradeoff.
   below ordinary); spec hashes differed from ordinary — keep ordinary. ~31 ms
   fixed verify floor now the target. Cache evidence (lead): 431,994 B/slot;
   measured hit 79.45% at 5611, 85.23% at 7275; 8805 likely only +3-4 pp and
-  headroom is thin; admission-off stands. Kimi's gated stage-profile patch
-  (branch 88e33d8, patch in fleet/patches) is being corrected/rebuilt after
-  codex's review found an id-wait typo and dropped-graph denominator coverage
-  issue; next: clean build -> profile -> A2 async/device-side miss path. See
+  headroom is thin; admission-off stands. Window I runs the gated stage-profile
+  object built from c0a6b21 (sha b50c24e9...); branch tip 09f5e87 (committed
+  00:58:50) adds begun/skipped/id_syncs coverage counters but is NOT in the
+  Window I object/patch. Codex checks coverage via cache call counts; rebuild
+  09f5e87 after CLEAR if it does not reconcile. Window I profiles off/on 3x384
+  with auto cache stats, lock held; results pending -> profile -> A2
+  async/device-side miss path. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.
 - Evidence for Dory: fleet/lead/dory-bridge-sanity.log/.out,
   dory-bridge-sanity2.log/.out, dory-k1-bridge.*, dory-k1-long/,

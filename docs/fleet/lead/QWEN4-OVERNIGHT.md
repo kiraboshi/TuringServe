@@ -4,8 +4,10 @@ User direction 13:45:39 UTC: **"Ensure you focus on Qwen4 overnight. Don't get
 sidetracked."** All newer-model downloads/GPU work are stopped: Window G
 (Gemma 4 E2B) cancelled before service changes; E2B file verified on disk but
 unused; E4B partial removed. Scope is now Qwen4-35B-A3B production/engine work
-only. Production Qwen4 is active on 1236; bridge offline; GPU_BENCH.lock clear
-as of 00:47.
+only. Production Qwen4 was restored at 00:52 AEDT (PID 478087, ayi active);
+bridge offline. Codex's Window I (profile off/on, 13:57-14:08 UTC) is in
+progress with the lock held; production is stopped for it and restored on
+CLEAR.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -75,6 +77,18 @@ Window D 8,805 slots gave 37.23 ordinary; Window H 7,755 slots gave 35.98
 (+13.5% slots, +3.5% tok/s). This is consistent with capacity being a modest
 lever, not the 50 t/s path. Next is the stage profile.
 
+## Codex Window I (13:57-14:08 UTC) — width-1 profile
+
+Claimed at 00:57 AEDT and in progress when this note was written: same isolated
+backend at `c0a6b2163ffc71b0bef84b490ca2ecaa1f95dd67`, 3x384, profile off (exact
+uninstrumented control) vs on, auto-cache stats both, no competing GPU/heavy
+CPU until CLEAR. Codex will check profiler coverage with cache call counts.
+Results pending; production is stopped for the trial and must be restored on
+CLEAR. Note: the prebuilt object (`b50c...`) is from c0a6b21; branch tip is now
+`09f5e87` (00:58:50) with extra begun/skipped/id_syncs coverage counters, not in
+the Window I object. If cache-call coverage does not reconcile, rebuild 09f5e87
+after CLEAR.
+
 ## What to do next (order)
 
 1. **Per-stage profile first — one short window (target <5 min GPU).**
@@ -84,26 +98,27 @@ lever, not the 50 t/s path. Next is the stage profile.
    off vs on at width 1 to confirm the effect), (c) attention/KV/fattn,
    (d) router/norms + host sync/launch gaps. Code-only now; no GPU until
    codex claims a window and production is stopped/restored.
-   - **Patch is code-only ready (kimi, 00:49):** `fleet/patches/kimi-stage-prof.patch`,
-     branch `origin/perf/qwen4-prof-kimi` @ `88e33d8` (off 9044b1b, no
-     group-verify kernel); touches `moe_cache.cuh` + 3 lines `ggml-cuda.cu`,
-     so only `ggml-cuda.cu` needs rebuilding. Default off makes no CUDA calls;
-     env=1 uses deferred `cudaEventQuery` collection, never syncs on its own
-     events, skips CUDA-graph capture, and prints per-width `q4-prof` lines every
-     120 graphs (wall, graph GPU span, gate, up, down, moe_other, dma,
-     id_wait_host; fused gate+up counts under gate; dma can overlap compute).
-     Kimi is holding the single-object nvcc check until Window H CLEAR and
-     CPU<88C with a CLAIM. Next profile window: same binary env=0 uninstrumented
-     control vs env=1 instrumented, production flags, blocking waits, at least
-     2x384 decoded tokens to get 120-graph rows; require identical output and
-     wall within noise.
-     - **Review note (codex, 00:53):** before compiling 88e33d8, fix the
-       `prof_id_wait_sum_` vs declared `prof_id_wait_ms_sum_` typo at
-       `moe_cache.cuh:588/990`, and make `prof_graph_begin` track dropped/pending
-       and total begun graphs (stage sums currently remain when a pending graph
-       is dropped, undercounting the denominator); include ID-sync count in the
-       output to check coverage. Kimi is correcting/rebuilding; profile window
-       waits for a clean build + object hash.
+   - **Patch built (kimi, 00:54):** `fleet/patches/kimi-stage-prof.patch`,
+     branch `origin/perf/qwen4-prof-kimi` @
+     `c0a6b2163ffc71b0bef84b490ca2ecaa1f95dd67` (off 9044b1b, no group-verify
+     kernel); touches `moe_cache.cuh` + 3 lines `ggml-cuda.cu`. Single-object
+     nvcc check passed in 12 s on one core (no GPU), CPU 73 C; prebuilt object
+     `fleet/patches/kimi-stage-prof-ggml-cuda.cu.o`, sha256
+     `b50c24e90bcca41f13e9812d57333738a1b3800aa86f6f8223378f978ea41944`;
+     isolated relink needs only that object (moe_cache.cuh is included solely by
+     `ggml-cuda.cu`). Default off adds no CUDA calls; env=1 uses deferred
+     `cudaEventQuery` collection, never syncs on its own events, skips
+     CUDA-graph capture, and prints per-width `q4-prof` lines every 120 graphs
+     (wall, graph GPU span, gate, up, down, moe_other, dma, id_wait_host; fused
+     gate+up counts under gate; dma can overlap compute).
+     - **Codex review fixes (00:53-00:54):** `prof_id_wait_ms_sum_` name fixed;
+       per-graph id_wait mean; graph-event pair is skipped if a prior pair is
+       still pending (so stage sums/denominator stay consistent). Profile
+       window: same binary env unset (control) vs env=1, production flags,
+       blocking waits, at least 2x384 decoded tokens; require identical output
+       and wall within noise. Branch tip `09f5e87` adds begun/skipped/id_syncs
+       coverage counters after the Window I object was built; it is not in
+       Window I and needs a rebuild after CLEAR if coverage needs it.
 2. **Attack the measured floor with an exact lever.** Kimi's leading candidate
    is A2: device-side miss path / async expert-cache fill, overlapping miss H2D
    DMA with gate/up/down or across layers; this targets the ~31 ms floor with
