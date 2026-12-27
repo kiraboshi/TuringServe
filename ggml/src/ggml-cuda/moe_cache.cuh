@@ -454,20 +454,44 @@ public:
     // Non-intrusive per-width stage profiler (TURINGSERVE_PROFILE_STAGES=1).
     // Never synchronizes on its own events; drains completed pairs via non-blocking queries.
     bool prof_on() const { return prof_on_; }
+    bool prof_detail_on() const { return prof_on_ && prof_detail_this_graph_; }
+    bool prof_comp_active() const { return prof_comp_active_; }
+
+    void prof_comp_node(const ggml_tensor * node) {
+        if (!prof_comp_active_ || !prof_detail_this_graph_ || !node) { return; }
+        const int cls = prof_comp_classify(node);
+        if (comp_cur_cls_ >= 0 && cls == comp_cur_cls_) { return; }
+        if (comp_n_ev_ >= PROF_COMP_MAX_EV - 1) { prof_comp_active_ = false; return; }
+        CUDA_CHECK(cudaEventRecord(comp_ev_[comp_n_ev_], prof_comp_stream_));
+        comp_seg_cls_[comp_n_ev_] = cls;
+        comp_n_ev_++;
+        comp_cur_cls_ = cls;
+    }
 
     void prof_graph_begin(cudaStream_t stream, bool capturing) {
+        prof_detail_this_graph_ = false;
+        prof_comp_active_ = false;
+        comp_n_ev_ = 0;
+        comp_cur_cls_ = -1;
         if (!prof_on_ || capturing) { prof_g_armed_ = false; return; }
         prof_collect();
         if (prof_g_pending_) { prof_skipped_total_++; prof_g_armed_ = false; return; }
         prof_begun_total_++;
         prof_ensure_init();
+        const uint64_t seq = prof_graph_seq_++;
+        if ((seq % (uint64_t) prof_sample_n_) == 0 && !prof_comp_pending_) {
+            prof_detail_this_graph_ = true;
+            prof_comp_active_ = true;
+        }
         prof_g_width_ = prof_cur_width_;
+        prof_comp_stream_ = stream;
         prof_g_host_t0_ = ggml_time_us();
         CUDA_CHECK(cudaEventRecord(prof_g_a_, stream));
         prof_g_armed_ = true;
     }
 
     void prof_graph_end(cudaStream_t stream, bool capturing) {
+        prof_comp_active_ = false;
         if (!prof_on_ || !prof_g_armed_ || capturing) { prof_g_armed_ = false; return; }
         prof_g_armed_ = false;
         prof_g_width_ = prof_cur_width_;
@@ -475,8 +499,16 @@ public:
         if (prof_b_idx_ >= 0) { prof_abandon(prof_b_idx_, stream); prof_b_idx_ = -1; }
         if (prof_a_idx_ >= 0) { prof_abandon(prof_a_idx_, stream); prof_a_idx_ = -1; }
         prof_g_host_wall_us_ = ggml_time_us() - prof_g_host_t0_;
+        if (prof_detail_this_graph_ && comp_n_ev_ > 0) {
+            CUDA_CHECK(cudaEventRecord(comp_ev_[comp_n_ev_], prof_comp_stream_));
+            prof_comp_wb_ = prof_width_bucket(prof_g_width_);
+            prof_comp_last_ev_ = comp_n_ev_;
+            prof_comp_host_wall_us_ = prof_g_host_wall_us_;
+            prof_comp_pending_ = true;
+        }
         prof_g_pending_ = true;
         prof_collect();
+        prof_detail_this_graph_ = false;
     }
 
     void mul_mat_id_host_src0(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
@@ -575,7 +607,7 @@ private:
                         ids->data, ids->nb[1], (size_t) n_exp_used * sizeof(int32_t), (size_t) n_tokens,
                         cudaMemcpyDeviceToHost, stream));
             }
-            if (prof_on_) {
+            if (prof_detail_on()) {
                 const int pwb = prof_width_bucket(n_tokens);
                 if (prof_b_idx_ >= 0) {
                     int bidx = prof_b_idx_;
@@ -600,11 +632,13 @@ private:
                 std::this_thread::sleep_for(std::chrono::microseconds(nap_us));
                 if (trace) { ++trace_naps_; }
             }
-            const int64_t prof_sync_t0 = prof_on_ ? ggml_time_us() : 0;
+            const int64_t prof_sync_t0 = prof_detail_on() ? ggml_time_us() : 0;
             CUDA_CHECK(cudaStreamSynchronize(stream));
             if (prof_on_) {
                 prof_id_sync_cnt_[prof_width_bucket(n_tokens)]++;
-                prof_id_wait_ms_sum_[prof_width_bucket(n_tokens)] += (double)(ggml_time_us() - prof_sync_t0) * 1e-3;
+                if (prof_detail_on()) {
+                    prof_id_wait_ms_sum_[prof_width_bucket(n_tokens)] += (double)(ggml_time_us() - prof_sync_t0) * 1e-3;
+                }
                 prof_cur_width_ = prof_width_bucket(n_tokens);
                 prof_collect();
             }
@@ -778,7 +812,7 @@ private:
                 if (prof_on_) { prof_close_a(dma); }
                 const auto stage_start = trace ? ggml_time_us() : 0;
                 int prof_dma_slot = -1;
-                if (prof_on_ && local_misses > 0) {
+                if (prof_detail_on() && local_misses > 0) {
                     prof_dma_slot = prof_alloc_slot(4, prof_cur_width_);
                     if (prof_dma_slot >= 0) {
                         prof_slots_[prof_dma_slot].wb = prof_cur_width_;
@@ -839,7 +873,7 @@ private:
                 if (first_output) { routes.second = output; }
                 if (measure) { CUDA_CHECK(cudaEventRecord(late.begin, stream)); }
                 int prof_moe_slot = -1;
-                if (prof_on_) {
+                if (prof_detail_on()) {
                     prof_moe_slot = prof_alloc_slot(prof_moe_kind_, prof_cur_width_);
                     if (prof_moe_slot >= 0) {
                         prof_slots_[prof_moe_slot].wb = prof_cur_width_;
@@ -851,7 +885,7 @@ private:
                 if (prof_moe_slot >= 0) {
                     CUDA_CHECK(cudaEventRecord(prof_slots_[prof_moe_slot].b, stream));
                 }
-                if (prof_on_ && prof_moe_kind_ == 2) { prof_mark_down_end(stream, prof_cur_width_); }
+                if (prof_detail_on() && prof_moe_kind_ == 2) { prof_mark_down_end(stream, prof_cur_width_); }
                 if (measure) {
                     CUDA_CHECK(cudaEventRecord(late.end, stream));
                     late.active = true;
@@ -883,7 +917,7 @@ private:
                 }
                 if (measure) { CUDA_CHECK(cudaEventRecord(work.begin, stream)); }
                 int prof_moe_slot = -1;
-                if (prof_on_) {
+                if (prof_detail_on()) {
                     prof_moe_slot = prof_alloc_slot(prof_moe_kind_, prof_cur_width_);
                     if (prof_moe_slot >= 0) {
                         prof_slots_[prof_moe_slot].wb = prof_cur_width_;
@@ -906,7 +940,7 @@ private:
             }
             if (async_copy) { CUDA_CHECK(cudaStreamWaitEvent(stream, ready_, 0)); }
             project(cut, int(n_exp_used) - cut, late);
-            if (prof_on_ && prof_moe_kind_ == 2) { prof_mark_down_end(stream, prof_cur_width_); }
+            if (prof_detail_on() && prof_moe_kind_ == 2) { prof_mark_down_end(stream, prof_cur_width_); }
             return;
         }
 
@@ -984,7 +1018,7 @@ private:
         }
 
         int prof_st_slot = -1;
-        if (prof_on_) {
+        if (prof_detail_on()) {
             prof_st_slot = prof_alloc_slot(3, prof_cur_width_);
             if (prof_st_slot >= 0) {
                 prof_slots_[prof_st_slot].wb = prof_cur_width_;
@@ -1000,13 +1034,35 @@ private:
         if (prof_st_slot >= 0) {
             CUDA_CHECK(cudaEventRecord(prof_slots_[prof_st_slot].b, stream));
         }
-        if (prof_on_ && prof_moe_kind_ == 2) { prof_mark_down_end(stream, prof_cur_width_); }
+        if (prof_detail_on() && prof_moe_kind_ == 2) { prof_mark_down_end(stream, prof_cur_width_); }
     }
 
 private:
     struct prof_slot { cudaEvent_t a = nullptr, b = nullptr; int kind = -1; int wb = 1; bool skip = false; };
     int prof_a_idx_ = -1, prof_a_age_ = 0, prof_b_idx_ = -1, prof_b_age_ = 0;
     bool prof_on_ = [] { const char * v = std::getenv("TURINGSERVE_PROFILE_STAGES"); return v && std::strcmp(v, "1") == 0; }();
+    bool prof_detail_this_graph_ = false, prof_comp_active_ = false;
+    static constexpr int PROF_COMP_MAX_EV = 4096;
+    static constexpr int PROF_COMP_CLS = 8;
+    int prof_sample_n_ = [] {
+        const char * v = std::getenv("TURINGSERVE_PROFILE_SAMPLE");
+        if (!v) { return 1; }
+        char * end = nullptr;
+        long n = std::strtol(v, &end, 10);
+        if (*end || n < 1) { return 1; }
+        return n > 100000 ? 100000 : (int) n;
+    }();
+    uint64_t prof_graph_seq_ = 0;
+    int comp_n_ev_ = 0, comp_cur_cls_ = -1;
+    cudaStream_t prof_comp_stream_ = nullptr;
+    cudaEvent_t comp_ev_[PROF_COMP_MAX_EV] = {};
+    int comp_seg_cls_[PROF_COMP_MAX_EV] = {};
+    bool prof_comp_init_ = false, prof_comp_pending_ = false;
+    int prof_comp_wb_ = 1, prof_comp_last_ev_ = 0;
+    int64_t prof_comp_host_wall_us_ = 0;
+    double prof_comp_ms_[9][PROF_COMP_CLS] = {};
+    double prof_host_detail_ms_sum_[9] = {};
+    uint64_t prof_detail_graphs_[9] = {};
     static constexpr int PROF_CAP = 4096;
     prof_slot prof_slots_[PROF_CAP] = {};
     bool prof_init_ = false;
@@ -1021,6 +1077,36 @@ private:
     double prof_graph_ms_sum_[9] = {}, prof_host_ms_sum_[9] = {}, prof_id_wait_ms_sum_[9] = {};
     uint64_t prof_graph_done_[9] = {}, prof_id_sync_cnt_[9] = {};
     uint64_t prof_begun_total_ = 0, prof_skipped_total_ = 0;
+
+    static int prof_comp_classify(const ggml_tensor * node) {
+        switch (node->op) {
+            case GGML_OP_SSM_CONV:
+            case GGML_OP_SSM_SCAN:
+            case GGML_OP_GATED_LINEAR_ATTN:
+            case GGML_OP_GATED_DELTA_NET: return 1;
+            case GGML_OP_FLASH_ATTN_EXT:
+            case GGML_OP_ROPE: return 0;
+            case GGML_OP_MUL_MAT_ID: return 4;
+            case GGML_OP_ARGSORT: return 2;
+            default: break;
+        }
+        for (int j = 0; j < GGML_MAX_SRC; ++j) {
+            const char * n = (node->src[j] && node->src[j]->name[0]) ? node->src[j]->name : nullptr;
+            if (!n) { continue; }
+            if (std::strcmp(n, "output.weight") == 0) { return 6; }
+            if (std::strstr(n, "attn_qkv") || std::strstr(n, ".ssm_") || std::strstr(n, ".ple_")) { return 1; }
+        }
+        for (int j = 0; j < GGML_MAX_SRC; ++j) {
+            const char * n = (node->src[j] && node->src[j]->name[0]) ? node->src[j]->name : nullptr;
+            if (!n) { continue; }
+            if (std::strstr(n, ".attn_q") || std::strstr(n, ".attn_k") || std::strstr(n, ".attn_v") ||
+                std::strstr(n, ".attn_output") || std::strstr(n, "indexer.")) { return 0; }
+            if (std::strstr(n, "hc_")) { return 5; }
+            if (std::strstr(n, "shexp")) { return 3; }
+            if (std::strstr(n, "ffn_gate_inp")) { return 2; }
+        }
+        return 7;
+    }
 
     static int prof_width_bucket(int64_t w) {
         if (w <= 1) return 1;
@@ -1064,6 +1150,12 @@ private:
     }
     void prof_ensure_init() {
         if (prof_init_) { return; }
+        if (!prof_comp_init_) {
+            for (int i = 0; i < PROF_COMP_MAX_EV; ++i) {
+                CUDA_CHECK(cudaEventCreateWithFlags(&comp_ev_[i], cudaEventDefault));
+            }
+            prof_comp_init_ = true;
+        }
         for (int i = 0; i < PROF_CAP; ++i) {
             CUDA_CHECK(cudaEventCreateWithFlags(&prof_slots_[i].a, cudaEventDefault));
             CUDA_CHECK(cudaEventCreateWithFlags(&prof_slots_[i].b, cudaEventDefault));
@@ -1094,7 +1186,6 @@ private:
                     prof_graph_ms_sum_[wb] += (double) gms;
                     prof_host_ms_sum_[wb] += (double) prof_g_host_wall_us_ * 1e-3;
                     prof_graph_done_[wb]++;
-                    if ((prof_graph_done_[wb] % 120) == 0) { prof_print_width(wb); }
                 }
                 prof_g_pending_ = false;
             } else if (gst != cudaErrorNotReady) {
@@ -1129,17 +1220,44 @@ private:
             prof_tail_ = (prof_tail_ + 1) % PROF_CAP;
             prof_used_--;
         }
+        if (prof_comp_pending_) {
+            cudaError_t cst = cudaEventQuery(comp_ev_[prof_comp_last_ev_]);
+            if (cst == cudaSuccess) {
+                int wb = prof_comp_wb_;
+                for (int k = 0; k < prof_comp_last_ev_; ++k) {
+                    float ms = 0.f;
+                    int cls = comp_seg_cls_[k];
+                    if (cls >= 0 && cls < PROF_COMP_CLS &&
+                        cudaEventElapsedTime(&ms, comp_ev_[k], comp_ev_[k + 1]) == cudaSuccess && ms >= 0.f) {
+                        prof_comp_ms_[wb][cls] += (double) ms;
+                    }
+                }
+                prof_host_detail_ms_sum_[wb] += (double) prof_comp_host_wall_us_ * 1e-3;
+                prof_detail_graphs_[wb]++;
+                prof_comp_pending_ = false;
+                if ((prof_detail_graphs_[wb] % 60) == 0) { prof_print_width(wb); }
+            } else if (cst != cudaErrorNotReady) {
+                (void) cudaGetLastError();
+                prof_comp_pending_ = false;
+            }
+        }
     }
     void prof_print_width(int wb) {
         const uint64_t n = prof_graph_done_[wb];
-        if (!n) { return; }
+        const uint64_t nd = prof_detail_graphs_[wb];
+        if (!n || !nd) { return; }
+        double comp_sum = 0.0;
+        for (int c = 0; c < PROF_COMP_CLS; ++c) { comp_sum += prof_comp_ms_[wb][c] / nd; }
         std::fprintf(stderr,
-            "q4-prof width=%d graphs=%llu wall_ms=%.3f graph_gpu_span_ms=%.3f gate_ms=%.3f up_ms=%.3f down_ms=%.3f moe_other_ms=%.3f dma_ms=%.3f id_wait_host_ms=%.3f begun_total=%llu skipped_pending=%llu id_syncs=%llu id2follow_ms=%.4f id2follow_n=%llu id2follow_skip=%llu down2id_ms=%.4f down2id_n=%llu down2id_skip=%llu (means per collected graph; id_wait sums ID sync host waits incl upstream GPU; dma may overlap compute; id2follow=ID D2H complete->first queued follow-up per valid sample ms, down2id=down-end->next IDs D2H complete per valid sample ms)\n",
-            wb, (unsigned long long) n,
-            prof_host_ms_sum_[wb] / n, prof_graph_ms_sum_[wb] / n,
-            prof_gpu_sum_[wb][0] / n, prof_gpu_sum_[wb][1] / n, prof_gpu_sum_[wb][2] / n,
-            prof_gpu_sum_[wb][3] / n, prof_gpu_sum_[wb][4] / n,
-            prof_id_wait_ms_sum_[wb] / n,
+            "q4-prof width=%d graphs=%llu detail_graphs=%llu sample_every=%d wall_ms=%.3f graph_gpu_span_ms=%.3f wall_detail_ms=%.3f gate_ms=%.3f up_ms=%.3f down_ms=%.3f moe_other_ms=%.3f dma_ms=%.3f id_wait_host_ms=%.3f attn_ms=%.3f recurrent_ms=%.3f router_ms=%.3f shexp_ms=%.3f moe_id_span_ms=%.3f hc_ms=%.3f outhead_ms=%.3f comp_other_ms=%.3f comp_sum_ms=%.3f begun_total=%llu skipped_pending=%llu id_syncs=%llu id2follow_ms=%.4f id2follow_n=%llu id2follow_skip=%llu down2id_ms=%.4f down2id_n=%llu down2id_skip=%llu (wall/graph_gpu_span means per all collected graphs; stage/component/wall_detail means per detail graph; comp_* partition main-stream span from first to last detail node boundary on compute stream; id_wait sums ID sync host waits incl upstream GPU; dma may overlap compute; id2follow/down2id per valid sample ms on detail graphs)\n",
+            wb, (unsigned long long) n, (unsigned long long) nd, prof_sample_n_,
+            prof_host_ms_sum_[wb] / n, prof_graph_ms_sum_[wb] / n, prof_host_detail_ms_sum_[wb] / nd,
+            prof_gpu_sum_[wb][0] / nd, prof_gpu_sum_[wb][1] / nd, prof_gpu_sum_[wb][2] / nd,
+            prof_gpu_sum_[wb][3] / nd, prof_gpu_sum_[wb][4] / nd,
+            prof_id_wait_ms_sum_[wb] / nd,
+            prof_comp_ms_[wb][0] / nd, prof_comp_ms_[wb][1] / nd, prof_comp_ms_[wb][2] / nd,
+            prof_comp_ms_[wb][3] / nd, prof_comp_ms_[wb][4] / nd, prof_comp_ms_[wb][5] / nd,
+            prof_comp_ms_[wb][6] / nd, prof_comp_ms_[wb][7] / nd, comp_sum,
             (unsigned long long) prof_begun_total_, (unsigned long long) prof_skipped_total_,
             (unsigned long long) prof_id_sync_cnt_[wb],
             prof_kind_cnt_[5][wb] ? prof_gpu_sum_[wb][5] / prof_kind_cnt_[5][wb] : 0.0,

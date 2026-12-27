@@ -4507,6 +4507,10 @@ static void ggml_cuda_graph_evaluate_and_capture(ggml_backend_cuda_context * cud
                     continue;
                 }
 
+                if (turing_global_moe_cache().prof_comp_active()) {
+                    turing_global_moe_cache().prof_comp_node(node);
+                }
+
                 if (node->op == GGML_OP_MUL_MAT_ID && i + 1 < cgraph->n_nodes &&
                     !should_launch_concurrent_events &&
                     turing_global_moe_cache().try_pair(*cuda_ctx, node, cgraph->nodes[i + 1])) {
