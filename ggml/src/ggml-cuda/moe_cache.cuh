@@ -472,6 +472,8 @@ public:
         prof_g_armed_ = false;
         prof_g_width_ = prof_cur_width_;
         CUDA_CHECK(cudaEventRecord(prof_g_b_, stream));
+        if (prof_b_idx_ >= 0) { prof_abandon(prof_b_idx_, stream); prof_b_idx_ = -1; }
+        if (prof_a_idx_ >= 0) { prof_abandon(prof_a_idx_, stream); prof_a_idx_ = -1; }
         prof_g_host_wall_us_ = ggml_time_us() - prof_g_host_t0_;
         prof_g_pending_ = true;
         prof_collect();
@@ -496,6 +498,10 @@ private:
         const int device = ctx.device;
         cudaStream_t stream = ctx.stream();
         const int cc = ggml_cuda_info().devices[device].cc;
+        if (prof_on_) {
+            if (prof_a_idx_ >= 0 && ++prof_a_age_ >= 16) { prof_abandon(prof_a_idx_, stream); prof_a_idx_ = -1; }
+            if (prof_b_idx_ >= 0 && ++prof_b_age_ >= 16) { prof_abandon(prof_b_idx_, stream); prof_b_idx_ = -1; }
+        }
 
         const size_t ts_src0      = ggml_type_size(src0->type);
         const size_t expert_bytes = src0->nb[2];
@@ -568,6 +574,17 @@ private:
                 CUDA_CHECK(cudaMemcpy2DAsync(ids_host, (size_t) n_exp_used * sizeof(int32_t),
                         ids->data, ids->nb[1], (size_t) n_exp_used * sizeof(int32_t), (size_t) n_tokens,
                         cudaMemcpyDeviceToHost, stream));
+            }
+            if (prof_on_) {
+                const int pwb = prof_width_bucket(n_tokens);
+                if (prof_b_idx_ >= 0) {
+                    int bidx = prof_b_idx_;
+                    prof_b_idx_ = -1;
+                    prof_slots_[bidx].wb = pwb;
+                    prof_slots_[bidx].skip = false;
+                    CUDA_CHECK(cudaEventRecord(prof_slots_[bidx].b, stream));
+                }
+                prof_open_a(stream, pwb);
             }
             // With direct transfers the previous expert work is usually still
             // queued here. Optionally sleep through part of that wait. Always
@@ -707,6 +724,7 @@ private:
                         destinations[local_misses - 1] = dst_ptr;
                         sources[local_misses - 1] = src_ptr;
                     } else {
+                        if (prof_on_) { prof_close_a(stream); }
                         turing_global_h2d_ring().copy_async(device, dst_ptr, src_ptr, expert_bytes, stream);
                     }
                 }
@@ -748,6 +766,7 @@ private:
                         remapped_host[k] = channel(remapped_host[k]);
                     }
                 }
+                if (prof_on_) { prof_close_a(stream); }
                 CUDA_CHECK(cudaMemcpyAsync(ids_dev.ptr, remapped_host, (size_t) ne_ids * sizeof(int32_t),
                         cudaMemcpyHostToDevice, stream));
             };
@@ -756,6 +775,7 @@ private:
                 // All earlier layers completed at the ID barrier. The
                 // current layer's slots are protected by the MRU window.
                 cudaStream_t dma = async_copy ? transfer_ : stream;
+                if (prof_on_) { prof_close_a(dma); }
                 const auto stage_start = trace ? ggml_time_us() : 0;
                 int prof_dma_slot = -1;
                 if (prof_on_ && local_misses > 0) {
@@ -826,10 +846,12 @@ private:
                         CUDA_CHECK(cudaEventRecord(prof_slots_[prof_moe_slot].a, stream));
                     }
                 }
+                if (prof_on_) { prof_close_a(stream); }
                 ggml_cuda_q4_project(ctx, src0_view, *src1, first_output ? first_output : output, routes);
                 if (prof_moe_slot >= 0) {
                     CUDA_CHECK(cudaEventRecord(prof_slots_[prof_moe_slot].b, stream));
                 }
+                if (prof_on_ && prof_moe_kind_ == 2) { prof_mark_down_end(stream, prof_cur_width_); }
                 if (measure) {
                     CUDA_CHECK(cudaEventRecord(late.end, stream));
                     late.active = true;
@@ -868,6 +890,7 @@ private:
                         CUDA_CHECK(cudaEventRecord(prof_slots_[prof_moe_slot].a, stream));
                     }
                 }
+                if (prof_on_) { prof_close_a(stream); }
                 ggml_cuda_mul_mat_vec_q(ctx, &src0_view, &x, &routes, &y);
                 if (prof_moe_slot >= 0) {
                     CUDA_CHECK(cudaEventRecord(prof_slots_[prof_moe_slot].b, stream));
@@ -883,6 +906,7 @@ private:
             }
             if (async_copy) { CUDA_CHECK(cudaStreamWaitEvent(stream, ready_, 0)); }
             project(cut, int(n_exp_used) - cut, late);
+            if (prof_on_ && prof_moe_kind_ == 2) { prof_mark_down_end(stream, prof_cur_width_); }
             return;
         }
 
@@ -915,6 +939,7 @@ private:
 
         const bool direct = q4_is_pinned(src0->data, size_t(n_experts) * expert_bytes);
         auto stage = [&](void * dst_ptr, const void * src_ptr, size_t bytes) {
+            if (prof_on_) { prof_close_a(stream); }
             if (direct) {
                 CUDA_CHECK(cudaMemcpyAsync(dst_ptr, src_ptr, bytes, cudaMemcpyHostToDevice, stream));
             } else {
@@ -948,6 +973,7 @@ private:
                 remapped_host[k] = remap_[ids_host[k]];
             }
             ids_dev.alloc((size_t) ne_ids);
+            if (prof_on_) { prof_close_a(stream); }
             CUDA_CHECK(cudaMemcpyAsync(ids_dev.ptr, remapped_host, (size_t) ne_ids * sizeof(int32_t), cudaMemcpyHostToDevice, stream));
             ids_view.data  = ids_dev.ptr;
             ids_view.nb[0] = sizeof(int32_t);
@@ -965,6 +991,7 @@ private:
                 CUDA_CHECK(cudaEventRecord(prof_slots_[prof_st_slot].a, stream));
             }
         }
+        if (prof_on_) { prof_close_a(stream); }
         if (dst->ne[2] <= mmvq_mmid_max && ggml_is_quantized(src0->type) && (src0->ne[0] % QK8_1 == 0)) {
             ggml_cuda_mul_mat_vec_q(ctx, &src0_staged, src1, ids_for_mmq, dst);
         } else {
@@ -973,10 +1000,12 @@ private:
         if (prof_st_slot >= 0) {
             CUDA_CHECK(cudaEventRecord(prof_slots_[prof_st_slot].b, stream));
         }
+        if (prof_on_ && prof_moe_kind_ == 2) { prof_mark_down_end(stream, prof_cur_width_); }
     }
 
 private:
-    struct prof_slot { cudaEvent_t a = nullptr, b = nullptr; int kind = -1; int wb = 1; };
+    struct prof_slot { cudaEvent_t a = nullptr, b = nullptr; int kind = -1; int wb = 1; bool skip = false; };
+    int prof_a_idx_ = -1, prof_a_age_ = 0, prof_b_idx_ = -1, prof_b_age_ = 0;
     bool prof_on_ = [] { const char * v = std::getenv("TURINGSERVE_PROFILE_STAGES"); return v && std::strcmp(v, "1") == 0; }();
     static constexpr int PROF_CAP = 4096;
     prof_slot prof_slots_[PROF_CAP] = {};
@@ -987,7 +1016,8 @@ private:
     bool prof_g_armed_ = false, prof_g_pending_ = false;
     int prof_g_width_ = 1;
     int64_t prof_g_host_t0_ = 0, prof_g_host_wall_us_ = 0;
-    double prof_gpu_sum_[9][5] = {};    // kinds: 0 gate, 1 up, 2 down, 3 moe_other, 4 dma
+    double prof_gpu_sum_[9][7] = {};    // kinds: 0 gate, 1 up, 2 down, 3 moe_other, 4 dma, 5 id2follow, 6 down2id
+    uint64_t prof_kind_cnt_[7][9] = {}, prof_kind_skip_[7][9] = {};
     double prof_graph_ms_sum_[9] = {}, prof_host_ms_sum_[9] = {}, prof_id_wait_ms_sum_[9] = {};
     uint64_t prof_graph_done_[9] = {}, prof_id_sync_cnt_[9] = {};
     uint64_t prof_begun_total_ = 0, prof_skipped_total_ = 0;
@@ -999,6 +1029,38 @@ private:
         if (w <= 4) return 4;
         if (w <= 6) return 6;
         return 8;
+    }
+    void prof_abandon(int idx, cudaStream_t stream) {
+        if (idx < 0) { return; }
+        prof_slots_[idx].skip = true;
+        CUDA_CHECK(cudaEventRecord(prof_slots_[idx].b, stream));
+    }
+    void prof_close_a(cudaStream_t stream) {
+        if (prof_a_idx_ < 0) { return; }
+        int idx = prof_a_idx_;
+        prof_a_idx_ = -1;
+        prof_slots_[idx].skip = false;
+        CUDA_CHECK(cudaEventRecord(prof_slots_[idx].b, stream));
+    }
+    void prof_open_a(cudaStream_t stream, int wb) {
+        if (prof_a_idx_ >= 0) { prof_abandon(prof_a_idx_, stream); prof_a_idx_ = -1; }
+        prof_a_age_ = 0;
+        int idx = prof_alloc_slot(5, wb);
+        if (idx < 0) { return; }
+        prof_slots_[idx].wb = wb;
+        prof_slots_[idx].skip = true;
+        CUDA_CHECK(cudaEventRecord(prof_slots_[idx].a, stream));
+        prof_a_idx_ = idx;
+    }
+    void prof_mark_down_end(cudaStream_t stream, int wb) {
+        if (prof_b_idx_ >= 0) { prof_abandon(prof_b_idx_, stream); }
+        prof_b_age_ = 0;
+        int idx = prof_alloc_slot(6, wb);
+        if (idx < 0) { prof_b_idx_ = -1; return; }
+        prof_slots_[idx].wb = wb;
+        prof_slots_[idx].skip = true;
+        CUDA_CHECK(cudaEventRecord(prof_slots_[idx].a, stream));
+        prof_b_idx_ = idx;
     }
     void prof_ensure_init() {
         if (prof_init_) { return; }
@@ -1042,14 +1104,24 @@ private:
         }
         while (prof_used_ > 0) {
             int idx = prof_tail_;
+            if (idx == prof_a_idx_ || idx == prof_b_idx_) { break; }
             cudaError_t st = cudaEventQuery(prof_slots_[idx].b);
             if (st == cudaErrorNotReady) { break; }
             if (st != cudaSuccess) { (void) cudaGetLastError(); }
             else {
                 float ms = 0.f;
-                if (cudaEventElapsedTime(&ms, prof_slots_[idx].a, prof_slots_[idx].b) == cudaSuccess && ms >= 0.f) {
-                    int k = prof_slots_[idx].kind;
-                    int wb = prof_width_bucket(prof_slots_[idx].wb);
+                int k = prof_slots_[idx].kind;
+                int wb = prof_width_bucket(prof_slots_[idx].wb);
+                if (k >= 5 && k < 7) {
+                    if (prof_slots_[idx].skip) {
+                        prof_kind_skip_[k][wb]++;
+                    } else if (cudaEventElapsedTime(&ms, prof_slots_[idx].a, prof_slots_[idx].b) == cudaSuccess && ms >= 0.f) {
+                        prof_gpu_sum_[wb][k] += (double) ms;
+                        prof_kind_cnt_[k][wb]++;
+                    } else {
+                        prof_kind_skip_[k][wb]++;
+                    }
+                } else if (cudaEventElapsedTime(&ms, prof_slots_[idx].a, prof_slots_[idx].b) == cudaSuccess && ms >= 0.f) {
                     if (k >= 0 && k < 5) { prof_gpu_sum_[wb][k] += (double) ms; }
                 }
             }
@@ -1062,14 +1134,18 @@ private:
         const uint64_t n = prof_graph_done_[wb];
         if (!n) { return; }
         std::fprintf(stderr,
-            "q4-prof width=%d graphs=%llu wall_ms=%.3f graph_gpu_span_ms=%.3f gate_ms=%.3f up_ms=%.3f down_ms=%.3f moe_other_ms=%.3f dma_ms=%.3f id_wait_host_ms=%.3f begun_total=%llu skipped_pending=%llu id_syncs=%llu (cumulative means per collected graph; id_wait sums ID sync host waits incl upstream GPU; dma may overlap compute)\n",
+            "q4-prof width=%d graphs=%llu wall_ms=%.3f graph_gpu_span_ms=%.3f gate_ms=%.3f up_ms=%.3f down_ms=%.3f moe_other_ms=%.3f dma_ms=%.3f id_wait_host_ms=%.3f begun_total=%llu skipped_pending=%llu id_syncs=%llu id2follow_ms=%.4f id2follow_n=%llu id2follow_skip=%llu down2id_ms=%.4f down2id_n=%llu down2id_skip=%llu (means per collected graph; id_wait sums ID sync host waits incl upstream GPU; dma may overlap compute; id2follow=ID D2H complete->first queued follow-up per valid sample ms, down2id=down-end->next IDs D2H complete per valid sample ms)\n",
             wb, (unsigned long long) n,
             prof_host_ms_sum_[wb] / n, prof_graph_ms_sum_[wb] / n,
             prof_gpu_sum_[wb][0] / n, prof_gpu_sum_[wb][1] / n, prof_gpu_sum_[wb][2] / n,
             prof_gpu_sum_[wb][3] / n, prof_gpu_sum_[wb][4] / n,
             prof_id_wait_ms_sum_[wb] / n,
             (unsigned long long) prof_begun_total_, (unsigned long long) prof_skipped_total_,
-            (unsigned long long) prof_id_sync_cnt_[wb]);
+            (unsigned long long) prof_id_sync_cnt_[wb],
+            prof_kind_cnt_[5][wb] ? prof_gpu_sum_[wb][5] / prof_kind_cnt_[5][wb] : 0.0,
+            (unsigned long long) prof_kind_cnt_[5][wb], (unsigned long long) prof_kind_skip_[5][wb],
+            prof_kind_cnt_[6][wb] ? prof_gpu_sum_[wb][6] / prof_kind_cnt_[6][wb] : 0.0,
+            (unsigned long long) prof_kind_cnt_[6][wb], (unsigned long long) prof_kind_skip_[6][wb]);
         std::fflush(stderr);
     }
 
