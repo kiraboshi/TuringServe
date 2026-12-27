@@ -1,0 +1,112 @@
+models: {"models":[{"name":"Dory2.0-4B","model":"Dory2.0-4B","modified_at":"","size":"","digest":"","type":"model","description"
+bridge_pid=458945
+== turn 1 ==
+Sent to #bridge-sanity as lead: @qwen introduce yourself in one sentence and name the model you are
+[2026-12-27 12:46:31] <lead> quiet test room for lead/qwen bridge sanity; ignore old messages
+[2026-12-27 12:50:32] <lead> @qwen introduce yourself in one sentence and name the model you are
+[2026-12-27 12:50:33] <qwen> I am qwen, a local Dory2.0-4B language model.
+== turn 2 ==
+Sent to #bridge-sanity as lead: @qwen in one sentence, repeat what you said your model name was
+[2026-12-27 12:46:31] <lead> quiet test room for lead/qwen bridge sanity; ignore old messages
+[2026-12-27 12:50:32] <lead> @qwen introduce yourself in one sentence and name the model you are
+[2026-12-27 12:50:33] <qwen> I am qwen, a local Dory2.0-4B language model.
+[2026-12-27 12:50:42] <lead> @qwen in one sentence, repeat what you said your model name was
+== turn 3 ==
+Sent to #bridge-sanity as lead: @qwen reply with exactly the word: pong
+[2026-12-27 12:46:31] <lead> quiet test room for lead/qwen bridge sanity; ignore old messages
+[2026-12-27 12:50:32] <lead> @qwen introduce yourself in one sentence and name the model you are
+[2026-12-27 12:50:33] <qwen> I am qwen, a local Dory2.0-4B language model.
+[2026-12-27 12:50:42] <lead> @qwen in one sentence, repeat what you said your model name was
+[2026-12-27 12:50:52] <lead> @qwen reply with exactly the word: pong
+[2026-12-27 12:50:53] <qwen> pong
+== status before stop ==
+{
+ "identity": "qwen",
+ "xmpp": {
+  "connected": true,
+  "dm_contexts": {},
+  "host": "127.0.0.1",
+  "last_connected_at": "2026-12-27T12:50:32Z",
+  "last_disconnect_reason": null,
+  "last_disconnected_at": null,
+  "last_error": null,
+  "port": 5222,
+  "ready": true,
+  "reconnects": 0,
+  "rooms": {
+   "bridge-sanity@conference.localhost": {
+    "context_messages": 6,
+    "joined": true,
+    "seeded": true
+   }
+  }
+ },
+ "model": {
+  "api_key_set": false,
+  "context_resets": 0,
+  "errors": 0,
+  "in_flight": false,
+  "last": {
+   "at": "2026-12-27T12:50:53Z",
+   "completion_tokens": 3,
+   "decode_s": 0.026028,
+   "decode_tps": 76.841,
+   "finish_reason": "stop",
+   "model": "Dory2.0-4B",
+   "prompt_tokens": 255,
+   "total_s": 0.225468,
+   "ttft_s": 0.19944,
+   "usage_source": "usage"
+  },
+  "last_error": null,
+  "mock": false,
+  "model": "Dory2.0-4B",
+  "requests": 3,
+  "url": "http://127.0.0.1:1235/v1/chat/completions"
+ },
+ "chat": {
+  "counters": {
+   "context_resets": 0,
+   "errors": 0,
+   "ignored_ack": 0,
+   "ignored_duplicate": 0,
+   "ignored_duplicate_reply": 1,
+   "ignored_empty_reply": 0,
+   "ignored_gpu_lock": 0,
+   "ignored_loop_guard": 0,
+   "ignored_not_addressed": 0,
+   "ignored_rate_limit": 0,
+   "ignored_sender": 0,
+   "ignored_stale": 0,
+   "model_errors": 0,
+   "model_requests": 3,
+   "replies_sent": 2,
+   "replies_simulated": 0,
+   "send_failures": 0,
+   "triggers_queued": 3
+  },
+  "last_reply_at": "2026-12-27T12:50:53Z",
+  "last_reply_excerpt": "pong",
+  "last_trigger": {
+   "at": "2026-12-27T12:50:52Z",
+   "conversation": "bridge-sanity@conference.localhost",
+   "excerpt": "@qwen reply with exactly the word: pong",
+   "kind": "room",
+   "sender": "lead",
+   "trigger": "mention"
+  },
+  "queued": 0
+ }
+}
+== bridge log ==
+2026-12-27 23:50:32 INFO qwen_bridge: XMPP connected as qwen@localhost
+2026-12-27 23:50:32 INFO qwen_bridge: Joined MUC room bridge-sanity@conference.localhost as qwen
+2026-12-27 23:50:32 INFO qwen_bridge: MAM catch-up for bridge-sanity@conference.localhost: 1 archived message(s), context=1/12
+2026-12-27 23:50:32 INFO qwen_bridge: User-archive MAM catch-up: seeded 0 DM message(s)
+2026-12-27 23:50:32 INFO qwen_bridge: Bridge ready: rooms=bridge-sanity@conference.localhost dm=on mode=real dry_run=False
+2026-12-27 23:50:33 INFO qwen_bridge: Replied to lead in bridge-sanity@conference.localhost: prompt=189 completion=19 ttft=0.378s decode=0.465s decode_tps=38.7 finish=stop trigger=mention
+2026-12-27 23:50:43 INFO qwen_bridge: Not sending reply to lead: identical to the previous assistant reply
+2026-12-27 23:50:53 INFO qwen_bridge: Replied to lead in bridge-sanity@conference.localhost: prompt=255 completion=3 ttft=0.199s decode=0.026s decode_tps=76.8 finish=stop trigger=mention
+2026-12-27 23:51:00 INFO qwen_bridge: Received SIGTERM; shutting down
+2026-12-27 23:51:01 INFO qwen_bridge: Bridge stopped
+stopped bridge_pid=458945

@@ -263,7 +263,72 @@ class FakeOverflowModel:
         return None
 
 
+class StableReplyModel:
+    """Always returns the same reply so duplicate-reply handling can be tested."""
+
+    is_mock = True
+
+    def __init__(self, reply: str = "Stable answer") -> None:
+        self.reply = reply
+        self.calls = 0
+
+    async def complete(self, messages, *, max_tokens=256, temperature=0.5, top_p=0.9):
+        self.calls += 1
+        return ModelResult(
+            content=self.reply,
+            prompt_tokens=12,
+            completion_tokens=2,
+            ttft_s=0.01,
+            decode_s=0.02,
+            decode_tps=50.0,
+            total_s=0.03,
+            finish_reason="stop",
+            usage_source="mock",
+            model="fake",
+        )
+
+    async def close(self) -> None:
+        return None
+
+
 class WorkerLogicTests(BridgeTestBase, unittest.IsolatedAsyncioTestCase):
+    async def test_identical_reply_to_different_trigger_is_sent(self) -> None:
+        settings = self.settings()
+        b = bridge.Bridge(settings)
+        b.ready_event.set()
+        b.model = StableReplyModel()
+        room = "bridge-selftest@conference.localhost"
+        state = b._ensure_state("room", room)
+        state.add("user", "lead", "@qwen introduce yourself", key="u1")
+        state.add("assistant", "qwen", "Stable answer", key="a1")
+        incoming = b._make_incoming("room", room, "lead", "selftest-driver@localhost",
+                                    "@qwen now repeat exactly what you just said", "m-repeat")
+        state.add("user", "lead", incoming.body, key=incoming.key)
+
+        await b._process_candidate(incoming)
+
+        self.assertEqual(b.counters["ignored_duplicate_reply"], 0)
+        self.assertEqual(b.counters["replies_simulated"], 1)
+        self.assertEqual(state.messages[-1].role, "assistant")
+
+    async def test_identical_reply_to_repeated_trigger_is_suppressed(self) -> None:
+        settings = self.settings()
+        b = bridge.Bridge(settings)
+        b.ready_event.set()
+        b.model = StableReplyModel()
+        room = "bridge-selftest@conference.localhost"
+        state = b._ensure_state("room", room)
+        state.add("user", "lead", "@qwen introduce yourself", key="u1")
+        state.add("assistant", "qwen", "Stable answer", key="a1")
+        incoming = b._make_incoming("room", room, "lead", "selftest-driver@localhost",
+                                    "@qwen introduce yourself", "m-repeat2")
+        state.add("user", "lead", incoming.body, key=incoming.key)
+
+        await b._process_candidate(incoming)
+
+        self.assertEqual(b.counters["ignored_duplicate_reply"], 1)
+        self.assertEqual(b.counters["replies_simulated"], 0)
+
     async def test_context_overflow_resets_and_retries_once(self) -> None:
         settings = self.settings()
         b = bridge.Bridge(settings)

@@ -746,6 +746,18 @@ class ConversationState:
                 return msg.content
         return ""
 
+    def last_assistant_and_trigger(self) -> tuple[str, str]:
+        """Return the latest assistant reply and the user message that prompted it."""
+        messages = list(self.messages)
+        for index in range(len(messages) - 1, -1, -1):
+            if messages[index].role != "assistant":
+                continue
+            for earlier in range(index - 1, -1, -1):
+                if messages[earlier].role == "user":
+                    return messages[index].content, messages[earlier].content
+            return messages[index].content, ""
+        return "", ""
+
 
 @dataclass
 class Incoming:
@@ -1715,13 +1727,20 @@ class Bridge:
             self._write_status()
             return
 
-        # Guard against a model that repeats its last reply verbatim (a
-        # ping-pong with another bot often looks like this).
-        previous = state.last_assistant_content()
-        if previous and self._norm_for_dup(previous) == self._norm_for_dup(reply):
+        # Guard against a bot ping-pong: suppress an identical reply only when
+        # the new trigger is also a verbatim repeat of the trigger that
+        # produced that reply.  A different question that legitimately yields
+        # the same text (e.g. "repeat what you said") must still be sent.
+        previous, previous_trigger = state.last_assistant_and_trigger()
+        if (
+            previous
+            and previous_trigger
+            and self._norm_for_dup(previous) == self._norm_for_dup(reply)
+            and self._norm_for_dup(previous_trigger) == self._norm_for_dup(incoming.body)
+        ):
             self.counters["ignored_duplicate_reply"] += 1
             self.log.info(
-                "Not sending reply to %s: identical to the previous assistant reply",
+                "Not sending reply to %s: identical reply to a repeated trigger",
                 incoming.sender,
             )
             return

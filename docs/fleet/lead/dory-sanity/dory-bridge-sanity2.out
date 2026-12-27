@@ -1,0 +1,23 @@
+Sent to #bridge-sanity as lead: @qwen what is 27 plus 14? Reply with just the number.
+Sent to #bridge-sanity as lead: @qwen add 10 to your previous answer. Reply with just the number.
+[2026-12-27 12:46:31] <lead> quiet test room for lead/qwen bridge sanity; ignore old messages
+[2026-12-27 12:50:32] <lead> @qwen introduce yourself in one sentence and name the model you are
+[2026-12-27 12:50:33] <qwen> I am qwen, a local Dory2.0-4B language model.
+[2026-12-27 12:50:42] <lead> @qwen in one sentence, repeat what you said your model name was
+[2026-12-27 12:50:52] <lead> @qwen reply with exactly the word: pong
+[2026-12-27 12:50:53] <qwen> pong
+[2026-12-27 12:51:16] <lead> @qwen what is 27 plus 14? Reply with just the number.
+[2026-12-27 12:51:16] <qwen> 41
+[2026-12-27 12:51:24] <lead> @qwen add 10 to your previous answer. Reply with just the number.
+[2026-12-27 12:51:24] <qwen> 51
+requests 2 sent 2 dup_replies 0 model_last {'at': '2026-12-27T12:51:24Z', 'completion_tokens': 3, 'decode_s': 0.025556, 'decode_tps': 78.259, 'finish_reason': 'stop', 'model': 'Dory2.0-4B', 'prompt_tokens': 326, 'total_s': 0.21357, 'ttft_s': 0.188014, 'usage_source': 'usage'}
+== log ==
+2026-12-27 23:51:15 INFO qwen_bridge: XMPP connected as qwen@localhost
+2026-12-27 23:51:15 INFO qwen_bridge: Joined MUC room bridge-sanity@conference.localhost as qwen
+2026-12-27 23:51:15 INFO qwen_bridge: MAM catch-up for bridge-sanity@conference.localhost: 6 archived message(s), context=6/12
+2026-12-27 23:51:15 INFO qwen_bridge: User-archive MAM catch-up: seeded 0 DM message(s)
+2026-12-27 23:51:15 INFO qwen_bridge: Bridge ready: rooms=bridge-sanity@conference.localhost dm=on mode=real dry_run=False
+2026-12-27 23:51:16 INFO qwen_bridge: Replied to lead in bridge-sanity@conference.localhost: prompt=291 completion=3 ttft=0.191s decode=0.027s decode_tps=75.2 finish=stop trigger=mention
+2026-12-27 23:51:24 INFO qwen_bridge: Replied to lead in bridge-sanity@conference.localhost: prompt=326 completion=3 ttft=0.188s decode=0.026s decode_tps=78.3 finish=stop trigger=mention
+2026-12-27 23:51:33 INFO qwen_bridge: Received SIGTERM; shutting down
+2026-12-27 23:51:33 INFO qwen_bridge: Bridge stopped

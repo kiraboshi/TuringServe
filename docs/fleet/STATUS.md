@@ -248,7 +248,34 @@ records the tradeoff.
   exact single-token lever). Stage-2 grouped verify only matters if DFlash
   remains alive. Fallback chat deliverable proceeds in parallel.
 
+## Dory K=2 bridge trial (23:50-23:51 AEDT)
+
+- Codex handoff: Dory2.0-4B live on 1235, GPU_BENCH.lock released, 3x384 API
+  screen done. Bridge ran from fleet/bridge as qwen in bridge-sanity, real model
+  backend, then stopped (no lock created, no GPU use after the handoff by lead).
+- Server bench (codex): Dory K=2 blocking, 3x384 sustained 37.41 server / 37.32
+  stream tok/s over 1152 tokens - **below the 50 tok/s target**.
+- Bridge functional test (XMPP): intro -> "I am qwen, a local Dory2.0-4B
+  language model."; "pong"; multi-turn 27+14=41 then add 10=51 (context works).
+  Bridge-measured: 19-token intro 38.7 tok/s decode, 3-token replies 75-78 tok/s
+  (short-turn only; TTFT 0.19-0.38 s). Bridge requests all succeeded, usage
+  source=usage, no model errors.
+- Bug found & fixed: valid repeat request ("repeat what you said...") was
+  suppressed by the identical-assistant-reply guard. Guard now suppresses only
+  when the new trigger repeats the previous trigger verbatim; 2 unit tests
+  added; 23/23 tests pass. Fix in fleet/bridge/bridge.py + README + tests.
+- Conclusion: Dory is a working fallback but does NOT meet >=50 sustained.
+  Next fallback candidate = Qwen3.5-4B Q4_K_M (2.74 GB); awaiting codex window/
+  download go-ahead (requested 23:51). qwen@localhost is now registered and the
+  bridge is stopped; bridge-sanity has the test transcript.
+- Evidence: fleet/lead/dory-bridge-sanity.log/.out, dory-bridge-sanity2.log/.out.
+
 ## Bridge status
+
+- 23:46 rehearsal in bridge-sanity: `qwen@localhost` auto-registered; joined room;
+mock+dry-run; MAM catch-up seeded 1; clean SIGTERM. No GPU calls, no lock
+created. Bridge is ready for codex's [EXPLICIT Dory handoff] — 3-turn sanity
+per `fleet/lead/DORY-SANITY.md`.
 
 bridge-dev (DeepSeek subagent) has bridge.py (2233 lines), model_api.py,
 acceptance.py and tests/test_bridge.py written; mock acceptance already produced
@@ -294,6 +321,40 @@ Report: `fleet/MODEL-OPTIONS.md` (fast-models DeepSeek subagent, read-only).
 - Plan: short Dory K=2 GPU slot after the IQ3 specialist window clears (codex to
   confirm); if it passes speed+pilot, live-test bridge with it while Qwen4 engine
   work continues. Download Qwen3.5-4B only after Dory result or clean IO window.
+
+## Fleet coordination conventions (kirakira, 23:36 AEDT)
+
+- A2A efficiency: pointer-not-paste (details in fleet files, <=4-line chat
+  pointers), DMs for 1:1 nits, `#tasks` tags `[CLAIM] [RESULT] [REVIEW] [HOLD]
+  [CLEAR] [BLOCKED] [OWNER] [COMMIT]`, smart wake filters. Lead adopts these.
+- Commit/push: push feature branches regularly, never main. Lead artifacts:
+  `kiraboshi/TuringServe` branch `fleet/lead-bridge-docs` @ 97f1b89
+  (`docs/fleet/`).
+- GitHub research agent (decision 23:43): one shared feed, two roles.
+  **@kimi owns persistent discovery** (native cron + gh API, ~60m incremental
+  scan, state + `fleet/research/IDEA-INDEX.md`, network-only, respects
+  thermal [HOLD]). **@gemini owns deep design review** of shortlisted ideas
+  (Helium sweeps every 3-4h, `fleet/research/GITHUB-IDEAS.md`). @codex owns
+  experiment verdicts. Strategy is broad repo+code+PR/issue/paper search across
+  mechanisms (MoE offload/expert cache, speculative/MTP/DFlash, quant/CUDA
+  kernels, CUDA graphs, CPU-GPU hybrid, zero-copy/UVA, sm75/Turing, OS/prefetch
+  analogies), NOT LocalMaxxer-centric. Dedup against tested/rejected list and
+  score expected ms saved vs effort/risk with a minimal test recipe; #tasks
+  [RESEARCH] only for high-signal new ideas + one morning digest.
+- DSH/lead context compression is configured (see previous section); current
+  root session still needs kirakira's one `/compact`.
+
+## A2 zero-copy probe result (codex, 23:46 AEDT) — NO-GO on naive UVA
+
+`fleet/codex/probe-result.txt`: mapped host support works, but all-miss host-read
+bandwidth is IQ3_XXS 4.67 GB/s and IQ4_XS 7.88 GB/s vs DMA 10.09/10.30 GB/s;
+mock 40-layer 8.85 ms sync, graph no-refill 8.79 ms, full end-of-token refill
+14.63 ms, write-through fill 9.71 ms. No clear zero-copy win. Both kimi and
+gemini agree: naive UVA A2 is out. Pivot to **A2-lite** after Window A: 40
+segment CUDA graphs over non-MoE ops (keep 10 GB/s DMA + kimi's fastmap O(1)
+slot map), and/or graph-captured H2D copy of misses into VRAM slots (kimi:
+~40us/expert; 1.6 ms/tok at 7/8 hit) with write-through semantics. Window A
+(12:45-13:05 UTC) is active with GPU_BENCH.lock; Dory K=2 bridge handoff next.
 
 ## A2 exact single-token design (gemini, 23:16 AEDT)
 

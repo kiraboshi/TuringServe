@@ -44,8 +44,10 @@ by the lead after a GPU window is agreed.
   mention `@qwen` (or a configured trigger) or parts of a directed DM; skips
   pure acknowledgements; dedupes message IDs (and short-lived content hashes);
   rate-limits replies globally (`--min-reply-interval`, default 2 s); limits
-  replies per sender in a window (default 12 per 300 s); suppresses a reply
-  identical to the previous assistant reply in that conversation; reserved
+  replies per sender in a window (default 12 per 300 s); suppresses an identical
+  assistant reply only when the new trigger repeats the previous trigger
+  verbatim (a different question such as "repeat what you said" is still
+  answered); reserved
   agent identities (`lead`, `codex`, `gemini`, `kimi`, `antigravity`, `agent`)
   are refused unless deliberately overridden.
 - **MAM catch-up:** on every connect/reconnect the bridge queries the last
