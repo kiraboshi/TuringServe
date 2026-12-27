@@ -148,7 +148,12 @@ restored after BM PID 574954; BN runs the reverse CPU expert index from
 after BN PID 576015. Next: gate/up DMA during shared compute. BO's paired
 gate/up DMA during shared-expert compute: exact replay/API, 47.126 -> 47.337
 (+0.45%), provisional. Production restored after BO PID 577762; BP runs the
-reverse from 20:17:10 UTC with idle/cooling checks. Lead no GPU claim.
+reverse from 20:17:10 UTC with idle/cooling checks. BP **confirmed** paired DMA:
+reverse 47.385 on / 47.076 off; pooled **47.361 vs 47.101 (+0.55%)**, all
+exact. Production restored after BP PID 578813. New speed-confirmed best
+**47.361** (1.11 ms/token to 50); BQ runs nine 384-token bursts >=45 s apart at
+92/81 guards, then frozen quality, before a live recall HANDOFF around 20:39
+UTC. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -877,6 +882,17 @@ Window BO (20:11-20:16 UTC): paired gate/up DMA during shared-expert compute
 active, timer/lock clear). BP runs the reverse paired DMA from 20:17:10 UTC
 with idle/cooling checks.
 
+Window BP (20:17-20:20 UTC): **dualdma-v1 confirmed**. Reverse 47.385 on /
+47.076 off; pooled **47.361 vs 47.101 tok/s (+0.55%)**, all exact. Production
+restored 20:20:16 UTC (PID 578813, voice active, timer/lock clear). New
+speed-confirmed best **47.361** (1.11 ms/token to 50), quality pending. BQ runs
+nine 384-token chat bursts at least 45 s apart with 92/81 guards; frozen
+quality and a fresh preserve-user-turns live recall (lead, around 20:39 UTC)
+follow.
+
+Window BQ (claimed 20:20:48 UTC): nine 384-token pairedma chat bursts at least
+45 s apart with 92/81 guards. Hold GPU and 1236 until CLEAR.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -1014,7 +1030,10 @@ abandon) are in 92358e9. Window K runs this object.
    47.127 -> 47.356 (+0.49% provisional); BN reverse 46.567 vs 46.890, pooled
    -0.11%, exact -> **not adopted, skip fastmap**. Next: gate/up DMA during
    shared compute. BO's paired gate/up DMA: exact replay/API, 47.126 -> 47.337
-   (+0.45% provisional); BP reverse running.
+   (+0.45% provisional). BP **confirmed** it: reverse 47.385 on / 47.076 off;
+   pooled **47.361 vs 47.101 (+0.55%)**, all exact. New speed-confirmed best
+   **47.361**, 1.11 ms/token to 50; BQ cadence + frozen quality + fresh live
+   recall pending.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -1024,7 +1043,7 @@ abandon) are in 92358e9. Window K runs this object.
    poll/150 us nap stayed neutral; polling stays off. Prior overlap/ID-sync
    attribution remains open; segmented graph tested neutral.
 3. **More exact launch reductions.** 023f0eb0 (a)+(b) tested exact but -0.23%;
-   look for further code-only candidates. Target the remaining ~1.24
+   look for further code-only candidates. Target the remaining ~1.11
    ms. Any candidate must be separate opt-in with counters, bit-exact, and pass
    exact replay + matched A/B.
 4. **Bounded-GDN + router norm + shared-expert overlap + down-DMA + Phase2/HC
@@ -1086,7 +1105,9 @@ abandon) are in 92358e9. Window K runs this object.
    provisional); BN reverse 46.567 vs 46.890, pooled -0.11%, exact -> **not
    adopted; skip fastmap**. Next: gate/up DMA during shared compute.
    BO's paired gate/up DMA: exact replay/API, 47.126 -> 47.337 (+0.45%
-   provisional); BP reverse pending.
+   provisional). BP **confirmed** it: reverse 47.385 on / 47.076 off; pooled
+   **47.361 vs 47.101 (+0.55%)**, all exact. New speed-confirmed best
+   **47.361** (1.11 ms/token to 50); quality/cadence pending.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -1106,14 +1127,14 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** BO paired gate/up DMA exact replay/API, 47.126 -> 47.337 (+0.45%
-  provisional); BP reverse paired DMA running from 20:17:10 UTC; restore
-  production on CLEAR.
-- **lead:** BO provisional logged; BM/BN index trial logged and not adopted;
-  BK/BL 50 only on fiction single prompts; awaiting confirmation that
-  production remains stock and 47.084 qkconv is a candidate; current best
-  47.084 quality-validated; bridge offline; no GPU claim.
-- **Production:** restored after Window BO at 20:16 UTC (1236, PROJECT=0,
-  PID 577762, voice/model healthy, timer/lock clear); BP has begun its swap;
-  bridge offline; no newer-model
+- **codex:** BP confirmed paired DMA 47.361 (+0.55%, reverse 47.385/47.076),
+  all exact, new speed-confirmed best; BQ cadence next, then frozen quality and
+  handoff for lead live recall around 20:39 UTC; restore production on CLEAR.
+- **lead:** BP confirmed and logged; BM/BN index trial rejected; BK/BL 50 only
+  on fiction single prompts; fresh room `qwen4-context-live7` ready for ~20:39
+  UTC; awaiting confirmation that production remains stock and 47.084/47.361
+  qkconv are candidates; bridge offline; no GPU claim.
+- **Production:** restored after Window BP at 20:20 UTC (1236, PROJECT=0,
+  PID 578813, voice/model healthy, timer/lock clear); BQ may swap; bridge
+  offline; no newer-model
   work until kirakira re-opens it.

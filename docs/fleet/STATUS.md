@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 07:20 AEDT (lead).
+Last updated: 2026-12-28 07:25 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ, BA, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK, BL, BM, BN and BO; production 1236 is active at PROJECT=0 (PID 577762 at 07:16),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ, BA, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK, BL, BM, BN, BO and BP; production 1236 is active at PROJECT=0 (PID 578813 at 07:20),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -372,6 +372,12 @@ records the tradeoff.
   Window BO closed 20:16 UTC: paired gate/up DMA during shared-expert compute;
   exact replay/API; 47.126 -> 47.337 (+0.45% provisional); production restored
   PID 577762, voice active, no lock/timer; BP reverse paired DMA next.
+  Window BP closed 20:20 UTC: paired DMA confirmed; reverse 47.385 on / 47.076
+  off; pooled 47.361 vs 47.101 (+0.55%), all exact; production restored PID
+  578813, voice active, timer/lock clear. New speed-confirmed best 47.361 (1.11
+  ms/token to 50), quality pending. BQ nine 384-token bursts >=45 s apart at
+  92/81 guards, then frozen quality, then lead fresh-room live recall (around
+  20:39 UTC).
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -901,12 +907,15 @@ records the tradeoff.
   Window BO closed 20:16 UTC: paired gate/up DMA during shared-expert compute,
   exact replay/API, 47.126 -> 47.337 (+0.45% provisional); production restored
   PID 577762.
+  Window BP closed 20:20 UTC: paired DMA confirmed; reverse 47.385 on / 47.076
+  off; pooled 47.361 vs 47.101 (+0.55%), all exact; production restored PID
+  578813. New speed-confirmed best 47.361 (quality pending).
   Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: BP reverse paired DMA;
+  Window I. Next: BQ nine-burst cadence + frozen quality + fresh live recall;
   gated
   norm/alpha/cache remain off;
   then cache reuse
