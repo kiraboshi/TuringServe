@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 05:50 AEDT (lead).
+Last updated: 2026-12-28 05:56 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY and AZ; production 1236 is active at PROJECT=0 (PID 552636 at 05:44),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ and BA; production 1236 is active at PROJECT=0 (PID 554393 at 05:51),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -297,7 +297,11 @@ records the tradeoff.
   twice (84 vs 90, 84 vs 86) but no reliable CPU-time or speed gain; keep
   defaults; production restored PROJECT=0 PID 552636, voice active, no
   lock/timer. BA single-row convolution history update A/B (early stops 94/83,
-  ETA ~18:53 UTC) next.
+  ETA ~18:53 UTC) next. Window BA closed 18:51 UTC: single-row convolution
+  history update 435 replay / 33,756 API dispatches, 360 FP32 rows exact,
+  hashes/cache matched; 45.489 -> 46.516 tok/s (+2.26% provisional), peaks
+  90/79.50 C; production restored PROJECT=0 PID 554393, voice active, no
+  lock/timer. BB reverse + preserve-user-turns live recall next, ETA ~18:57 UTC.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -774,13 +778,16 @@ records the tradeoff.
   18:44 UTC: reverse one thread vs default 44.816 vs 45.815 decode, CPU 12.83
   vs 11.95 s, peaks 84/77.81 vs 86/79.25 C, hashes/cache matched; peak CPU
   lower twice but no reliable CPU-time/speed gain; keep defaults; production
-  restored PID 552636.
+  restored PID 552636. Window BA closed 18:51 UTC: convolution history update
+  435 replay/33,756 API dispatches, 360 FP32 rows exact, hashes/cache matched;
+  45.489 -> 46.516 tok/s (+2.26% provisional), peaks 90/79.50 C; production
+  restored PID 554393.
   Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: BA single-row convolution history update A/B; gated
+  Window I. Next: BB reverse + live recall of BA convolution history update; gated
   norm/alpha/cache remain off;
   then cache reuse
   left off, then

@@ -96,9 +96,11 @@ after a preflight idle CPU spike, cooled to 73/65 C). AZ reverse: 1-thread vs
 default 44.816 vs 45.815, server CPU 12.83 vs 11.95 s, peaks CPU/GPU 84/77.81
 vs 86/79.25 C, hashes/cache matched. Peak CPU is lower twice, but there is no
 reliable CPU-time or speed gain; **keep server defaults**. Production restored
-after AZ PID 552636. BA tests a single-row convolution history update (replay
-then short A/B with cooling; early stops 94/83 C), ETA ~18:53 UTC. Lead no GPU
-claim.
+after AZ PID 552636. BA's single-row convolution history update is provisional:
+435 replay / 33,756 API dispatches, 360 FP32 rows exact, hashes/cache matched,
+45.489 -> 46.516 (+2.26%), peaks 90/79.50 C. Production restored after BA PID
+554393. BB reverse + fresh preserve-user-turns live recall next around 18:57
+UTC. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -723,6 +725,13 @@ UTC (PID 552636, PROJECT=0, voice active, no lock/timer). BA tests a single-row
 convolution history update next (replay then short A/B with cooling; early stops
 94/83 C), ETA ~18:53 UTC.
 
+Window BA (18:47-18:51 UTC): single-row convolution history update
+(**convhist-v1**) fired 435 replay and 33,756 API dispatches; 360 FP32 rows
+exact, hashes/cache matched; **45.489 -> 46.516 tok/s (+2.26%, provisional)**,
+peaks 90/79.50 C. Production restored 18:51:56 UTC (PID 554393, PROJECT=0,
+voice active, no lock/timer). BB reverse and a fresh preserve-user-turns live
+recall trial are next, codex ETA ~18:57 UTC.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -824,8 +833,10 @@ abandon) are in 92358e9. Window K runs this object.
    reverse was 44.816 vs 45.815 decode, CPU 12.83 vs 11.95 s, peaks 84/77.81 vs
    86/79.25 C, hashes/cache matched: peak CPU lower twice but no reliable
    CPU-time or speed gain, so keep defaults. BA tests a single-row convolution
-   history update next (replay then short A/B, early stops 94/83 C), ETA ~18:53
-   UTC. Normal stack 2.02 ms/token to 50.
+   history update: 435 replay/33,756 API dispatches, 360 FP32 rows exact,
+   hashes/cache matched, **45.489 -> 46.516 (+2.26% provisional)**, peaks
+   90/79.50 C. BB reverse + preserve-user-turns live recall next, ETA ~18:57
+   UTC; if confirmed, ~1.50 ms/token to 50 (normal stack remains 2.02).
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -863,6 +874,9 @@ abandon) are in 92358e9. Window K runs this object.
    at 45.567 decode (server CPU 12.19 -> 11.97 s, exact hashes/cache, no
    throttle), but AZ reverse gave 44.816 vs 45.815 and CPU 12.83 vs 11.95 s;
    peak CPU was lower twice yet there was no reliable gain, so defaults stay.
+   BA's single-row convolution history update is provisional +2.26% to 46.516
+   (435 replay/33,756 API dispatches, 360 FP32 rows exact, hashes/cache matched,
+   peaks 90/79.50 C); BB reverse + live recall pending.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -882,12 +896,11 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** AZ reverse found no reliable CPU-time/speed gain from one thread;
-  keep server defaults; BA single-row convolution history update A/B running;
+- **codex:** BA closed, convolution history update provisional +2.26% to
+  46.516; BB reverse then hand off for preserve-user-turns live recall;
   restore production on CLEAR.
-- **lead:** AZ result logged; AV/AW/AX/AY thermal comparison recorded; bridge
-  offline; no GPU claim.
-- **Production:** restored after Window AZ at 18:44 UTC (1236, PROJECT=0,
-  PID 552636, voice/model healthy, no lock/timer); bridge offline; BA may swap
-  momentarily; no newer-model
+- **lead:** BB trial ready (`qwen4-context-live5`, 768/4000, prompt 1182,
+  PRESERVE_USER_TURNS=1); bridge offline; no GPU claim; await BB HANDOFF.
+- **Production:** restored after Window BA at 18:51 UTC (1236, PROJECT=0,
+  PID 554393, voice/model healthy, no lock/timer); bridge offline; no newer-model
   work until kirakira re-opens it.
