@@ -1,0 +1,31 @@
+{
+  "repo": "unsloth/DeepSeek-V4.1-Flash-1214-GGUF",
+  "revision": "d84dcdef7b153330554f89c54070152486b12b8f",
+  "files": [
+    {
+      "name": "DeepSeek-V4.1-Flash-1214-UD-IQ1_S-00001-of-00005.gguf",
+      "size": 5782365,
+      "sha256": "db57d7c49eae10aeb69c8b15ebfe103716b22e8bebe247de19456f3396f8c6e8"
+    },
+    {
+      "name": "DeepSeek-V4.1-Flash-1214-UD-IQ1_S-00002-of-00005.gguf",
+      "size": 49120285760,
+      "sha256": "ca57e3c3ff9bb4181b349c55e8da6ccba8ee25fa8ae5366801a3c35d227a95c5"
+    },
+    {
+      "name": "DeepSeek-V4.1-Flash-1214-UD-IQ1_S-00003-of-00005.gguf",
+      "size": 48899707968,
+      "sha256": "dc2afbeda2a6ffc1fa8a214efd8517c7f0a709885e1ae9cd8357dc29183231ce"
+    },
+    {
+      "name": "DeepSeek-V4.1-Flash-1214-UD-IQ1_S-00004-of-00005.gguf",
+      "size": 24358546240,
+      "sha256": "389ee98fcaa99d103585c9bd869b8fbf9469b968697466a9b74333a79948481c"
+    },
+    {
+      "name": "DeepSeek-V4.1-Flash-1214-UD-IQ1_S-00005-of-00005.gguf",
+      "size": 110595290592,
+      "sha256": "64315411878314acf0910127e2c8693ad854d37517953218bf9570ac8bff5371"
+    }
+  ]
+}

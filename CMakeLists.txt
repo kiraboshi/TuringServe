@@ -268,3 +268,8 @@ configure_file(cmake/llama.pc.in
 
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/llama.pc"
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
+
+# Standalone DeepSeek reference target. Build explicitly during bring-up.
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_subdirectory(deepseek)
+endif()
