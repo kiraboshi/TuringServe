@@ -323,6 +323,10 @@ public:
     };
 
     ~turing_moe_gpu_cache() {
+        if (group_verify_calls_ || group_verify_fallback_) {
+            std::fprintf(stderr, "q4-group-verify summary: grouped_calls=%lld fallback_calls=%lld\n",
+                (long long) group_verify_calls_, (long long) group_verify_fallback_);
+        }
         if (ready_) { (void) cudaEventDestroy(ready_); }
         if (transfer_) { (void) cudaStreamDestroy(transfer_); }
         for (int i = 0; i < 3; ++i) {
@@ -484,6 +488,10 @@ private:
         }();
         static const bool verify_dma = [] {
             const char * opt = std::getenv("TURINGSERVE_Q4_VERIFY_DMA");
+            return opt && std::strcmp(opt, "1") == 0;
+        }();
+        static const bool group_verify = [] {
+            const char * opt = std::getenv("TURINGSERVE_Q4_GROUP_VERIFY");
             return opt && std::strcmp(opt, "1") == 0;
         }();
         const bool wide_type = src0->type == GGML_TYPE_IQ3_S || src0->type == GGML_TYPE_IQ3_XXS ||
@@ -697,8 +705,53 @@ private:
             // behind weight transfers on devices with one H2D engine.
             const bool by_value = pair || (project_mode_ && split_ && slabs_ && !overlap_ &&
                     cc == GGML_CUDA_CC_TURING && project_shape(dst));
+            const bool group_type = src0->type == GGML_TYPE_IQ3_XXS ||
+                                    src0->type == GGML_TYPE_IQ3_S ||
+                                    src0->type == GGML_TYPE_IQ4_XS;
+            const bool want_group_verify = group_verify && wide && verify_dma &&
+                    !by_value && !async_copy && cc == GGML_CUDA_CC_TURING &&
+                    n_tokens >= 2 && n_tokens <= 8 && n_exp_used == 8 && ne_ids == n_tokens * 8 &&
+                    group_type && src0->ne[0] % QK_K == 0 && src0->ne[3] == 1 &&
+                    src1->type == GGML_TYPE_F32 && src1->nb[0] == (int64_t) sizeof(float) &&
+                    src1->ne[0] == src0->ne[0] && src1->ne[2] == n_tokens && src1->ne[3] == 1 &&
+                    dst->type == GGML_TYPE_F32 && dst->nb[0] == (int64_t) sizeof(float) &&
+                    dst->ne[0] == src0->ne[1] && dst->ne[1] == n_exp_used &&
+                    dst->ne[2] == n_tokens && dst->ne[3] == 1;
+
+            q4_verify_plan plan = {};
+            bool group_verify_ok = want_group_verify;
+            if (group_verify_ok) {
+                for (int64_t k = 0; k < ne_ids; ++k) {
+                    if (remapped_host[k] < 0) {
+                        group_verify_ok = false;
+                        break;
+                    }
+                    const int32_t slot = channel(remapped_host[k]);
+                    int gi = 0;
+                    while (gi < plan.n_groups && plan.groups[gi].slot != slot) {
+                        ++gi;
+                    }
+                    if (gi == plan.n_groups) {
+                        if (plan.n_groups >= 64) {
+                            group_verify_ok = false;
+                            break;
+                        }
+                        plan.groups[gi].slot = slot;
+                        ++plan.n_groups;
+                    }
+                    q4_verify_group & grp = plan.groups[gi];
+                    if (grp.count >= 8) {
+                        group_verify_ok = false;
+                        break;
+                    }
+                    const uint32_t tok = uint32_t(k / n_exp_used);
+                    const uint32_t k_slot = uint32_t(k % n_exp_used);
+                    grp.pairs[grp.count++] = uint8_t((tok << 3) | k_slot);
+                }
+            }
+
             ggml_cuda_pool_alloc<int32_t> ids_dev(ctx.pool());
-            if (!by_value) { ids_dev.alloc(size_t(ne_ids)); }
+            if (!by_value && !group_verify_ok) { ids_dev.alloc(size_t(ne_ids)); }
             if (trace && by_value) {
                 ++trace_inline_;
                 if (first_output) { ++trace_pairs_; }
@@ -751,12 +804,26 @@ private:
                 std::fflush(stderr);
             }
 
-            if (!by_value && !async_copy) { upload(); }
+            if (!by_value && !async_copy && !group_verify_ok) { upload(); }
             ggml_tensor src0_view = *src0;
             src0_view.data  = base;
             src0_view.ne[2] = channel(pool.count - 1) + 1;
             src0_view.nb[2] = step;
             src0_view.nb[3] = (size_t) pool.count * pool.stride;
+
+            if (group_verify) {
+                if (group_verify_ok) { ++group_verify_calls_; } else { ++group_verify_fallback_; }
+            }
+
+            if (group_verify_ok) {
+                if (measure) { CUDA_CHECK(cudaEventRecord(late.begin, stream)); }
+                ggml_cuda_mul_mat_vec_q4_group_verify(ctx, src0_view, *src1, *dst, plan);
+                if (measure) {
+                    CUDA_CHECK(cudaEventRecord(late.end, stream));
+                    late.active = true;
+                }
+                return;
+            }
 
             if (by_value) {
                 q4_projection single;
@@ -896,18 +963,20 @@ private:
     // One summary per Qwen4 evaluation. The ID wait includes upstream
     // CUDA work on the same stream and is not pure PCIe transfer time.
     int64_t trace_inline_ = 0, trace_pairs_ = 0;
+    int64_t group_verify_calls_ = 0, group_verify_fallback_ = 0;
     int64_t trace_naps_ = 0, trace_direct_ = 0, trace_stage_us_ = 0;
     int64_t trace_sync_us_ = 0, trace_reads_ = 0, trace_bytes_ = 0;
     int64_t trace_bypass_ = 0, trace_unique_ = 0, trace_cached_ = 0, trace_misses_ = 0;
     void trace_io(const char * name, int64_t width, size_t bytes) {
         trace_bytes_ += bytes;
         if (std::strcmp(name, "blk.39.ffn_down_exps.weight") == 0) {
-            std::fprintf(stderr, "q4-io width=%lld unique=%lld bytes=%lld reads=%lld wait_us=%lld cached=%lld misses=%lld bypass=%lld direct=%lld stage_us=%lld naps_total=%lld inline_ids=%lld pairs=%lld\n",
+            std::fprintf(stderr, "q4-io width=%lld unique=%lld bytes=%lld reads=%lld wait_us=%lld cached=%lld misses=%lld bypass=%lld direct=%lld stage_us=%lld naps_total=%lld inline_ids=%lld pairs=%lld grouped=%lld group_fallback=%lld\n",
                 (long long) width, (long long) trace_unique_, (long long) trace_bytes_,
                 (long long) trace_reads_, (long long) trace_sync_us_,
                 (long long) trace_cached_, (long long) trace_misses_, (long long) trace_bypass_,
                 (long long) trace_direct_, (long long) trace_stage_us_, (long long) trace_naps_,
-                (long long) trace_inline_, (long long) trace_pairs_);
+                (long long) trace_inline_, (long long) trace_pairs_,
+                (long long) group_verify_calls_, (long long) group_verify_fallback_);
         }
     }
 

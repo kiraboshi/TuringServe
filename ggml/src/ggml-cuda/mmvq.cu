@@ -3,6 +3,7 @@
 #include "quantize.cuh"
 #include "unary.cuh"
 #include "vecdotq.cuh"
+#include "mmvq-q4-group.cuh"
 
 #include <cstdint>
 #include <type_traits>
@@ -712,8 +713,6 @@ static __global__ void mul_mat_vec_q(
     }
 }
 
-#undef MMVQ_GRID_CONSTANT
-
 // Dedicated MoE multi-token kernel.
 // Grid: (ceil(nrows_x / c_rows_per_block), nchannels_dst)
 // Block: (warp_size, ncols_dst) - each warp handles one token independently.
@@ -778,6 +777,190 @@ static __global__ void mul_mat_vec_q_moe(
     // Write results
     if (threadIdx.x < c_rows_per_block && (c_rows_per_block == 1 || uint32_t(row0 + threadIdx.x) < nrows_x)) {
         dst[channel_dst*stride_channel_dst + token_idx*stride_col_dst + row0 + threadIdx.x] = tmp[threadIdx.x];
+    }
+}
+
+template <ggml_type type> struct q4_group_ops;
+template <> struct q4_group_ops<GGML_TYPE_IQ3_XXS> {
+    using dec_t = q4_dec_iq3_xxs;
+    static __device__ __forceinline__ dec_t decode(const void * __restrict__ vx, const int kbx, const int iqs) {
+        return decode_weight_block_iq3_xxs(vx, kbx, iqs);
+    }
+    static __device__ __forceinline__ float dot(const dec_t & dec, const block_q8_1 * __restrict__ y, const int iqs) {
+        return dot_decoded_iq3_xxs(dec, y, iqs);
+    }
+};
+template <> struct q4_group_ops<GGML_TYPE_IQ3_S> {
+    using dec_t = q4_dec_iq3_s;
+    static __device__ __forceinline__ dec_t decode(const void * __restrict__ vx, const int kbx, const int iqs) {
+        return decode_weight_block_iq3_s(vx, kbx, iqs);
+    }
+    static __device__ __forceinline__ float dot(const dec_t & dec, const block_q8_1 * __restrict__ y, const int iqs) {
+        return dot_decoded_iq3_s(dec, y, iqs);
+    }
+};
+template <> struct q4_group_ops<GGML_TYPE_IQ4_XS> {
+    using dec_t = q4_dec_iq4_xs;
+    static __device__ __forceinline__ dec_t decode(const void * __restrict__ vx, const int kbx, const int iqs) {
+        return decode_weight_block_iq4_xs(vx, kbx, iqs);
+    }
+    static __device__ __forceinline__ float dot(const dec_t & dec, const block_q8_1 * __restrict__ y, const int iqs) {
+        return dot_decoded_iq4_xs(dec, y, iqs);
+    }
+};
+
+// Grid: (ceil(nrows_x / (4*RPB_GRID)), plan.n_groups), Block: (32, 4).
+// Every bucket runs two sequential RPB=1 row passes per warp so only tmp[M]
+// accumulators are live and all array indices are compile-time constants.
+template <ggml_type type, int M>
+static __device__ __forceinline__ void mul_mat_vec_q4_group_run(
+        const void * __restrict__ vx, const block_q8_1 * __restrict__ vy,
+        float * __restrict__ dst, const q4_verify_plan & plan,
+        const uint32_t ncols_x, const uint32_t nrows_x, const uint3 nchannels_y,
+        const uint32_t stride_row_x, const uint32_t stride_col_y, const uint32_t stride_col_dst,
+        const uint32_t stride_channel_x, const uint32_t stride_channel_y, const uint32_t stride_channel_dst,
+        const int row_base, const int count) {
+
+    constexpr int qk  = ggml_cuda_type_traits<type>::qk;
+    constexpr int qi  = ggml_cuda_type_traits<type>::qi;
+    constexpr int vdr = get_vdr_mmvq(type);
+    constexpr int warp_size = ggml_cuda_get_physical_warp_size();
+    constexpr int blocks_per_iter = vdr * warp_size / qi;
+
+    const int blocks_per_row_x = ncols_x / qk;
+    const int kbx_start = threadIdx.x / (qi/vdr);
+    const int kbx_channel_offset = uint32_t(plan.groups[blockIdx.y].slot) * stride_channel_x;
+
+    const block_q8_1 * ys[M];
+#pragma unroll
+    for (int p = 0; p < M; ++p) {
+        const uint8_t pk  = plan.groups[blockIdx.y].pairs[p];
+        const uint8_t pk0 = plan.groups[blockIdx.y].pairs[0];
+        const uint8_t sel = p < count ? pk : pk0;
+        const uint32_t tok = uint32_t(sel) >> 3;
+        const uint32_t k_slot = uint32_t(sel) & 7u;
+        const uint32_t channel_y = fastmodulo(k_slot, nchannels_y);
+        ys[p] = vy + channel_y*stride_channel_y + tok*stride_col_y;
+    }
+
+#pragma unroll 1
+    for (int r_iter = 0; r_iter < 2; ++r_iter) {
+        const int row = row_base + int(threadIdx.y)*2 + r_iter;
+        if (uint32_t(row) >= nrows_x) {
+            continue;
+        }
+        float tmp[M] = {0.0f};
+        const int kbx_offset = kbx_channel_offset + row*stride_row_x;
+
+        for (int kbx = kbx_start; kbx < blocks_per_row_x; kbx += blocks_per_iter) {
+            const int kby = (qk >= QK8_1) ? (kbx * (qk/QK8_1)) : (kbx / (QK8_1/qk));
+            const int kqs = (qk >= QK8_1) ? (vdr * (threadIdx.x % (qi/vdr))) : (kbx % (QK8_1/qk));
+            const auto dec = q4_group_ops<type>::decode(vx, kbx_offset + kbx, kqs);
+
+#pragma unroll
+            for (int p = 0; p < M; ++p) {
+                tmp[p] += q4_group_ops<type>::dot(dec, &ys[p][kby], kqs);
+            }
+        }
+
+#pragma unroll
+        for (int p = 0; p < M; ++p) {
+            const float sum = warp_reduce_sum<warp_size>(tmp[p]);
+            if (p < count && threadIdx.x == 0) {
+                const uint32_t pk = plan.groups[blockIdx.y].pairs[p];
+                const uint32_t tok = pk >> 3;
+                const uint32_t k_slot = pk & 7u;
+                dst[k_slot*stride_channel_dst + tok*stride_col_dst + row] = sum;
+            }
+        }
+    }
+}
+
+template <ggml_type type>
+__launch_bounds__(32*4)
+static __global__ void mul_mat_vec_q4_group(
+        const void * __restrict__ vx, const void * __restrict__ vy, float * __restrict__ dst,
+        const MMVQ_GRID_CONSTANT q4_verify_plan plan,
+        const uint32_t ncols_x, const uint32_t nrows_x, const uint3 nchannels_y,
+        const uint32_t stride_row_x, const uint32_t stride_col_y, const uint32_t stride_col_dst,
+        const uint32_t stride_channel_x, const uint32_t stride_channel_y, const uint32_t stride_channel_dst) {
+
+    constexpr int rpb_grid = 2;
+    const int row_base = blockIdx.x * (4 * rpb_grid);
+    const int count = plan.groups[blockIdx.y].count;
+
+    if (count == 1) {
+        mul_mat_vec_q4_group_run<type, 1>(vx, (const block_q8_1 *) vy, dst, plan, ncols_x, nrows_x, nchannels_y,
+            stride_row_x, stride_col_y, stride_col_dst, stride_channel_x, stride_channel_y, stride_channel_dst, row_base, count);
+    } else if (count <= 2) {
+        mul_mat_vec_q4_group_run<type, 2>(vx, (const block_q8_1 *) vy, dst, plan, ncols_x, nrows_x, nchannels_y,
+            stride_row_x, stride_col_y, stride_col_dst, stride_channel_x, stride_channel_y, stride_channel_dst, row_base, count);
+    } else if (count <= 4) {
+        mul_mat_vec_q4_group_run<type, 4>(vx, (const block_q8_1 *) vy, dst, plan, ncols_x, nrows_x, nchannels_y,
+            stride_row_x, stride_col_y, stride_col_dst, stride_channel_x, stride_channel_y, stride_channel_dst, row_base, count);
+    } else {
+        mul_mat_vec_q4_group_run<type, 8>(vx, (const block_q8_1 *) vy, dst, plan, ncols_x, nrows_x, nchannels_y,
+            stride_row_x, stride_col_y, stride_col_dst, stride_channel_x, stride_channel_y, stride_channel_dst, row_base, count);
+    }
+}
+
+#undef MMVQ_GRID_CONSTANT
+
+void ggml_cuda_mul_mat_vec_q4_group_verify(ggml_backend_cuda_context & ctx,
+        const ggml_tensor & weights, const ggml_tensor & input,
+        const ggml_tensor & output, const q4_verify_plan & plan) {
+
+    GGML_ASSERT(weights.type == GGML_TYPE_IQ3_XXS || weights.type == GGML_TYPE_IQ3_S || weights.type == GGML_TYPE_IQ4_XS);
+    GGML_ASSERT(input.type == GGML_TYPE_F32 && output.type == GGML_TYPE_F32);
+    GGML_ASSERT(plan.n_groups >= 1 && plan.n_groups <= 64);
+    GGML_ASSERT(input.ne[2] >= 2 && input.ne[2] <= 8 && output.ne[1] == 8 && output.ne[2] == input.ne[2]);
+    GGML_ASSERT(input.ne[0] == weights.ne[0]);
+
+    const size_t ts_src0 = ggml_type_size(weights.type);
+    const size_t ts_src1 = ggml_type_size(input.type);
+    const size_t ts_dst  = ggml_type_size(output.type);
+    GGML_ASSERT(weights.nb[0] == ts_src0 && input.nb[0] == ts_src1 && output.nb[0] == ts_dst);
+
+    cudaStream_t stream = ctx.stream();
+    const int64_t ne10_padded = GGML_PAD(input.ne[0], MATRIX_ROW_PADDING);
+
+    ggml_cuda_pool_alloc<char> src1_q8_1(ctx.pool(), input.ne[3]*input.ne[2] * input.ne[1]*ne10_padded * sizeof(block_q8_1)/QK8_1);
+    quantize_row_q8_1_cuda(static_cast<const float *>(input.data), nullptr, src1_q8_1.get(), weights.type,
+            input.ne[0], input.nb[1]/ts_src1, input.nb[2]/ts_src1, input.nb[3]/ts_src1,
+            ne10_padded, input.ne[1], input.ne[2], input.ne[3], stream);
+
+    constexpr int rpb_grid = 2;
+    const dim3 block_nums((weights.ne[1] + 4*rpb_grid - 1) / (4*rpb_grid), plan.n_groups);
+    const dim3 block_dims(32, 4);
+    const uint3 nchannels_y = init_fastdiv_values(input.ne[1]);
+    const uint32_t stride_channel_y = ne10_padded / QK8_1;
+    const uint32_t stride_col_y = input.ne[1] * stride_channel_y;
+    const uint32_t stride_row_x = weights.nb[1] / ts_src0;
+    const uint32_t stride_channel_x = weights.nb[2] / ts_src0;
+    const uint32_t stride_col_dst = output.nb[2] / ts_dst;
+    const uint32_t stride_channel_dst = output.nb[1] / ts_dst;
+
+    switch (weights.type) {
+        case GGML_TYPE_IQ3_XXS:
+            mul_mat_vec_q4_group<GGML_TYPE_IQ3_XXS><<<block_nums, block_dims, 0, stream>>>(
+                weights.data, src1_q8_1.get(), static_cast<float *>(output.data), plan,
+                weights.ne[0], weights.ne[1], nchannels_y, stride_row_x, stride_col_y, stride_col_dst,
+                stride_channel_x, stride_channel_y, stride_channel_dst);
+            break;
+        case GGML_TYPE_IQ3_S:
+            mul_mat_vec_q4_group<GGML_TYPE_IQ3_S><<<block_nums, block_dims, 0, stream>>>(
+                weights.data, src1_q8_1.get(), static_cast<float *>(output.data), plan,
+                weights.ne[0], weights.ne[1], nchannels_y, stride_row_x, stride_col_y, stride_col_dst,
+                stride_channel_x, stride_channel_y, stride_channel_dst);
+            break;
+        case GGML_TYPE_IQ4_XS:
+            mul_mat_vec_q4_group<GGML_TYPE_IQ4_XS><<<block_nums, block_dims, 0, stream>>>(
+                weights.data, src1_q8_1.get(), static_cast<float *>(output.data), plan,
+                weights.ne[0], weights.ne[1], nchannels_y, stride_row_x, stride_col_y, stride_col_dst,
+                stride_channel_x, stride_channel_y, stride_channel_dst);
+            break;
+        default:
+            GGML_ABORT("unsupported group verify type");
     }
 }
 
