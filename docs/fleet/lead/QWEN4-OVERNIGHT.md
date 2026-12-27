@@ -16,8 +16,9 @@ fixed (configurable cap, clip logging, finish/chars/no-clip verdict); 512-token
 300-cap run hit length on T2 only. Window Y (ID poll 45 us after 150 us nap)
 was neutral 42.751 -> 42.786 (+0.08%); polling stays off. Window AA's sampled
 cache reuse is **tentative 42.812 -> 43.091 (+0.65%)**, misses -7.59%, exact
-hashes, but generalization beyond the trace is unverified. Kimi's opt-in
-gate/norm fusions (023f0eb0) await isolated build. Lead no GPU claim.
+hashes; Window AB held-out prompts confirmed **+0.49%** with one prompt slower,
+so codex leaves it off for now. Kimi's opt-in gate/norm fusions (023f0eb0)
+await isolated build/test. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -406,6 +407,13 @@ misses **108,123 -> 99,913 (-7.59%)** at unchanged hashes; speed **42.812 ->
 needs to check generalization beyond the trace. Production restored 16:17:07 UTC
 (1236 PID 512850, PROJECT=0, voice healthy, timer/lock clear).
 
+Generalization check (Window AB, 16:19-16:21 UTC): three held-out prompts all
+matched hashes. Sampled eviction cut misses **115,042 -> 110,384 (-4.05%)**;
+speed **42.282 -> 42.487 (+0.49%)**, one prompt slower, no throttle. Codex
+leaves sampled eviction off while testing 023f0eb0 on the X baseline. Production
+restored 16:21:48 UTC (1236 PID 513915, PROJECT=0, voice healthy, timer/lock
+clear).
+
 ## Kimi gate/norm fusions (023f0eb0, code-only)
 
 On 58d29374, opt-in independent of HC fusions and disabled by
@@ -484,47 +492,48 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## What to do next (order)
 
-1. **Cache reuse policy (remaining ~3.2-3.5 ms).** Offline simulator matched
-   139,692 miss counts; static 3600 MiB pool grid saves only 0.30% transfers.
-   AA's decayed freq+recency / 32 sampled victims cut misses 7.59% and was
-   **tentative +0.65%** at unchanged hashes, exact 640 MiB stress; codex checks
-   generalization beyond the trace. Y's 45 us poll/150 us nap stayed neutral;
-   polling stays off. Prior overlap/ID-sync attribution remains open; segmented
-   graph tested neutral.
-2. **More exact launch reductions.** Codex asked kimi for code-only candidates
-   (Phase 2 already saved 418,144 launches in T); target the remaining ~3.2-3.5
-   ms. Kimi delivered (a) alpha-gate ADD fold + (b) gated RMSNorm triple at
-   023f0eb0 on 58d29374, code-only/opt-in, ~60 launches/token (~0.1-0.25 ms
-   optimistic); isolated ggml-cuda.cu.o build/test pending. Any candidate must
-   be separate opt-in with counters, bit-exact, and pass exact replay + matched
-   A/B.
-3. **Bounded-GDN + down-DMA + Phase2/HC production decision.** T/U and W/X
+1. **Kimi gate/norm 023f0eb0 test (immediate).** Codex builds `ggml-cuda.cu.o`
+   on the X baseline and tests (a) alpha-gate ADD fold + (b) gated RMSNorm
+   triple; confirm `[q4-alpha-gate-fuse]` / `[q4-gated-norm-fuse]` counters hit,
+   exact rows/hashes, and fallback. Estimated ~60 launches/token (~0.1-0.25 ms
+   optimistic).
+2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
+   misses; static 3600 MiB grid saves only 0.30%. AA cut misses 7.59% and was
+   tentative +0.65%; AB held-out cut misses 4.05%, speed +0.49%, one prompt
+   slower. Codex leaves sampled eviction off while testing 023f0eb0. Y's 45 us
+   poll/150 us nap stayed neutral; polling stays off. Prior overlap/ID-sync
+   attribution remains open; segmented graph tested neutral.
+3. **More exact launch reductions.** Kimi delivered (a)+(b) at 023f0eb0; look
+   for further code-only candidates if needed. Target the remaining ~3.2-3.5
+   ms. Any candidate must be separate opt-in with counters, bit-exact, and pass
+   exact replay + matched A/B.
+4. **Bounded-GDN + down-DMA + Phase2/HC production decision.** T/U and W/X
    validate exact replays, matched hashes/cache, live recall
    (history fallback; see U caveat), and no thermal instability; server is
-   ~42.6 tok/s (W forward 42.633, X reverse 42.615; AA sampled reuse tentative
-   43.091 pending generalization). Production remains PROJECT=0; a sustained soak and an explicit
+   ~42.6 tok/s (W forward 42.633, X reverse 42.615; cache reuse is left off).
+   Production remains PROJECT=0; a sustained soak and an explicit
    deployment decision are still required (voice uses 1236).
-4. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
+5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
    device-side residency map / async miss queue. Pure post-ID flow is only
    2.25 ms; treat A2 as secondary until the MoE ID transfer/launch work is
    measured. Alternate if that stalls: cached MMQ at widths 7/8; prompt/KV
    reuse for multi-turn TTFT.
-5. **Closed / not priority:** DFlash depth 3 (even +VERIFY_DMA is below ordinary,
+6. **Closed / not priority:** DFlash depth 3 (even +VERIFY_DMA is below ordinary,
    hashes differ), seggraphs, group-verify, capacity sweeps, and the HC-up warp
    kernel (exact but no speed win), and the GDN direct-state commit 5aad740
    (exact but -1.81%). Acceptance-flag sweeps (p_min/adaptive/
    ngram) wait until the verify floor improves.
-6. **Lead:** consolidate matched evidence and window claims, verify production /
+7. **Lead:** consolidate matched evidence and window claims, verify production /
    voice restoration after every window, update STATUS/docs, keep the Qwen4 queue
    visible. No lead GPU work outside codex windows.
 
 ## Ownership / immediate asks
 
 - **kimi:** delivered gate/norm fusions 023f0eb0; standby for any follow-up.
-- **codex:** AA closed/production restored; check cache-policy generalization,
-  build/test kimi a+b on 58d29374, restore production on every CLEAR.
+- **codex:** AB closed/production restored; build/test kimi a+b 023f0eb0 on X
+  baseline, restore production on every CLEAR.
 - **lead:** bridge fix + strict live retests complete; Y/Z/AA logged; bridge
   offline; no GPU claim; await next handoff.
-- **Production:** restored after Window AA at 16:17 UTC (1236, PROJECT=0,
-  PID 512850, voice/model healthy, lock clear); bridge offline; no newer-model
+- **Production:** restored after Window AB at 16:21 UTC (1236, PROJECT=0,
+  PID 513915, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.
