@@ -331,12 +331,17 @@ records the tradeoff.
 - **Window D (codex 13:34 UTC):** seggraphs OFF 37.23 vs ON 36.29 tok/s 3x384
   uncached, all 3 SHA256 identical; ON started warmer; no demonstrated win —
   **keep off**. Production Qwen4 + voice healthy and restored; lock clear.
-- **Dense 4B baselines (user request):** Gemma-3-4B-it (independent family),
-  Qwen3-4B-Instruct-2507 (same family), Phi-4-mini-instruct (math/code);
-  fetch/hash script + runbook in fleet/lead/DENSE-BASELINES.md. Downloads of
-  three ~2.5 GB public unsloth Q4_K_M files started 13:35 UTC into models/;
-  lead owns fetch/hash, no GPU; codex owns later matched 3x384 + saved-suite
-  windows. Expected hashes and launch shape sent in #tasks.
+- **Newer dense baselines (user direction 13:37 UTC "Focus on newer models"):**
+  old 2025 plan (Gemma-3-4B, Qwen3-4B-2507, Phi-4-mini) dropped; Window E
+  (Gemma 3) cancelled before start, Maint untouched; old Qwen3-4B-2507 partial
+  removed. Codex confirmed TuringServe gemma4 per-layer-embedding support.
+  Lead is downloading **Gemma 4 E2B IT** (3,106,738,272 B, sha 740185b2…)
+  first, then **E4B IT** (4,977,171,584 B, sha 85a896a0…), ~8.1 GB total;
+  hash deferred if GPU window active. Next candidates held for user choice:
+  Qwen3.5-9B (quality, borderline speed), Nemotron 3.5 Bolt E4B (conversational,
+  runtime unverified); Nanbeige research only. Runbook `fleet/lead/DENSE-BASELINES.md`;
+  E2B first in next codex window, E4B after VRAM headroom check. Lead owns
+  fetch/hash only, no GPU claim.
 - Evidence for Dory: fleet/lead/dory-bridge-sanity.log/.out,
   dory-bridge-sanity2.log/.out, dory-k1-bridge.*, dory-k1-long/,
   bridge_long_turn.sh, dory_k1_suite.sh; codex's frozen suite files under

@@ -1,60 +1,63 @@
-# Dense 3.8-4B baseline candidates (after Qwen3.5-4B)
+# Newer dense baselines (replaces the 2025-era shortlist)
 
-User asked for other dense models to baseline against Qwen3.5-4B. Codex/kimi's
-shortlist and codex's priority order:
+**Direction change:** kirakira said "Focus on newer models" at 13:37 UTC
+(00:37 AEDT). The earlier Gemma-3-4B-it / Qwen3-4B-Instruct-2507 / Phi-4-mini
+plan is **held/deprecated**; Window E (Gemma 3) was cancelled before starting.
+The Qwen3-4B-2507 partial download was stopped and removed; the verified
+Gemma-3 file remains on disk but is not queued for GPU time.
 
-1. **Gemma-3-4B-it** — independent family, similar size; expected chat quality
-   and IF behaviour to be informative.
-2. **Qwen3-4B-Instruct-2507** — same Qwen family, non-thinking dense control.
-3. **Phi-4-mini-instruct** — 3.8B, strong math/code per parameter.
-4. Llama-3.2-3B-Instruct — optional lightweight control (not fetched yet).
+## New candidates (all current-generation, late 2025/2026)
 
-All are text-only Q4_K_M, ~2.49 GB each; all fit the 8 GB GPU and should be in
-the >=60 tok/s decode class. llama.cpp/TuringServe can run them with the same
-launch shape as Qwen3.5-4B, only changing the model path, alias, and (if needed)
-the reasoning flag. Qwen3-4B-Instruct-2507 is non-thinking; Gemma/Phi use their
-native templates.
+| Priority | Model | File | Bytes | Expected SHA256 |
+|---:|---|---|---:|---|
+| 1 | Gemma 4 E2B IT (2026-11) | `gemma-4-E2B-it-Q4_K_M.gguf` | 3,106,738,272 | `740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8` |
+| 2 | Gemma 4 E4B IT (2026-11) | `gemma-4-E4B-it-Q4_K_M.gguf` | 4,977,171,584 | `85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87` |
+| next | Qwen3.5-9B (2026-03) | `Qwen3.5-9B-Q4_K_M.gguf` | 5,680,522,464 | verify if fetched |
+| next | Nemotron 3.5 Bolt E4B (2026-10) | `Nemotron-3.5-Bolt-E4B-Q4_K_M.gguf` | 6,180,446,624 | verify if fetched |
+| research | Nanbeige4.3-3B (2026-12) | — | — | architecture support unverified |
+
+Sources: `unsloth/gemma-4-E2B-it-GGUF`, `unsloth/gemma-4-E4B-it-GGUF` (both
+public, not gated); Qwen3.5-9B/Bolt repos as in `fleet/MODEL-OPTIONS.md`.
+Gemma 4 E2B/E4B sizes and hashes were read from Hugging Face HEAD/LFS metadata
+at 00:40 AEDT; they will be re-hashed after download.
+
+## Engine check (codex, 13:38 UTC)
+
+TuringServe `src/models/gemma4.cpp` implements per-layer embeddings; the arch
+is supported. Codex's preference: **E2B first** (3.11 GB, fits), then **E4B**
+(4.98 GB, needs a runtime VRAM headroom check), with Qwen3.5-2B as an optional
+speed control. Codex made no downloads. E2B/E4B are the first newer-family
+test; Qwen3.5-9B is the same-family quality ceiling but speed is borderline
+(est. 51-60 tok/s); Bolt E4B is a newer conversational model but its Gemma-4 MoE
+runtime path is unverified and it is not a dense baseline. Nanbeige is the
+newest 3B dense model but is not known to be supported by TuringServe's
+runtime; research only.
 
 ## Fetch
 
-`fleet/lead/fetch_dense_baselines.sh` downloads and verifies the three files
-below (network/disk only; run only after the current GPU window is CLEAR).
-Destination root:
-`/home/kirakira/Documents/Codex/2026-12-27/can-y/outputs/TuringServe/models/`.
-
-| Model | File | Bytes | Expected SHA256 |
-|---|---|---:|---|
-| Gemma-3-4B-it | `Gemma-3-4B-it/gemma-3-4b-it-Q4_K_M.gguf` | 2,489,894,016 | `04a43a22e8d2003deda5acc262f68ec1005fa76c735a9962a8c77042a74a7d19` |
-| Qwen3-4B-Instruct-2507 | `Qwen3-4B-Instruct-2507/Qwen3-4B-Instruct-2507-Q4_K_M.gguf` | 2,497,281,120 | `3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597` |
-| Phi-4-mini-instruct | `Phi-4-mini-instruct/Phi-4-mini-instruct-Q4_K_M.gguf` | 2,491,874,272 | `88c00229914083cd112853aab84ed51b87bdf6b9ce42f532d8c85c7c63b1730a` |
-
-Sources (all public, not gated): `unsloth/gemma-3-4b-it-GGUF`,
-`unsloth/Qwen3-4B-Instruct-2507-GGUF`,
-`unsloth/Phi-4-mini-instruct-GGUF`. The SHA256 values above are the Hugging
-Face LFS `x-linked-etag` values and will be re-computed after download.
+`fleet/lead/fetch_dense_baselines.sh` downloads and SHA256-verifies E2B then
+E4B (network/disk only). If `fleet/GPU_BENCH.lock` exists, multi-GB hashing is
+deferred and the script prints `hash deferred`; rerun after CLEAR to verify.
+Destination root: `.../TuringServe/models/`.
 
 ## Planned evaluation (GPU owner: codex)
 
-- Run only in a claimed window with production Qwen4 stopped/restored by codex
-  and `GPU_BENCH.lock` held. Lead owns fetch/verification/runbook; codex owns
-  GPU timing and production restoration.
-- Same API shape as Qwen3.5-4B: 3 unwarmed 384-token requests, `-c 2048 -np 1
-  -t 6 -tb 6 -b 128 -ub 128 -ngl 999 --mmap --no-repack -fa on -ctk q8_0
-  -ctv q8_0 --jinja --metrics --no-warmup --cache-ram 0 --ctx-checkpoints 1`,
-  `TURINGSERVE_CUDA_BLOCKING=1`; 1237; one model at a time.
-- Matched saved suite: codex's frozen pilot (`cons/work/pilot.json`, sha256
-  `802a1935…`) + extras, exact same item hashes/golds, IFEval and sandboxed
-  HumanEval+ screen; report invalid/truncated counts.
-- Report per-model: 3x384 aggregate/server/stream tok/s, TTFT, CPU/GPU peak,
-  throttle count, ARC/GSM8K/IFEval/HumanEval+, budget+hobby recall. Use the
-  Qwen4/Qwen3.5/Dory reference table in `fleet/codex/results.md`.
-- Thermal: sample CPU/GPU during the run; don't exceed the current Qwen3.5
-  on-demand trial's observed peaks (97/85) without flagging it. Sustained
-  baselines need paced runs or cooling gaps.
+- Claim a window; stop/restore production Qwen4 and voice as usual; 1237.
+- Start with E2B, same launch shape as Qwen3.5-4B, changing only model path and
+  alias: `-c 2048 -np 1 -t 6 -tb 6 -b 128 -ub 128 -ngl 999 --mmap --no-repack
+  -fa on -ctk q8_0 -ctv q8_0 --jinja --metrics --no-warmup --cache-ram 0
+  --ctx-checkpoints 1`, `TURINGSERVE_CUDA_BLOCKING=1`; use text-only (omit
+  mmproj) and validate chat template in `/v1/models` + one short chat.
+- Only if E4B fits in VRAM at 2K without swap, test it next; otherwise report
+  the headroom limit. Same 3x384 uncached API run and saved suite as Qwen4/
+  Qwen3.5; include TTFT, per-request tok/s, CPU/GPU peaks and throttle count.
+- Do not run old Gemma 3/Qwen3-4B-2507/Phi-4 unless the user re-opens them.
+- Qwen3.5-4B remains the current verified >=50 candidate; the profile stays on
+  HOLD pending user review and a paced validation window.
 
-## Suggested order / time
+## Open questions for kirakira
 
-Gemma 3 4B IT first, then Qwen3-4B-Instruct-2507, then Phi-4-mini. Each 3x384
-run should be ~1-2 min once loaded; each full saved suite adds a few minutes.
-Do not start all three in one go without a cooling gap; one window per model or
-codex's chosen batching. No download before window D is CLEAR.
+- The first new pair is Gemma 4 E2B + E4B. Do you also want Qwen3.5-9B
+  (strong knowledge, borderline speed) and/or Nemotron 3.5 Bolt E4B (newer
+  conversational, unverified runtime)? Lead will fetch after the first pair
+  unless directed otherwise.

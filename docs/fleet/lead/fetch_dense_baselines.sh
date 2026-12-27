@@ -1,29 +1,42 @@
 #!/usr/bin/env bash
-# Fetch + SHA256-verify the three dense 3.8-4B Q4_K_M baselines (network/disk only).
-# Do not run during a GPU benchmark window; coordinate with codex first.
+# Fetch the newer dense baselines (Gemma 4 E2B/E4B Q4_K_M). Network/disk only;
+# do not run GPU benchmarking. Multi-GB hashing is deferred while GPU_BENCH.lock
+# exists; rerun this script later to verify missing hashes.
 set -euo pipefail
 MODELS=/home/kirakira/Documents/Codex/2026-12-27/can-y/outputs/TuringServe/models
+LOCK=/home/kirakira/Documents/deepseek-harness/default-workspace/fleet/GPU_BENCH.lock
+hash_file() { sha256sum "$1" | awk '{print $1}'; }
 fetch() { # dir file url size sha
   local dir=$1 file=$2 url=$3 size=$4 sha=$5
   mkdir -p "$MODELS/$dir"
   local dst="$MODELS/$dir/$file" part="$MODELS/$dir/$file.part"
-  if [[ -f "$dst" ]] && [[ "$(stat -c %s "$dst")" == "$size" ]] && [[ "$(sha256sum "$dst" | awk '{print $1}')" == "$sha" ]]; then
+  if [[ -f "$dst" ]]; then
+    if [[ "$(stat -c %s "$dst")" != "$size" ]]; then
+      echo "SIZE MISMATCH existing $file" >&2; return 1
+    fi
+    if [[ -e "$LOCK" || "${DEFER_HASH:-0}" == 1 ]]; then
+      echo "PRESENT $dir/$file size=$size (hash pending)"; return 0
+    fi
+    local got; got=$(hash_file "$dst")
+    [[ "$got" == "$sha" ]] || { echo "SHA MISMATCH $file: got $got expected $sha" >&2; return 1; }
     echo "SKIP verified $file"; return 0
   fi
   echo "GET $file ($size bytes)"
   curl -fL --retry 5 --retry-delay 5 -C - -o "$part" "$url"
   [[ "$(stat -c %s "$part")" == "$size" ]] || { echo "SIZE MISMATCH $file" >&2; return 1; }
-  local got; got=$(sha256sum "$part" | awk '{print $1}')
-  [[ "$got" == "$sha" ]] || { echo "SHA MISMATCH $file: got $got expected $sha" >&2; return 1; }
-  mv "$part" "$dst"
-  echo "VERIFIED $dir/$file size=$size sha256=$sha"
+  if [[ -e "$LOCK" || "${DEFER_HASH:-0}" == 1 ]]; then
+    mv "$part" "$dst"
+    echo "DOWNLOADED $dir/$file size=$size (hash deferred: window active)"
+  else
+    local got; got=$(hash_file "$part")
+    [[ "$got" == "$sha" ]] || { echo "SHA MISMATCH $file: got $got expected $sha" >&2; return 1; }
+    mv "$part" "$dst"
+    echo "VERIFIED $dir/$file size=$size sha256=$sha"
+  fi
 }
-fetch Gemma-3-4B-it gemma-3-4b-it-Q4_K_M.gguf \
-  https://huggingface.co/unsloth/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf \
-  2489894016 04a43a22e8d2003deda5acc262f68ec1005fa76c735a9962a8c77042a74a7d19
-fetch Qwen3-4B-Instruct-2507 Qwen3-4B-Instruct-2507-Q4_K_M.gguf \
-  https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf \
-  2497281120 3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597
-fetch Phi-4-mini-instruct Phi-4-mini-instruct-Q4_K_M.gguf \
-  https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF/resolve/main/Phi-4-mini-instruct-Q4_K_M.gguf \
-  2491874272 88c00229914083cd112853aab84ed51b87bdf6b9ce42f532d8c85c7c63b1730a
+fetch Gemma-4-E2B-it gemma-4-E2B-it-Q4_K_M.gguf \
+  https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf \
+  3106738272 740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8
+fetch Gemma-4-E4B-it gemma-4-E4B-it-Q4_K_M.gguf \
+  https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_K_M.gguf \
+  4977171584 85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87
