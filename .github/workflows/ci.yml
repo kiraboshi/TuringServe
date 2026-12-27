@@ -27,13 +27,22 @@ jobs:
         run: cmake --preset cpu-release -DGGML_CUDA=OFF
 
       - name: Build targets
-        run: cmake --build --preset cpu-release --target turing-serve llama-bench llama-completion test-backend-ops test-neuron-lab test-server-lab -j 4
+        run: cmake --build --preset cpu-release --target turing-serve llama-bench llama-completion test-backend-ops test-neuron-lab test-server-lab test-q4-routing -j 4
 
       - name: Run CTest (excluding cuda label)
         run: ctest --test-dir build/cpu --output-on-failure -LE cuda
 
       - name: Run Python unit tests
         run: python -m unittest discover -s tools/neuron_lab -v
+
+  linux-cpu:
+    name: Linux CPU build and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - run: JOBS=4 ./scripts/build.sh cpu
+      - run: ctest --test-dir build-cpu --output-on-failure
 
   # Example job for a self-hosted runner with an NVIDIA Turing GPU (sm_75),
   # CUDA Toolkit 12.x, Ninja, Python 3, and a local GGUF model on the runner:

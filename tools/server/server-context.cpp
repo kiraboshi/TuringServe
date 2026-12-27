@@ -12,6 +12,7 @@
 #include "server-dflash-swa.h"
 #include "server-runtime-config.h"
 #include "server-thermal-guard.h"
+#include "server-decode-pacer.h"
 #include "q4-rs-probe.h"
 #include "q4-trace.h"
 #include "q4-diag.h"
@@ -748,6 +749,7 @@ public:
     server_response       queue_results;
     server_runtime_config runtime_cfg;
     server_thermal_guard  thermal_guard{server_thermal_guard_config{}};
+    server_decode_pacer   decode_pacer;
 
     // note: chat_params must not be refreshed upon existing sleeping state
     server_chat_params chat_params;
@@ -5503,6 +5505,9 @@ private:
                 }
             }
             const char * q4_phase = generating.empty() ? "prompt" : "decode";
+            if (!generating.empty()) {
+                decode_pacer.pace();
+            }
             const int64_t target_start = (profile_target || q4_trace) ? ggml_time_us() : 0;
             bool armed_tree_this_decode = false;
             if (tree_verify_slot != nullptr && i == 0 && n_tokens == batch.n_tokens) {

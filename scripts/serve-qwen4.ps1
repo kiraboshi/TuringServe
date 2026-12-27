@@ -14,9 +14,13 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$bin = if ($BuildDir) { Join-Path ([IO.Path]::GetFullPath($BuildDir)) 'bin' } else { Join-Path $root 'build\bin' }
+if (!$BuildDir) {
+    $BuildDir = if ($IsLinux) { Join-Path $root 'build-cuda' } else { Join-Path $root 'build' }
+}
+$bin = Join-Path ([IO.Path]::GetFullPath($BuildDir)) 'bin'
 $models = Join-Path $root 'models'
-$exe = Join-Path $bin 'turing-serve.exe'
+$binary = if ($IsLinux) { 'turing-serve' } else { 'turing-serve.exe' }
+$exe = Join-Path $bin $binary
 if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Missing $exe" }
 
 $candidates = if ($Quant) {
@@ -67,7 +71,7 @@ $previous = $env:Path
 $prevRs = $env:LLAMA_QWEN4_RS
 $prevCache = $env:TURINGSERVE_EXPERT_CACHE_MB
 try {
-    $env:Path = "$bin;$env:ProgramFiles\NVIDIA GPU Computing Toolkit\CUDA\v12.4\bin;$previous"
+    if (!$IsLinux) { $env:Path = "$bin;$env:ProgramFiles\NVIDIA GPU Computing Toolkit\CUDA\v12.4\bin;$previous" }
     $batch = if ($Mtp) { 256 } else { 512 }
     $options = @(
         '-m', $model, '--host', '127.0.0.1', '--port', $Port, '--alias', 'Qwen4-35B-A3B'
@@ -144,7 +148,7 @@ try {
     & $exe @options
     if ($LASTEXITCODE) { throw "TuringServe exited with code $LASTEXITCODE." }
 } finally {
-    $env:Path = $previous
+    if (!$IsLinux) { $env:Path = $previous }
     if ($null -eq $prevRs) { Remove-Item Env:LLAMA_QWEN4_RS -ErrorAction SilentlyContinue } else { $env:LLAMA_QWEN4_RS = $prevRs }
     if ($null -eq $prevCache) { Remove-Item Env:TURINGSERVE_EXPERT_CACHE_MB -ErrorAction SilentlyContinue } else { $env:TURINGSERVE_EXPERT_CACHE_MB = $prevCache }
 }

@@ -1837,7 +1837,8 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
          ggml_tensor * gate_up_exps,
          ggml_tensor * up_exps_s,
          ggml_tensor * gate_exps_s,
-         ggml_tensor * down_exps_s) const {
+         ggml_tensor * down_exps_s,
+         ggml_tensor * parallel_ffn) const {
     return build_moe_ffn(
         cur,
         gate_inp,  /* gate_inp_b  */ nullptr,
@@ -1857,7 +1858,8 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
         /* gate_up_exps_b */ nullptr,
         up_exps_s,
         gate_exps_s,
-        down_exps_s
+        down_exps_s,
+        parallel_ffn
     );
 }
 
@@ -1884,7 +1886,8 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
          ggml_tensor * gate_up_exps_b,
          ggml_tensor * up_exps_s,
          ggml_tensor * gate_exps_s,
-         ggml_tensor * down_exps_s) const {
+         ggml_tensor * down_exps_s,
+         ggml_tensor * parallel_ffn) const {
     const int64_t n_embd   = cur->ne[0];
     const int64_t n_tokens = cur->ne[1];
     const bool weight_before_ffn = arch == LLM_ARCH_LLAMA4; // for llama4, we apply the sigmoid-ed weights before the FFN
@@ -2408,6 +2411,26 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
             selected_experts, has_loras ? lora_base_name(down_exps, down_lora_name_buf) : nullptr); // [n_embd, n_expert_used, n_tokens]
     cb(experts, "ffn_moe_down", il);
 
+    // Mark only plain Qwen4 decode. Keep lab, adapters and modified routing exact.
+    static const bool q4_experiment = getenv("TURINGSERVE_Q4_CAPTURE") || getenv("TURINGSERVE_Q4_STANDINS");
+    if (q4_experiment && arch == LLM_ARCH_QWEN4EXP && ubatch.n_tokens == 1 && n_tokens == 1 && !has_loras && !use_slots &&
+        !neuron_lab && !(neuron_probe && neuron_probe->enabled) && !down_exps_b && !down_exps_s &&
+        experts->op == GGML_OP_MUL_MAT_ID && down_exps->buffer && ggml_backend_buffer_is_host(down_exps->buffer)) {
+        experts->op_params[1] = il + 1;
+    }
+
+    // Optional diagnostic. Change only the IDs before GET_ROWS gathers
+    // the original probabilities and normalizes them over the chosen set.
+    static const bool try_resident = getenv("TURINGSERVE_Q4_ROUTE_BONUS") != nullptr;
+    if (try_resident && arch == LLM_ARCH_QWEN4EXP && ubatch.n_tokens == 1 && n_tokens == 1 &&
+        n_expert == 256 && n_expert_used == 8 && !has_loras && !use_slots && !q4_experiment &&
+        !neuron_lab && !(neuron_probe && neuron_probe->enabled) && !exp_probs_b && norm_w &&
+        gating_op == LLAMA_EXPERT_GATING_FUNC_TYPE_SOFTMAX && selected_experts->op == GGML_OP_TOP_K &&
+        selected_experts->src[0]->op == GGML_OP_SOFT_MAX && il >= 0 && il < 40) {
+        selected_experts->op_params[2] = 0x51424f4e;
+        selected_experts->op_params[3] = il;
+    }
+
     if (down_exps_b) {
         experts = ggml_add_id(ctx0, experts, down_exps_b, selected_experts_mm);
         cb(experts, "ffn_moe_down_biased", il);
@@ -2422,6 +2445,13 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
         cb(experts, "ffn_moe_down_scaled", il);
     }
     } // !decode_split_overlap
+
+    // Place the independent branch between routed projections and their first
+    // consumer. This also keeps its inputs live through the CPU split.
+    if (parallel_ffn) {
+        ggml_build_forward_expand(gf, experts);
+        ggml_build_forward_expand(gf, parallel_ffn);
+    }
 
     if (!weight_before_ffn) {
         experts = ggml_mul(ctx0, experts, weights);

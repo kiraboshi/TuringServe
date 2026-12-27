@@ -22,6 +22,8 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#elif defined(__linux__)
+#include <fstream>
 #endif
 
 namespace {
@@ -94,6 +96,30 @@ nlohmann::json query_system_telemetry(const common_params & params, bool enable_
         ram["total_bytes"] = static_cast<uint64_t>(ms.ullTotalPhys);
         ram["used_bytes"]  = static_cast<uint64_t>(ms.ullTotalPhys >= ms.ullAvailPhys ? ms.ullTotalPhys - ms.ullAvailPhys : 0);
         ram["load_pct"]    = static_cast<uint32_t>(ms.dwMemoryLoad);
+    }
+#elif defined(__linux__)
+    // MemAvailable includes reclaimable page cache, important for mmap'd GGUFs.
+    std::ifstream meminfo("/proc/meminfo");
+    std::string key, unit;
+    uint64_t kib, total = 0, available = 0;
+    bool have_available = false;
+    while (meminfo >> key >> kib >> unit && unit == "kB") {
+        if (key == "MemTotal:") {
+            total = kib * 1024;
+        } else if (key == "MemAvailable:") {
+            available = kib * 1024;
+            have_available = true;
+        }
+        if (total && have_available) {
+            break;
+        }
+    }
+    if (total && have_available && available <= total) {
+        ram["available"]   = true;
+        ram["avail_bytes"] = available;
+        ram["total_bytes"] = total;
+        ram["used_bytes"]  = total - available;
+        ram["load_pct"]    = (total - available) * 100 / total;
     }
 #endif
 

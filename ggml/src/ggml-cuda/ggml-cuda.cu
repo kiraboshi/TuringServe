@@ -305,6 +305,22 @@ static ggml_cuda_device_info ggml_cuda_init() {
             turing_devices_without_mma.push_back({ id, device_name });
         }
 
+        // Optional laptop profile. Avoid spinning a CPU core during long
+        // CUDA waits. Keep the driver default for normal runs.
+        const char * blocking = std::getenv("TURINGSERVE_CUDA_BLOCKING");
+        if (prop.major == 7 && prop.minor == 5 && blocking && std::strcmp(blocking, "1") == 0) {
+            CUDA_CHECK(cudaSetDevice(id));
+            const cudaError_t rc = cudaSetDeviceFlags(cudaDeviceScheduleBlockingSync);
+            if (rc != cudaSuccess) {
+                GGML_LOG_WARN("CUDA%d: blocking waits unavailable (%s)\n", id, cudaGetErrorString(rc));
+                (void) cudaGetLastError();
+            } else {
+                unsigned flags = 0;
+                CUDA_CHECK(cudaGetDeviceFlags(&flags));
+                std::fprintf(stderr, "CUDA%d: blocking waits=%d\n", id, int((flags & cudaDeviceScheduleBlockingSync) != 0));
+            }
+        }
+
         // Temporary performance fix:
         // Setting device scheduling strategy for iGPUs with cc121 to "spinning" to avoid delays in cuda synchronize calls.
         // TODO: Check for future drivers the default scheduling strategy and
@@ -3130,6 +3146,9 @@ static bool ggml_cuda_compute_forward(ggml_backend_cuda_context & ctx, struct gg
             break;
         case GGML_OP_TOP_K:
             ggml_cuda_op_top_k(ctx, dst);
+            if (dst->op_params[2] == 0x51424f4e) {
+                turing_global_moe_cache().prefer_resident(ctx, dst);
+            }
             break;
         case GGML_OP_ARGSORT:
             ggml_cuda_op_argsort(ctx, dst);
@@ -3917,6 +3936,37 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph 
 
     ggml_tensor * node = cgraph->nodes[i];
 
+    // Qwen4 single-sequence verification. Each CUDA warp owns one
+    // independent state column and reads it before writing any snapshot,
+    // so even the live input plane may alias the destination. Skip the
+    // temporary state copy only when its entire view is contiguous.
+    if (node->op == GGML_OP_GATED_DELTA_NET && node->op_params[7] == 0x51475253 &&
+        node->op_params[3] == 0 && i + 3 < cgraph->n_nodes) {
+        static const bool direct = [] {
+            const char * value = std::getenv("TURINGSERVE_Q4_DIRECT_RS");
+            return value && std::strcmp(value, "1") == 0;
+        }();
+        ggml_tensor * view = cgraph->nodes[i + 1];
+        ggml_tensor * cache = cgraph->nodes[i + 2];
+        ggml_tensor * copy = cgraph->nodes[i + 3];
+        const auto * v = node->src[2];
+        const size_t offset = ggml_nelements(v) * sizeof(float);
+        if (direct && v->ne[3] == 1 && v->ne[2] == node->op_params[0] &&
+            view->op == GGML_OP_VIEW && view->view_src == node && view->view_offs == offset &&
+            cache->op == GGML_OP_VIEW && copy->src[1] == cache && copy->op == GGML_OP_CPY && copy->src[0] == view && copy->type == GGML_TYPE_F32 &&
+            ggml_is_contiguous(view) && ggml_is_contiguous(copy) &&
+            ggml_nbytes(view) == ggml_nbytes(copy) && ggml_nbytes(node) == offset + ggml_nbytes(view) &&
+            !(node->flags & GGML_TENSOR_FLAG_OUTPUT) && !(view->flags & GGML_TENSOR_FLAG_OUTPUT)) {
+            static const bool trace = std::getenv("LLAMA_Q4_TRACE") != nullptr;
+            if (trace) {
+                static std::once_flag once;
+                std::call_once(once, [] { std::fprintf(stderr, "Q4 direct CUDA rollback snapshots active\n"); });
+            }
+            ggml_cuda_op_gated_delta_net(*cuda_ctx, node, static_cast<float *>(copy->data));
+            return 3;
+        }
+    }
+
     //topk-moe
     if (cgraph->nodes[i]->op == GGML_OP_UNARY || cgraph->nodes[i]->op == GGML_OP_SOFT_MAX ||
             cgraph->nodes[i]->op == GGML_OP_ARGSORT) {
@@ -4457,6 +4507,13 @@ static void ggml_cuda_graph_evaluate_and_capture(ggml_backend_cuda_context * cud
                     continue;
                 }
 
+                if (node->op == GGML_OP_MUL_MAT_ID && i + 1 < cgraph->n_nodes &&
+                    !should_launch_concurrent_events &&
+                    turing_global_moe_cache().try_pair(*cuda_ctx, node, cgraph->nodes[i + 1])) {
+                    CUDA_CHECK(cudaGetLastError());
+                    ++i;
+                    continue;
+                }
                 int nodes_to_skip = ggml_cuda_try_fuse(cuda_ctx, cgraph, i);
 
                 if (nodes_to_skip != 0) {
@@ -5561,6 +5618,14 @@ static bool ggml_backend_cuda_device_offload_op(ggml_backend_dev_t dev, const gg
     ggml_backend_cuda_device_context * dev_ctx = (ggml_backend_cuda_device_context *) dev->context;
 
     if (op->op == GGML_OP_MUL_MAT_ID && turing_moe_cache_enabled()) {
+        const int layers = turing_q4_cache_layers();
+        if (layers && op->ne[2] == 1) {
+            int layer = -1;
+            const auto * w = op->src[0];
+            return w && std::sscanf(w->name, "blk.%d.", &layer) == 1 &&
+                layer >= 0 && layer < layers &&
+                (w->type == GGML_TYPE_IQ3_XXS || w->type == GGML_TYPE_IQ3_S || w->type == GGML_TYPE_IQ4_XS);
+        }
         return true;
     }
 
@@ -5712,6 +5777,10 @@ static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, con
     if (strcmp(name, "ggml_backend_split_buffer_type") == 0) {
         return (void *)ggml_backend_cuda_split_buffer_type;
     }
+#if defined(__linux__) && CUDART_VERSION >= 11010 && !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+    if (strcmp(name, "q4_pin_tensor") == 0) { return (void *) q4_pin_tensor; }
+    if (strcmp(name, "q4_unpin_tensor") == 0) { return (void *) q4_unpin_tensor; }
+#endif
     if (strcmp(name, "ggml_backend_register_host_buffer") == 0) {
         return (void *)ggml_backend_cuda_register_host_buffer;
     }

@@ -4376,6 +4376,22 @@ struct test_mul_mat_id : public test_case {
     }
 };
 
+struct test_expert_swiglu : public test_mul_mat_id {
+    explicit test_expert_swiglu(int tokens, bool broadcast)
+        : test_mul_mat_id(GGML_TYPE_IQ3_XXS, GGML_TYPE_F32, 16, 8, broadcast, 512, tokens, 2048) {}
+
+    ggml_tensor * build_graph(ggml_context * ctx) override {
+        auto * gate = test_mul_mat_id::build_graph(ctx);
+        auto * weights = ggml_new_tensor_3d(ctx, type_a, k, m, n_mats);
+        auto * up = ggml_mul_mat_id(ctx, weights, gate->src[1], gate->src[2]);
+        return ggml_swiglu_split(ctx, gate, up);
+    }
+
+    bool run_whole_graph() override { return true; }
+    std::string op_desc(ggml_tensor *) override { return "EXPERT_SWIGLU"; }
+    uint64_t op_flops(ggml_tensor * t) override { return 2 * test_mul_mat_id::op_flops(t); }
+};
+
 // GGML_OP_MUL_MAT_ID + GGML_OP_ADD or GGML_OP_MUL
 struct test_mul_mat_id_fusion : public test_case {
     const ggml_type type_a;
@@ -8679,6 +8695,17 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
     // this case is verified (pass) in Intel(R) Data Center GPU Max 1100 (sycl backend) and NV A30 (cuda backend)
     // test_cases.emplace_back(new test_mul_mat(GGML_TYPE_F16, GGML_TYPE_F16, 512, 262144, 9216, {1, 1}, {1, 1}));
 
+    test_cases.emplace_back(new test_expert_swiglu(1, true));
+    test_cases.emplace_back(new test_expert_swiglu(1, false));
+    test_cases.emplace_back(new test_expert_swiglu(2, true));
+
+    // Qwen4 single-token routed experts. Include a partial final chunk
+    // and both broadcast gate/up inputs and per-expert down inputs.
+    for (ggml_type type : {GGML_TYPE_IQ3_XXS, GGML_TYPE_IQ3_S, GGML_TYPE_IQ4_XS}) {
+        test_cases.emplace_back(new test_mul_mat_id(type, GGML_TYPE_F32, 16, 8, true, 512, 1, 2048));
+        test_cases.emplace_back(new test_mul_mat_id(type, GGML_TYPE_F32, 16, 8, false, 2051, 1, 512));
+    }
+
     // test large experts*tokens
     for (bool b : {false, true}) {
         test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_F16, GGML_TYPE_F32, 16, 16, b, 32, 1024, 16));
@@ -10271,6 +10298,7 @@ int main(int argc, char ** argv) {
     output_printer->print_testing_start(testing_start_info(ggml_backend_dev_count()));
 
     size_t n_ok = 0;
+    bool matched = false;
 
     for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
         ggml_backend_dev_t dev = ggml_backend_dev_get(i);
@@ -10289,6 +10317,7 @@ int main(int argc, char ** argv) {
             continue;
         }
 
+        matched = true;
         ggml_backend_t backend = ggml_backend_dev_init(dev, NULL);
         GGML_ASSERT(backend != NULL);
 
@@ -10320,6 +10349,11 @@ int main(int argc, char ** argv) {
 
     if (output_printer) {
         output_printer->print_footer();
+    }
+
+    if (backend_filter && !matched) {
+        fprintf(stderr, "Requested backend '%s' is unavailable.\n", backend_filter);
+        return 1;
     }
 
     output_printer->print_overall_summary(

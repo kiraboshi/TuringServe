@@ -1,8 +1,58 @@
 # TuringServe
 
-A local GGUF inference server for Windows on an NVIDIA Turing GPU. The project contains the llama.cpp and ggml sources, the sm_75 CUDA backend, and a native HTTP executable. It runs one model at a time. Clients use an OpenAI-compatible API at `http://127.0.0.1:1235/v1`.
+A local GGUF inference server for Windows and Linux with an NVIDIA Turing GPU or a CPU. The project contains the llama.cpp and ggml sources, the sm_75 CUDA backend, and a native HTTP executable. It runs one model at a time. Clients use an OpenAI-compatible API at `http://127.0.0.1:1235/v1`.
 
-## Run
+[Engineering roadmap](docs/roadmap.md) · [DeepSeek evaluation](docs/evaluation/deepseek-cuda.md) · [DeepSeek development](deepseek/README.md)
+
+## Run on Linux
+
+Use Bash, a C++17 compiler, CMake 3.20 or newer, Ninja and Python 3.
+For Debian 13, install the build tools with
+`sudo apt install build-essential git cmake ninja-build python3 curl xz-utils`.
+From the checkout, build and test on CPU first.
+
+```bash
+./scripts/build.sh cpu
+ctest --test-dir build-cpu --output-on-failure
+./scripts/serve.sh "/path/to/model.gguf"
+```
+
+Open <http://127.0.0.1:1235/> and run `python3 tests/smoke.py` in a second
+terminal. The launcher looks for a model in its first argument, then
+`TURINGSERVE_MODEL`, then a single absolute path in `model.local.txt`.
+Use Linux paths, including for files on mounted Windows drives. Extra
+server flags follow the model, for example `--port 1236 --no-ui --no-lab`.
+Ctrl+C or SIGTERM shuts down the server.
+
+### NVIDIA Turing on Linux
+
+Check `nvidia-smi -L` first. GPU inference needs the NVIDIA driver and
+`libcuda.so.1`. Nouveau cannot run CUDA. The compiler and driver are separate.
+If you already have a compatible toolkit, set `CUDA_HOME` to its root or
+put `nvcc` on PATH. Otherwise, on Debian 13 x86-64 with GCC 14, use the
+optional installer below. It downloads about 1 GB of NVIDIA CUDA 12.8.1
+components, checks each SHA-256 and extracts into a new directory. It
+adjusts four math declarations in that private copy for glibc 2.41.
+It leaves the system toolkit and driver alone.
+
+```bash
+export CUDA_HOME="$PWD/build/cuda-toolkit"
+./scripts/setup-cuda.sh "$CUDA_HOME"  # only for a new toolkit
+JOBS=6 ./scripts/build.sh cuda
+ctest --test-dir build-cuda --output-on-failure
+TURINGSERVE_BACKEND=cuda ./scripts/serve.sh "/path/to/model.gguf"
+```
+
+The Bash build wrapper uses the shared presets with separate output
+directories `build-cpu` and `build-cuda`. The launcher selects CUDA when
+the CUDA binary exists and `nvidia-smi -L` succeeds. Force either build with
+`TURINGSERVE_BACKEND=cpu` or `TURINGSERVE_BACKEND=cuda`. Check
+`/api/system` and the startup log for GPU detection and layer placement.
+For the Qwen4 profile below, use PowerShell 7 on Linux with
+`pwsh -File scripts/serve-qwen4.ps1` and both matching shards.
+The Dory CUDA benchmark runs with `python3 scripts/benchmark.py /path/to/Dory.gguf`.
+
+## Run on Windows
 
 In PowerShell 7 from the project root, start a prebuilt server with a local model.
 
@@ -82,7 +132,7 @@ $reply.choices[0].message.content
 
 Use `stream: true` in a JSON chat request for server-sent events. The server also exposes `POST /v1/completions`, `POST /v1/responses`, `POST /tokenize`, `POST /detokenize`, and `GET /metrics` with the launcher. If an API key is configured, pass `-Headers @{ Authorization = "Bearer <key>" }` to `Invoke-RestMethod`. For clients that require an API key field when authentication is off, a local placeholder is sufficient.
 
-## Build from source
+## Build on Windows
 
 Use the Visual Studio x64 C++ build tools, Windows SDK, CMake and Ninja, and CUDA Toolkit 12.4. The build script locates MSVC via vswhere (importing `vcvars64` into the environment), prefers CUDA 12.4 and otherwise uses CUDA_PATH. The selected CUDA compiler must support sm_75.
 
@@ -111,6 +161,178 @@ For the CUDA build, run `cmake --preset cuda-turing`, `cmake --build --preset cu
 
 ## Test and tune
 
+### Qwen4 decode
+
+On Linux the dedicated Bash launcher expects both UD-Q2_K_XL shards in
+`models/Qwen4-35B-A3B-UD-Q2_K_XL/` or the directory named by
+`TURINGSERVE_MODEL_DIR`. It serves one local slot on port 1236 with a
+2048-token context. For the tested direct-transfer configuration, run
+
+```bash
+TURINGSERVE_Q4_PIN_MB=12900 TURINGSERVE_Q4_NAP_US=150 ./scripts/serve-qwen4.sh
+```
+
+The two options are off by default. Registering all 120 routed expert
+matrices ties up 12,656 MiB of host memory until model unload. Unregistered
+matrices use the original staging ring. The pause reduces CPU spinning
+before the router readback. The CPU and GPU pacing targets are 92 and 84 °C
+and do not enforce hard temperature limits.
+
+On SM75, `TURINGSERVE_Q4_PROJECT=1` passes cache slots as kernel arguments.
+Mode 2 also pairs compatible gate and up projections. Both preserve the
+selected experts. On an 8 GiB RTX 2070 Super Max-Q, mode 2 reached 25.26
+decode tok/s versus 24.99 for mode 0 over four consecutive 384-token
+generations each. The small difference and higher sampled GPU energy per
+token leave mode 0 as the default. To check the launch counters and compare
+rollback logits with the server stopped, run
+
+```bash
+cmake --build build-cuda --target test-q4-rollback
+scripts/q4/check-projections.sh build-cuda/bin/test-q4-rollback models/Qwen4*UD-Q2*/*00001-of*
+```
+
+With Qwen4-35B-A3B running on loopback, use the same input prompts and
+sampling settings for each build. The benchmark takes the inference slot,
+so let interactive requests finish first.
+
+```bash
+python3 scripts/bench-qwen4.py --port 1236 --rounds 2 > qwen4.csv
+```
+
+The first 20-token warmup is excluded. Each measured request uses greedy
+decoding, no prompt reuse and a 96-token limit. Compare output hashes
+across builds and divide total output tokens by total decode seconds.
+Record the GPU temperature and keep model placement and context identical.
+The CPU scheduler uses a shared queue for single-token IQ3_XXS, IQ3_S and
+IQ4_XS expert projections with enough work to distribute. Run
+`ctest --test-dir build-cuda -R moe-decode-cpu --output-on-failure`
+to check these projections against the reference implementation.
+
+#### Adaptive expert residency and temperature
+
+For the 40-layer Qwen4-35B-A3B UD-Q2_K_XL on an 8 GiB Turing card, use
+`TURINGSERVE_EXPERT_CACHE_MB=auto` and `TURINGSERVE_Q4_CACHE_LAYERS=40`.
+Keep the expert weights in host memory and allow CUDA operation offload.
+For example, append this override to a single-slot launch with all dense
+layers on the GPU.
+
+```bash
+-ot 'token_embd\.weight=CPU,^blk\.[0-9]+\.ffn_(up|down|gate|gate_up)_exps\.weight$=CPU'
+```
+
+A value of 1 through 40 selects the first N eligible blocks. Unset the
+layer variable for the original placement policy. The bounded cache uses
+row-aligned offsets and favors recently reused matrices. Large prefill
+batches use staging. Enable `TURINGSERVE_EXPERT_CACHE_STATS=1` for hits
+and misses, or `TURINGSERVE_Q4_IO=1` for per-batch diagnostics. ID wait
+includes outstanding work on the CUDA stream. Turn diagnostics off for
+timing. Use `scripts/bench-qwen4.py --stream --draft-stats` for time to
+first content and draft counts. Replay at least 392 tokens of recorded
+continuation with `python3 scripts/q4/verification.py continuation.txt`.
+
+Three independent, opt-in cache experiments apply with 40 eligible layers.
+They do not change model weights or expert selection. Restart after changing
+the environment. The regular cache remains the engine default.
+
+* `TURINGSERVE_Q4_POOLS=1` partitions the VRAM budget by matrix size for
+  UD-Q2_K_XL. Ten IQ3_XXS slots, three IQ3_S slots and two IQ4_XS slots
+  per group match the distribution of matrices across the 40 blocks.
+  Each pool has its own eviction list. Unsupported shapes use staging.
+* `TURINGSERVE_Q4_SLABS=1` packs up to eight decode misses into the existing
+  pinned buffers. Each matrix transfers as soon as its host copy completes.
+  A single CUDA event protects the occupied portion of each 4 MiB buffer.
+* `TURINGSERVE_Q4_ADMIT=48` reserves eight temporary slots per pool and
+  admits a missed matrix to a full pool only on reuse within 48 single-row
+  evaluations of that tensor. A bypassed matrix still runs normally. The
+  range is 1–4096. Zero disables the filter. The I/O trace counts bypasses.
+
+For a separate CUDA overlap trial on the same single-slot profile, set
+`TURINGSERVE_Q4_CACHE_LAYERS=40`, `TURINGSERVE_Q4_POOLS=1` and
+`TURINGSERVE_Q4_SLABS=1`. Keep the admission filter and routing bonus off.
+Use `TURINGSERVE_Q4_DMA=0` for the original single stream, `1` to copy
+misses on a nonblocking stream with a completion event before compute, or
+`2` to also compute the contiguous cached prefix before the event wait.
+This only applies to eight-route, one-token decode on the 256-expert model.
+Prefill and multi-token verification retain the original path.
+
+With `TURINGSERVE_Q4_IO=1`, the cumulative q4-dma report shows eligible
+layer groups, transfer batches, split launches and CUDA event times. The
+overlap counter intersects each grouped transfer interval with expert
+compute intervals in the same layer. Intervals include gaps between
+copies and kernel launches, so these counters do not measure hardware
+utilization. Disable profiling before collecting wall-clock results.
+
+Run `ctest --test-dir build-cuda -R q4-routing --output-on-failure` for
+layout and admission tests. Use separate traced and untraced runs when
+comparing throughput. Set the same `TURINGSERVE_EXPERT_CACHE_MB` in each
+trial and check actual allocation in the log, since free VRAM caps it.
+
+On Linux, `TURINGSERVE_CPU_TARGET_C` and `TURINGSERVE_GPU_TARGET_C`
+enable soft decode pacing using x86 package temperature and NVML GPU 0.
+Unset or zero disables a sensor. These targets cannot prevent throttling.
+`TURINGSERVE_CUDA_BLOCKING=1` requests sleeping CUDA waits on SM75 and
+blocking events for the pinned transfer ring.
+
+#### Qwen4 research switches
+
+All changes to routing are off by default. Use one model, one slot and
+restart between experiments. The following modes are experimental.
+
+* `TURINGSERVE_Q4_WIDE=1` allows cached SM75 MMVQ for up to eight rows
+  on IQ3_S, IQ3_XXS and Q2_K with all 40 blocks eligible.
+* `TURINGSERVE_Q4_ROUTE_BONUS` from 0 to 0.2 and
+  `TURINGSERVE_Q4_PROTECT` from 5 through 7 (default 7) test a synchronous
+  CPU routing policy on single-row softmax top-k. The bonus multiplies
+  the probability range. All three matrices must be cached. The selected
+  IDs gather original probabilities before normalization. Displaced mass
+  is capped at 5% of the original top-eight sum. This mode changes model
+  outputs and depends on request history. Keep it separate from speculation.
+* For the CPU stand-in experiment use a hybrid placement, set
+  `TURINGSERVE_Q4_CAPTURE` to an empty local directory and run
+  `python3 scripts/q4/evaluate.py capture`. Treat activations as private.
+  See `python3 scripts/q4/fit.py --help` for the offline fit. Restart with
+  capture unset and `TURINGSERVE_Q4_STANDINS` pointing to the fitted directory.
+  Use `python3 scripts/q4/evaluate.py quality` against both configurations.
+  These substitutes have no work to replace in the all-CUDA cache profile.
+
+#### Fused CPU expert experiment
+
+Start the server with `TURINGSERVE_FUSE_EXPERTS=1` to try fused gate, up
+and SwiGLU evaluation on the CPU. The switch is read at CPU initialization.
+Leave it unset to use the existing separate projections. The fused kernel
+targets a single 2048-element input shared across eight routed experts with
+512 output rows and IQ3_XXS gate and up weights. It quantizes the input
+once, keeps 32 rows of both projections on the worker stack, then writes
+the activated output. Down projection and prefill use the existing kernels.
+No weight conversion or additional model copy is required.
+
+Run `ctest --test-dir build-cuda -R expert-swiglu-cpu --output-on-failure`
+to compare against the reference, including per-expert inputs and a
+two-token batch. For sustained comparisons keep GPU placement, context
+and thread count constant and leave shared expert overlap disabled.
+
+#### Experimental shared expert overlap
+
+Set `TURINGSERVE_Q4_OVERLAP=1` before starting the server to try overlapping
+the CUDA shared expert with CPU routed experts during Qwen4 single-token
+decoding. Leave it unset for the default serial schedule. This experiment
+uses the existing weights and requires no extra model copy. It helps only
+when hidden GPU time exceeds the additional launch cost.
+
+The scheduler submits the independent CUDA operations after copying the
+router IDs and activations to the CPU. It waits for the routed output
+before submitting the weighted reduction. It uses serial execution for
+evaluation callbacks, multiple pipeline copies, extra split inputs, or
+unrecognized graph layouts. Leave `GGML_CUDA_GRAPH_OPT` unset.
+
+For a diagnostic run, set `LLAMA_Q4_IO_TIMING=1` and `Q4_SPLIT_PATH` to a
+writable TSV path. A `CUDA-prefix` record shows early submission. Its time
+measures host launch cost, not GPU duration. Disable tracing for benchmarks.
+Use `--tokens 384` with the script above, alternate the launch order, and
+monitor thermal throttling during sustained tests.
+
+### General tests and Dory benchmark
+
 Use Python 3 for the HTTP and benchmark scripts. Run `scripts/build.ps1 -Test`, or invoke CTest directly on a build tree configured with tests:
 
 ```powershell
@@ -119,7 +341,7 @@ ctest --test-dir build -L python  # Python Neuron Lab unit tests via CTest (pyth
 python -m unittest discover -s tools/neuron_lab -v
 ```
 
-CTest registers `test-neuron-lab` and `test-server-lab` as C++ tests, `python-neuron-lab` with label `python`, and `delta-net` with label `cuda` only when `GGML_CUDA` is enabled.
+CTest registers `delta-net-cpu` for the CPU backend, `test-neuron-lab` and `test-server-lab` as C++ tests, `python-neuron-lab` with label `python`, and `delta-net` with label `cuda` only when `GGML_CUDA` is enabled.
 
 Run the smoke test against a live server started with the default launcher settings. If testing authentication, start `turing-serve.exe` with `--api-key-file` and pass the matching key (or set `TURINGSERVE_API_KEY`); `smoke.py` then also verifies auth enforcement and security headers. Stop the server before benchmarking to release VRAM.
 

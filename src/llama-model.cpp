@@ -1,4 +1,5 @@
 #if defined(__linux__)
+#include <fstream>
 #include <sys/mman.h>
 #include <unistd.h>
 #endif
@@ -1027,7 +1028,10 @@ static bool llama_moe_env_flag(const char * name, bool def) {
 
 struct llama_model::impl {
     impl() = default;
+    void (*unpin)(void *) = nullptr;
+    std::vector<void *> pinned;
     ~impl() {
+        for (void * ptr : pinned) { unpin(ptr); }
         for (const auto & item : pending_compact_tensors) {
             llama_unmark_pending_compact_tensor(item.first, item.second);
         }
@@ -1956,6 +1960,51 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
             pimpl->mappings.emplace_back(std::move(mapping));
         }
     }
+
+#if defined(__linux__)
+    // Pin only file-backed expert matrices. Keep the ordinary staging path
+    // for unsupported drivers, partial budgets and failed registrations.
+    const char * pin_env = std::getenv("TURINGSERVE_Q4_PIN_MB");
+    if (arch == LLM_ARCH_QWEN4EXP && use_mmap_buffer && pin_env && *pin_env) {
+        char * end = nullptr;
+        const long mb = std::strtol(pin_env, &end, 10);
+        auto reg = ggml_backend_reg_by_name("CUDA");
+        if (reg && mb > 0 && mb <= 16384 && !*end) {
+            auto pin = (bool (*)(void *, size_t)) ggml_backend_reg_get_proc_address(reg, "q4_pin_tensor");
+            pimpl->unpin = (void (*)(void *)) ggml_backend_reg_get_proc_address(reg, "q4_unpin_tensor");
+            std::ifstream mem("/proc/meminfo");
+            std::string line;
+            size_t avail_kb = 0;
+            while (std::getline(mem, line) && std::sscanf(line.c_str(), "MemAvailable: %zu", &avail_kb) != 1) {}
+            const size_t avail_mb = avail_kb / 1024;
+            const size_t budget = std::min<size_t>(mb, avail_mb > 8192 ? avail_mb - 8192 : 0) * 1048576;
+            size_t used = 0;
+            int failures = 0;
+            pimpl->pinned.reserve(layers.size() * 3);
+            for (const auto & layer : layers) {
+                for (auto * t : {layer.ffn_gate_exps, layer.ffn_up_exps, layer.ffn_down_exps}) {
+                    if (!pin || !pimpl->unpin || failures >= 4 || !t || !t->data) { continue; }
+                    const size_t bytes = ggml_nbytes(t);
+                    if (bytes > budget - used) { continue; }
+                    for (const auto & m : pimpl->mappings) {
+                        const uintptr_t off = uintptr_t(t->data) - uintptr_t(m->addr());
+                        if (off >= m->size() || bytes > m->size() - off) { continue; }
+                        if (pin(t->data, bytes)) {
+                            used += bytes;
+                            pimpl->pinned.push_back(t->data);
+                            failures = 0;
+                        } else {
+                            ++failures;
+                        }
+                        break;
+                    }
+                }
+            }
+            std::fprintf(stderr, "q4-pin: %zu tensors, %zu MiB registered, budget %zu MiB\n",
+                    pimpl->pinned.size(), used / 1048576, budget / 1048576);
+        }
+    }
+#endif
 
     if (!hparams.vocab_only && !hparams.no_alloc && hparams.n_layer > 0 && hparams.n_embd > 0) {
         auto loaded = llama_residual_proj::from_params_or_env(

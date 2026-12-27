@@ -47,7 +47,7 @@ $env:Path = "$cudaRoot\bin;$cmakeRoot\CMake\bin;$cmakeRoot\Ninja;$env:Path"
 
 & cmake -S $root -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON "-DCMAKE_CUDA_ARCHITECTURES=$CudaArch" -DGGML_CUDA_GRAPHS=ON -DGGML_CUDA_NCCL=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_TESTS=ON
 if ($LASTEXITCODE) { throw 'CMake configuration failed.' }
-& cmake --build $build --target turing-serve llama-bench llama-completion test-backend-ops test-neuron-lab test-server-lab -j $Jobs
+& cmake --build $build --target turing-serve llama-bench llama-completion test-backend-ops test-neuron-lab test-server-lab test-q4-routing -j $Jobs
 if ($LASTEXITCODE) { throw 'Compilation failed.' }
 
 if ($Test) {

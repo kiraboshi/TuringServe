@@ -1,4 +1,6 @@
 /build/
+/build-cpu/
+/build-cuda/
 .idea/
 /models/
 /model.local.txt

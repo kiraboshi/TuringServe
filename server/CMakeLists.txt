@@ -13,7 +13,7 @@ add_library(server-core STATIC
 target_include_directories(server-core PUBLIC ${http} ${PROJECT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
 target_compile_features(server-core PUBLIC cxx_std_17)
 target_compile_definitions(server-core PRIVATE LLAMA_HTTP_NO_UI)
-target_link_libraries(server-core PUBLIC llama llama-common mtmd cpp-httplib Threads::Threads)
+target_link_libraries(server-core PUBLIC llama llama-common mtmd cpp-httplib Threads::Threads ${CMAKE_DL_LIBS})
 
 add_executable(turing-serve main.cpp)
 target_compile_features(turing-serve PRIVATE cxx_std_17)

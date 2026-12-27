@@ -2611,6 +2611,12 @@ ggml_tensor * llama_model_qwen4exp::graph::build_layer_ffn(ggml_tensor * cur, co
     // Schedule shared expert before build_moe_ffn so its compute overlaps with
     // Layer L MoE prefill prefetch AND its gate+add sits right after ffn_moe_out
     // for HTP WSUM_SHEXP fusion (eliminates ffn_moe_out DDR round-trip).
+    static const bool overlap = [] {
+        const char * value = std::getenv("TURINGSERVE_Q4_OVERLAP");
+        return value && std::strcmp(value, "1") == 0;
+    }();
+    const bool parallel = overlap && cur->ne[1] == 1 && !use_dec_window &&
+        p_down && p_down->buffer && ggml_backend_buffer_is_host(p_down->buffer);
     ggml_tensor * ffn_shexp   = nullptr;
     ggml_tensor * shared_gate = nullptr;
     if (model.layers[il].ffn_up_shexp != nullptr) {
@@ -2630,8 +2636,13 @@ ggml_tensor * llama_model_qwen4exp::graph::build_layer_ffn(ggml_tensor * cur, co
         shared_gate = ggml_sigmoid(ctx0, shared_gate);
         cb(shared_gate, "shared_expert_gate_sigmoid", il);
 
-        ggml_build_forward_expand(gf, ffn_shexp);
-        ggml_build_forward_expand(gf, shared_gate);
+        if (parallel) {
+            ffn_shexp = ggml_mul(ctx0, ffn_shexp, shared_gate);
+            cb(ffn_shexp, "ffn_shexp_gated", il);
+        } else {
+            ggml_build_forward_expand(gf, ffn_shexp);
+            ggml_build_forward_expand(gf, shared_gate);
+        }
     }
 
     ggml_tensor * moe_out =
@@ -2648,13 +2659,15 @@ ggml_tensor * llama_model_qwen4exp::graph::build_layer_ffn(ggml_tensor * cur, co
             router_logits, p_gu,
             model.layers[il].ffn_up_exps_s,
             model.layers[il].ffn_gate_exps_s,
-            model.layers[il].ffn_down_exps_s);
+            model.layers[il].ffn_down_exps_s, parallel ? ffn_shexp : nullptr);
     cb(moe_out, "ffn_moe_out", il);
 
     // shared experts, as in the Qwen3Next reference
     if (ffn_shexp != nullptr) {
-        ffn_shexp = ggml_mul(ctx0, ffn_shexp, shared_gate);
-        cb(ffn_shexp, "ffn_shexp_gated", il);
+        if (!parallel) {
+            ffn_shexp = ggml_mul(ctx0, ffn_shexp, shared_gate);
+            cb(ffn_shexp, "ffn_shexp_gated", il);
+        }
 
         cur = ggml_add(ctx0, moe_out, ffn_shexp);
         cb(cur, "ffn_out", il);

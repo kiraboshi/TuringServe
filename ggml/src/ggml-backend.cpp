@@ -13,6 +13,7 @@
 #include "ggml-alloc.h"
 #include "ggml-impl.h"
 #include "ggml-q4-split-timing.h"
+#include "ggml-q4-standin.h"
 #include "ggml-moe-cache-config.h"
 
 #include <assert.h>
@@ -1844,6 +1845,45 @@ static bool ggml_backend_sched_alloc_splits(ggml_backend_sched_t sched) {
     return true;
 }
 
+// The Qwen4 shared expert is independent of the routed projection. Submit
+// only the CUDA nodes before the first read of the pending CPU result.
+// Require a single copy and a single buffer set so that no outstanding
+// pipeline event or additional input can be bypassed.
+static int ggml_q4_shared_prefix(ggml_backend_sched_t sched, ggml_backend_sched_split * cpu) {
+    auto * gpu = cpu + 1;
+    if (sched->n_copies != 1 || gpu->n_inputs != 1 || cpu->graph.n_nodes != 4 ||
+        gpu->inputs[0] != cpu->graph.nodes[3] || cpu->graph.nodes[3]->op != GGML_OP_MUL_MAT_ID ||
+        cpu->graph.nodes[3]->ne[2] != 1 ||
+        strcmp(ggml_backend_name(sched->backends[cpu->backend_id]), "CPU") != 0 ||
+        strncmp(ggml_backend_name(sched->backends[gpu->backend_id]), "CUDA", 4) != 0) {
+        return 0;
+    }
+    const ggml_tensor * pending = tensor_copy(gpu->inputs[0], gpu->backend_id, sched->cur_copy);
+    for (int i = 0; i < gpu->graph.n_nodes; ++i) {
+        const ggml_tensor * node = gpu->graph.nodes[i];
+        for (const auto * src : node->src) {
+            if (src == pending) {
+                // Only cross the known shared-expert branch, never arbitrary CUDA work.
+                constexpr char name[] = "ffn_shexp_gated-";
+                return i > 0 && strncmp(gpu->graph.nodes[i - 1]->name, name, sizeof(name) - 1) == 0 ? i : 0;
+            }
+        }
+        if (node->view_src || (node->op != GGML_OP_MUL_MAT && node->op != GGML_OP_GLU &&
+                node->op != GGML_OP_UNARY && node->op != GGML_OP_MUL)) {
+            return 0;
+        }
+    }
+    return 0;
+}
+
+static ggml_status ggml_q4_submit_view(ggml_backend_t backend, ggml_cgraph * graph, int begin, int end) {
+    ggml_cgraph part = ggml_graph_view(graph, begin, end);
+    if (graph->uid) {
+        part.uid = ggml_graph_subview_uid(graph->uid, begin, end - 1);
+    }
+    return ggml_backend_graph_compute_async(backend, &part);
+}
+
 static enum ggml_status ggml_backend_sched_compute_splits(ggml_backend_sched_t sched) {
     GGML_ASSERT(sched);
     struct ggml_backend_sched_split * splits = sched->splits;
@@ -1852,6 +1892,11 @@ static enum ggml_status ggml_backend_sched_compute_splits(ggml_backend_sched_t s
     std::vector<int32_t> ids;
     std::vector<ggml_bitset_t> used_ids;
 
+    static const bool overlap = [] {
+        const char * value = getenv("TURINGSERVE_Q4_OVERLAP");
+        return value && strcmp(value, "1") == 0 && !getenv("GGML_CUDA_GRAPH_OPT");
+    }();
+    int submitted = 0;
     const bool q4_split_timing = ggml_q4_split_timing_enabled();
     for (int split_id = 0; split_id < sched->n_splits; split_id++) {
         struct ggml_backend_sched_split * split = &splits[split_id];
@@ -2013,9 +2058,36 @@ static enum ggml_status ggml_backend_sched_compute_splits(ggml_backend_sched_t s
             }
         }
 
-        const int64_t q4_h_ready = q4_split_timing ? ggml_time_us() : 0;
+        int64_t q4_h_ready = q4_split_timing ? ggml_time_us() : 0;
         if (!sched->callback_eval) {
-            enum ggml_status ec = ggml_backend_graph_compute_async(split_backend, &split->graph);
+            const int begin = submitted;
+            submitted = 0;
+            if (overlap && !begin && split_id + 1 < sched->n_splits) {
+                submitted = ggml_q4_shared_prefix(sched, split);
+                if (submitted) {
+                    auto * next = split + 1;
+                    const auto status = ggml_q4_submit_view(sched->backends[next->backend_id],
+                                                            &next->graph, 0, submitted);
+                    if (status != GGML_STATUS_SUCCESS) {
+                        return status;
+                    }
+                    if (q4_split_timing) {
+                        const int64_t issued = ggml_time_us();
+                        ggml_q4_split_timing_write(ggml_q4_split_timing_file(), ggml_q4_split_timing_now_ms(),
+                            "CUDA-prefix", submitted, 0, issued - q4_h_ready,
+                            ggml_op_name(next->graph.nodes[0]->op), next->graph.nodes[submitted - 1]->name);
+                        q4_h_ready = issued;
+                    }
+                }
+            }
+            static const bool q4_experiment = getenv("TURINGSERVE_Q4_CAPTURE") || getenv("TURINGSERVE_Q4_STANDINS");
+            q4_standin::request experiment;
+            if (q4_experiment && !overlap && sched->n_copies == 1 && split_id + 1 < sched->n_splits) {
+                experiment.prepare(split->graph, split_backend, &splits[split_id + 1].graph);
+            }
+            enum ggml_status ec = begin ? ggml_q4_submit_view(split_backend, &split->graph, begin, split->graph.n_nodes)
+                                        : ggml_backend_graph_compute_async(split_backend, &split->graph);
+            if (q4_experiment) { experiment.finish(ec == GGML_STATUS_SUCCESS); }
             if (ec != GGML_STATUS_SUCCESS) {
                 return ec;
             }

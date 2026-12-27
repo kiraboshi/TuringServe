@@ -56,7 +56,13 @@ def check(port=1235, base_url=None, api_key=None):
         if exc.code != 404:
             raise
 
-    system_cfg = read("/api/system").get("config", {})
+    system = read("/api/system")
+    ram = system["ram"]
+    if ram["available"]:
+        assert ram["total_bytes"] > 0
+        assert ram["used_bytes"] + ram["avail_bytes"] == ram["total_bytes"]
+        assert 0 <= ram["load_pct"] <= 100
+    system_cfg = system["config"]
     lab_expected = system_cfg.get("lab_enabled", True)
 
     if api_key:
@@ -74,7 +80,7 @@ def check(port=1235, base_url=None, api_key=None):
         read("/v1/lab/state")
         print("Lab endpoints reachable.")
     except error.HTTPError as exc:
-        if exc.code == 404:
+        if exc.code == 404 and not lab_expected:
             print("Lab endpoints disabled (HTTP 404); skipping lab checks.")
         else:
             raise
