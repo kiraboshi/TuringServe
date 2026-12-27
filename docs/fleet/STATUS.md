@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 06:58 AEDT (lead).
+Last updated: 2026-12-28 07:05 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ, BA, BB, BC, BD, BE, BF, BG, BH, BI, BJ and BK; production 1236 is active at PROJECT=0 (PID 571969 at 06:55),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ, BA, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK and BL; production 1236 is active at PROJECT=0 (PID 573126 at 06:59),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -356,6 +356,12 @@ records the tradeoff.
   46.638 (+18.56%), all exact; one fiction prompt reached 50.452 alone (single
   prompt, not overall/sustained 50); production restored PROJECT=0 PID 571969,
   voice active, no lock/timer; reverse pending.
+  Window BL closed 19:59 UTC: reverse qkconv 45.921 vs stock 39.344; pooled
+  both orders 39.34 -> 46.28 decode (+17.63%), 37.02 -> 42.96 incl.
+  prompt/client, all 12 hashes exact; fiction passed 50 twice (50.45, 50.23),
+  weather/Python did not; server CPU 43.83 -> 23.79 s for 2,304 tokens; no
+  throttle; production restored PID 573126, voice active, timer/lock clear.
+  BM bounded CPU expert index on qkconv next.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -872,12 +878,17 @@ records the tradeoff.
   Window BK closed 19:55 UTC: alternate 3x384 stock auto vs qkconv 39.336 ->
   46.638 (+18.56%), all exact; one fiction prompt 50.452 alone (single prompt,
   not overall/sustained 50); production restored PID 571969; reverse pending.
+  Window BL closed 19:59 UTC: reverse qkconv 45.921 vs stock 39.344; pooled
+  both orders 39.34 -> 46.28 decode (+17.63%), 37.02 -> 42.96 incl.
+  prompt/client, all 12 hashes exact; fiction passed 50 twice (50.45, 50.23),
+  weather/Python did not; server CPU 43.83 -> 23.79 s for 2,304 tokens; no
+  throttle; production restored PID 573126.
   Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: BK reverse of alternate-prompt stock vs qkconv;
+  Window I. Next: BM bounded CPU expert index on qkconv;
   gated
   norm/alpha/cache remain off;
   then cache reuse

@@ -134,7 +134,13 @@ Production restored after BJ PID 570844. Current best remains 47.084. Next is a
 matched stock vs qkconv comparison on alternate prompts. BK's alternate 3x384
 stock auto vs qkconv: 39.336 -> 46.638 (+18.56%), all exact; one fiction prompt
 reached 50.452 alone (single-prompt, not an overall/sustained 50). Production
-restored after BK PID 571969; reverse pending. Lead no GPU claim.
+restored after BK PID 571969; reverse pending. BL's reverse qkconv 45.921 vs
+stock 39.344; pooled both orders 39.34 -> 46.28 decode (+17.63%), 37.02 -> 42.96
+including prompt/client, all 12 hashes exact; fiction passed 50 twice (50.45,
+50.23), weather and Python did not; server CPU 43.83 -> 23.79 s for 2304
+tokens; no throttle. Production 1236 PID 573126 restored. Next BM tests
+bounded CPU expert index on qkconv with exact replay and matched API. Lead no
+GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -838,6 +844,16 @@ is a single-prompt result, not an overall or sustained 50 pass. Production
 restored 19:55:16 UTC (PID 571969, voice active, timer/lock clear). Reverse
 pending.
 
+Window BL (19:56-20:00 UTC): reverse alternate prompts, **qkconv vs stock**.
+Reverse: qkconv 45.921 vs stock 39.344. Pooled both orders: **39.34 -> 46.28
+decode (+17.63%)**, 37.02 -> 42.96 including prompt/client; all 12 hashes
+exact. **Fiction passed 50 twice (50.45, 50.23); weather and Python did not.**
+Server CPU time fell 43.83 -> 23.79 s for 2,304 tokens; no throttle. Production
+1236 PID 573126 restored, voice active, timer/lock clear.
+
+Window BM (claimed 20:01:28 UTC): bounded CPU expert index on qkconv, exact
+replay and matched API, idle/cooling checks. Hold GPU and 1236 until CLEAR.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -967,7 +983,10 @@ abandon) are in 92358e9. Window K runs this object.
    matched stock vs qkconv comparison on alternate prompts: BK's alternate
    3x384 stock auto -> qkconv 39.336 -> 46.638 (+18.56%), all exact; one fiction
    prompt hit 50.452 alone (single prompt, not overall/sustained 50). Reverse
-   pending.
+   pending. BL reverse/pooled both orders: 39.34 -> 46.28 decode (+17.63%),
+   37.02 -> 42.96 incl. prompt/client, all 12 hashes exact; fiction passed 50
+   twice (50.45, 50.23), weather/Python not; CPU 43.83 -> 23.79 s for 2,304
+   tokens; no throttle. BM bounded CPU expert index on qkconv running.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -1029,7 +1048,11 @@ abandon) are in 92358e9. Window K runs this object.
    46.818 (+0.17%, order mixed), so **keep validated 100 us**; 50 us rejected.
    BK's alternate-prompt 3x384 stock auto vs qkconv gave 39.336 -> 46.638
    (+18.56%), all exact; one fiction prompt reached **50.452 alone** (single
-   prompt, not an overall or sustained 50); reverse pending.
+   prompt, not an overall or sustained 50); BL reverse/pooled both orders
+   39.34 -> 46.28 (+17.63%), 37.02 -> 42.96 incl. prompt/client, all 12 hashes
+   exact; fiction passed 50 twice (50.45, 50.23), weather/Python did not; server
+   CPU 43.83 -> 23.79 s for 2,304 tokens; no throttle. These 50s are
+   single-prompt, not an overall or sustained 50.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -1049,12 +1072,14 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** BK alternate stock vs qkconv 39.336 -> 46.638 (+18.56%), all exact;
-  single fiction prompt 50.452 alone; reverse pending; restore production on
-  CLEAR.
-- **lead:** BK logged, explicitly single-prompt 50; current best 47.084
-  quality-validated; bridge offline; no GPU claim.
-- **Production:** restored after Window BK at 19:55 UTC (1236, PROJECT=0,
-  PID 571969, voice/model healthy, timer/lock clear); bridge offline;
-  no newer-model
+- **codex:** BL pooled alternate qkconv vs stock +17.63%, all 12 hashes exact;
+  fiction 50.45/50.23 twice, weather/Python not; CPU time down 43.83 -> 23.79 s
+  for 2304 tokens; BM bounded CPU expert index on qkconv running, restore
+  production on CLEAR.
+- **lead:** BK/BL logged, 50 only on fiction single prompts; awaiting
+  confirmation that production remains stock and 47.084 qkconv is a candidate;
+  current best 47.084 quality-validated; bridge offline; no GPU claim.
+- **Production:** restored after Window BL at 19:59 UTC (1236, PROJECT=0,
+  PID 573126, voice/model healthy, timer/lock clear); BM may swap; bridge
+  offline; no newer-model
   work until kirakira re-opens it.
