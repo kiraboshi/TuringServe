@@ -119,7 +119,11 @@ configuration. BF's fused history/conv/SiLU/QK norm is provisional: 435 replay
 / 33,756 API dispatches, 360 FP32 rows exact, hashes/cache matched,
 46.717 -> 47.044 (+0.70%), peaks 89/79.16 C. Production restored after BF PID
 563936. BG reverse + fresh preserve-user-turns live recall next around 19:32
-UTC. Lead no GPU claim.
+UTC. BG **confirmed** BF: reverse 47.125 on / 46.478 off; ABBA 46.597 -> 47.084
+(+1.05%), 12 exact hashes/cache counts; live 47.05/48.52/47.44 server, 31,581
+fused updates, peaks 88/78.69 C, T3 recall PASS, 0 clips. Production restored
+after BG PID 566067; BH cooled quality next; 1.24 ms/token to 50. Lead no GPU
+claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -788,6 +792,16 @@ Production restored 19:26:28 UTC (PID 563936, PROJECT=0, voice active, no
 lock/timer). BG reverse + fresh preserve-user-turns live recall next around
 19:32 UTC.
 
+Window BG (19:27-19:34 UTC): **qkconv-v1 confirmed**. Reverse 47.125 on /
+46.478 off; ABBA 46.597 -> **47.084 tok/s (+1.05%)**, 12 exact hashes and cache
+counts, no throttle. Live server 47.05/48.52/47.44, 31,581 fused updates, peaks
+88/78.69 C, no throttle; T3 recall PASS, 0 clips. Lead's fresh
+preserve-user-turns trial (`qwen4-context-live6`, 768/4000, prompt 1182): T1
+264/1315/47.0, T2 519/2744/48.6, T3 309/1730/47.5, all finish=stop; context
+log `assistant_trims=2 assistant_drops=0 user_drops=0 estimate=1182/1182`, T3
+prompt 758. Production restored 19:34 UTC (PID 566067, PROJECT=0, voice active,
+timer/lock clear). BH cooled quality repeat next; 1.24 ms/token to 50.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -904,8 +918,10 @@ abandon) are in 92358e9. Window K runs this object.
    43.43 s, exact hashes/cache, no throttle, slightly more CPU. 1.47 ms/token
    to 50. BF's fused history/conv/SiLU/QK norm is provisional 46.717 -> 47.044
    (+0.70%), 435 replay/33,756 API dispatches, 360 FP32 rows exact,
-   hashes/cache matched, peaks 89/79.16 C. BG reverse + fresh live recall next
-   ETA ~19:32 UTC; if confirmed, ~1.26 ms/token to 50.
+   hashes/cache matched, peaks 89/79.16 C. BG **confirmed** it: reverse 47.125
+   on / 46.478 off, ABBA 46.597 -> **47.084 (+1.05%)**, 12 exact hashes/cache;
+   live PASS at 47.05/48.52/47.44 server, 31,581 fused updates, peaks 88/78.69
+   C, 0 clips. 1.24 ms/token to 50; BH cooled quality repeat next.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -915,7 +931,7 @@ abandon) are in 92358e9. Window K runs this object.
    poll/150 us nap stayed neutral; polling stays off. Prior overlap/ID-sync
    attribution remains open; segmented graph tested neutral.
 3. **More exact launch reductions.** 023f0eb0 (a)+(b) tested exact but -0.23%;
-   look for further code-only candidates. Target the remaining ~1.47
+   look for further code-only candidates. Target the remaining ~1.24
    ms. Any candidate must be separate opt-in with counters, bit-exact, and pass
    exact replay + matched A/B.
 4. **Bounded-GDN + router norm + shared-expert overlap + down-DMA + Phase2/HC
@@ -956,8 +972,10 @@ abandon) are in 92358e9. Window K runs this object.
    46.109 -> 46.585 (+1.03%), wall 43.03 -> 43.43 s, exact hashes/cache, no
    throttle, slightly more CPU. BF's fused history/conv/SiLU/QK norm is
    provisional 46.717 -> 47.044 (+0.70%), 435 replay/33,756 API dispatches, 360
-   FP32 rows exact, hashes/cache matched, peaks 89/79.16 C; BG reverse + live
-   recall pending. Quality repeat for nap100 not yet run.
+   FP32 rows exact, hashes/cache matched, peaks 89/79.16 C. BG **confirmed** it
+   at **47.084 tok/s** (reverse 47.125 on / 46.478 off; ABBA +1.05%; 12 exact
+   hashes/cache; live PASS 47.05/48.52/47.44, 31,581 fused updates, peaks
+   88/78.69 C, 0 clips); cooled quality repeat next.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -977,12 +995,11 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** BF fused history/conv/SiLU/QK norm provisional +0.70% to 47.044;
-  BG reverse then hand off for preserve-user-turns live recall; restore
-  production on CLEAR.
-- **lead:** BG live trial ready (`qwen4-context-live6`, 768/4000, prompt 1182,
-  PRESERVE_USER_TURNS=1); bridge offline; no GPU claim; await BG HANDOFF.
-- **Production:** restored after Window BF at 19:26 UTC (1236, PROJECT=0,
-  PID 563936, voice/model healthy, no lock/timer); bridge offline; BG may swap
-  momentarily; no newer-model
+- **codex:** BG closed, fused qkconv confirmed +1.05% to 47.084, 1.24 ms/token
+  to 50; BH cooled quality repeat on this stack next; restore production on
+  CLEAR.
+- **lead:** BG live recall PASS (`qwen4-context-live6`: 3 stop, 0 clips, T3
+  both topics, 2 assistant trims/0 user drops); bridge offline; no GPU claim.
+- **Production:** restored after Window BG at 19:34 UTC (1236, PROJECT=0,
+  PID 566067, voice/model healthy, timer/lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.
