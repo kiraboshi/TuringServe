@@ -22,7 +22,8 @@ were exact but **-0.23%** (gated norm dispatched zero, alpha matches net
 negative); both are off. AD's 5,282-node graph trace shows CONT blocking the
 gated-norm matcher across 30 recurrent layers; kimi's fc8d0b70 pre-expand fix
 and a guarded VIEW63-direct/CONT+RESHAPE-skip matcher are pending. Lead no GPU
-claim.
+claim. AE's router weight-norm fusion also had zero dispatch (exact replay);
+codex investigates its guard.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -460,6 +461,11 @@ pre-expands `gate` before build_norm (`qwen4exp.cpp.o` only, default off) while
 that matcher fix is pending. Codex also owns an exact fusion of
 GET_ROWS→RESHAPE→SUM_ROWS→CLAMP→DIV after TOP_K (nodes 100-104).
 
+Window AE (16:33-16:35 UTC): codex's router weight-normalization fusion after
+TOP_K on the X baseline gave exact replay but **zero dispatch**, so the API
+comparison was skipped; codex investigates the guard. Production restored
+16:35:17 UTC (1236 PID 517543, PROJECT=0, voice healthy, timer/lock clear).
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -529,7 +535,8 @@ abandon) are in 92358e9. Window K runs this object.
    guarded VIEW63-direct / CONT+RESHAPE-skip matcher. Codex also owns an exact
    GET_ROWS→RESHAPE→SUM_ROWS→CLAMP→DIV fusion after TOP_K (nodes 100-104).
    Rebuild/test only after these are implemented; resume only on confirmed
-   dispatch and non-regressing A/B.
+   dispatch and non-regressing A/B. AE showed that router-norm fusion also had
+   zero dispatch with exact replay; codex is investigating its guard.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
    misses; static 3600 MiB grid saves only 0.30%. AA cut misses 7.59% and was
    tentative +0.65%; AB held-out cut misses 4.05%, speed +0.49%, one prompt
@@ -564,11 +571,11 @@ abandon) are in 92358e9. Window K runs this object.
 
 - **kimi:** implement guarded VIEW63-direct / CONT+RESHAPE-skip matcher on
   fc8d0b70, code-only, exact guards/fallback.
-- **codex:** AD closed/production restored; own exact GET_ROWS→RESHAPE→
-  SUM_ROWS→CLAMP→DIV fusion after TOP_K; build/test after matcher fix; restore
-  production on every CLEAR.
+- **codex:** AE closed/production restored; investigate router weight-norm
+  dispatch guard; own exact GET_ROWS→RESHAPE→SUM_ROWS→CLAMP→DIV; build/test
+  after matcher fix; restore production on every CLEAR.
 - **lead:** bridge fix + strict live retests complete; Y/Z/AA logged; bridge
   offline; no GPU claim; await next handoff.
-- **Production:** restored after Window AD at 16:31 UTC (1236, PROJECT=0,
-  PID 516416, voice/model healthy, lock clear); bridge offline; no newer-model
+- **Production:** restored after Window AE at 16:35 UTC (1236, PROJECT=0,
+  PID 517543, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.
