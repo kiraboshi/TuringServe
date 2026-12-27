@@ -33,7 +33,10 @@ fusions, 360 rows exact, **42.748 -> 43.159 (+0.96%, tentative)**, peaks
 finish=length on T2; 768 cap passed all three mechanically but the 1182 prompt
 budget dropped T1 so T3 lost both-topic recall. A context-preserving bridge
 trial (opt-in; retain user turns, trim older assistant replies) is implemented
-and awaiting a 1237 handoff. Lead no GPU claim.
+and awaiting a 1237 handoff. AI quality check on the router stack: 64/64
+response texts identical to the frozen reference, unchanged predictions on
+2,744 completion tokens; ARC 26/32 (6 invalid, 2 truncated), GSM 29/32 (2
+invalid), 107,264 fusions, peaks 91/80.34 C, no throttle. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -516,6 +519,14 @@ turns; trim oldest long assistant replies toward a 120-char floor, then drop
 older assistant turns; log `Context preserved: ...`), 29 bridge tests pass.
 Awaiting a 1237 handoff for the fresh-room trial and T3 both-topic check.
 
+Window AI (16:59-17:05 UTC) 64-prompt frozen quality check on the router stack
+(isolated 1237, temporary idle 1236 swap): **64/64 response texts identical** to
+the frozen reference, unchanged predictions on 2,744 completion tokens; ARC
+26/32 (6 invalid, 2 truncated), GSM 29/32 (2 invalid); 107,264 fusions, peaks
+91/80.34 C, no throttle. Production restored 17:05:23 UTC (1236 PID 526160,
+PROJECT=0, voice active, lock/timer clear). Codex building AJ CPU-only, then
+the lead live trial around 17:10-17:13 UTC.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -586,7 +597,9 @@ abandon) are in 92358e9. Window K runs this object.
    both assistant topics. Lead runs a fresh room with 768/4000,
    `MAX_PROMPT=1182 PRESERVE_USER_TURNS=1`, verifies T3 actually names
    sky/Rayleigh and CPU/GPU MoE, stops/releases and checks restore. AG's
-   narrowed gated-norm (2894f4c1) was exact but neutral (-0.08%), off.
+   narrowed gated-norm (2894f4c1) was exact but neutral (-0.08%), off. AI
+   quality check passed: 64/64 identical texts, ARC 26/32, GSM 29/32, no
+   throttle. Await explicit handoff after AJ.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
    misses; static 3600 MiB grid saves only 0.30%. AA cut misses 7.59% and was
    tentative +0.65%; AB held-out cut misses 4.05%, speed +0.49%, one prompt
@@ -622,12 +635,12 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** AH closed, router norm confirmed; AI frozen pilot; hand off 1237
-  for the context-preserving bridge trial when GPU is free; restore production
-  on CLEAR.
+- **codex:** AI quality check closed, router norm quality-validated; AJ CPU
+  profiling; hand off 1237 for the context-preserving bridge trial; restore
+  production on CLEAR.
 - **lead:** context-preserving bridge policy implemented/tested (29 tests);
   awaiting 1237 handoff, then verify T3 both-topic recall; bridge offline; no
   GPU claim.
-- **Production:** restored after Window AH at 16:58 UTC (1236, PROJECT=0,
-  PID 523595, voice/model healthy, lock clear); bridge offline; no newer-model
+- **Production:** restored after Window AI at 17:05 UTC (1236, PROJECT=0,
+  PID 526160, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.

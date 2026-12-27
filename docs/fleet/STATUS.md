@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 04:04 AEDT (lead).
+Last updated: 2026-12-28 04:09 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG and AH; production 1236 is active at PROJECT=0 (PID 523595 at 03:58),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH and AI; production 1236 is active at PROJECT=0 (PID 526160 at 04:05),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -203,7 +203,13 @@ records the tradeoff.
   voice active, lock/timer clear. Lead implemented opt-in
   --preserve-user-turns (retain user turns; trim/drop older assistant
   replies), 29 bridge tests pass; awaiting 1237 handoff for fresh-room
-  768/1182 trial and T3 both-topic check. Lead has no GPU claim.
+  768/1182 trial and T3 both-topic check. Window AI closed 17:05 UTC: 64-prompt
+  frozen quality check, 64/64 response texts identical to reference, unchanged
+  predictions on 2,744 completion tokens; ARC 26/32 (6 invalid, 2 truncated),
+  GSM 29/32 (2 invalid), 107,264 fusions, peaks 91/80.34 C, no throttle;
+  production restored PROJECT=0 PID 526160, voice active, lock/timer clear.
+  Codex building AJ CPU-only; lead trial next around 17:10-17:13 UTC. Lead has
+  no GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -615,15 +621,18 @@ records the tradeoff.
   44.59/45.66/45.22 server, peaks 91/80.62 C, no throttle) but T3 lost T1 at
   the 1182 prompt budget. Lead implemented opt-in preserve-user-turns bridge
   trial (29 tests); awaiting 1237 handoff to verify T3 both-topic recall.
-  Production restored PID 523595. A2 stays
+  Window AI closed 17:05 UTC: 64-prompt frozen quality check, 64/64 identical
+  response texts vs reference, ARC 26/32 (6 invalid, 2 truncated), GSM 29/32
+  (2 invalid), 107,264 fusions, peaks 91/80.34 C, no throttle; production
+  restored PID 526160. A2 stays
   secondary (post-ID flow 2.25 ms). Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
   Window I. Next: lead fresh-room context-preserving bridge trial (768/4000,
-  prompt 1182, preserve-user-turns) and T3 both-topic verification; gated
-  norm/alpha/cache remain off; then cache reuse
+  prompt 1182, preserve-user-turns) after AJ around 17:10-17:13 UTC and T3
+  both-topic verification; gated norm/alpha/cache remain off; then cache reuse
   left off, then
   bounded-GDN stack production decision after soak,
   then MoE ID
