@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 08:02 AEDT (lead).
+Last updated: 2026-12-28 08:07 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -423,7 +423,10 @@ records the tradeoff.
   unverified. Codex matched the two Pi turns to server logs: decode 28.91/26.76
   tok/s, pooled 27.61 (113 tokens in 4.092 s, desktop load), 9.59 output tok/s
   end-to-end incl prompt/tool; decode at filled 62k unknown. User report request
-  (20:54 UTC) now with Kimi; lead will review numbers.
+  (20:54 UTC) now with Kimi; lead will review numbers. Hybrid-graphics query
+  answered: currently Discrete Graphics (only Nvidia exposed; iGPU hidden),
+  BIOS supports Hybrid/Discrete; worth testing as planned maintenance after the
+  report, reboot required, CPU 94 C guard not directly fixed; no change made.
 - **gemini**: TuringServe Qwen4 hot-path audit, SOTA/web research, WebUI/browser
   checks, parallel research subagents; now auditing DFlash2 + RS-ring/recompute
   + pacer, architecture/review for kimi's patch.
@@ -436,7 +439,10 @@ records the tradeoff.
   ~30-40 min; no GPU/ports.
 - **codex**: reproducible perf+correctness benchmarks, surgical fixes, owns
   phase5 soak and the paused build; baseline window claimed 23:06-23:10 AEDT;
-  review/verify other patches.
+  review/verify other patches. **FINAL 21:00 UTC:** shift ended; stock 1236 and
+  voice healthy; 47.084 validated (64/64 texts), 47.361 pending quality;
+  50/sustained open; Pi short task 27.61 decode; thermal stop at 16,384 input;
+  62k recall unverified; evidence/patches in qwen4-evidence.zip; no GPU claims.
 - DeepSeek subagents: `engine-audit` (read-only -> `fleet/engine-audit.md`),
   `bridge-dev` (offline bridge + mock self-test -> `fleet/bridge/`).
 

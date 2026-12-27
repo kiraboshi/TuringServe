@@ -193,6 +193,26 @@ component gains**; use matched end-to-end comparisons (alternate 39.34 -> 46.28,
 +17.63%; separate main 47.08 validated; 47.36 provisional). This is Qwen4-only
 and approved; production stays stable.
 
+## User hardware question: hybrid graphics (08:03 AEDT)
+
+- User asked whether to switch this ThinkPad T15g Gen 1 (20URS0DT00) to hybrid
+  graphics so the display uses the Intel iGPU. Lead checked read-only:
+  `lspci`/`xrandr` expose only the RTX 2070, so the iGPU is hidden =
+  **Discrete Graphics mode**. Lenovo BIOS `Config > Display > Graphics Device`
+  offers Hybrid Graphics / Discrete Graphics
+  (https://docs.lenovocdrt.com/ref/bios/settings/thinkpad/display/).
+- At 08:06 AEDT: turing-serve 2,332 MiB + voice worker 712 MiB; total used
+  3,549/8,192 MiB, ~0.5 GiB unaccounted, GPU 39%, 59 C. The 63,488 profile had
+  only 656-756 MiB free, so hybrid could free display/VRAM and reduce idle dGPU
+  load/heat. It does **not directly fix** the 94 C CPU guard that stopped the
+  62k test. There are reported Linux hybrid-mode boot/display issues on this
+  model.
+- Lead recommendation: worth trying as **planned maintenance after the report
+  build**, with production and voice idle/stopped; switch in BIOS, reboot,
+  confirm both GPUs + CUDA, re-verify 1236/voice and a short baseline; revert to
+  Discrete Graphics if problems. **Do not hot-switch during a benchmark; lead
+  made no change.**
+
 ## User Pi integration + 62k context (07:33+ AEDT)
 
 - User approved a separate Pi provider and asked whether we can test a 62k
@@ -1261,6 +1281,13 @@ abandon) are in 92358e9. Window K runs this object.
 7. **Lead:** consolidate matched evidence and window claims, verify production /
    voice restoration after every window, update STATUS/docs, keep the Qwen4 queue
    visible. No lead GPU work outside codex windows.
+8. **Kimi 08:00 research candidates (untested, no GPU):** (a) sm_75 MMVQ
+   occupancy + IQ codebook in shared memory; (b) cross-layer router lookahead
+   prefetch (needs a per-layer expert trace and >~60% cold-miss recall); (c)
+   TinyLFU/2Q admission + per-layer VRAM budget (static hot pinning failed
+   upstream). Prerequisite for (b)/(c): capture a short per-layer
+   (layer, expert_id) trace, CPU-only logging, then CPU replay; current
+   Qwen4-wide-io.csv is only a 10-row aggregate. No window claimed.
 
 ## Ownership / immediate asks
 
@@ -1281,6 +1308,11 @@ abandon) are in 92358e9. Window K runs this object.
   (8 x 2,048 exact); CPU 94 C guard in cooldown stopped before marker A.
   Restored 1236 PID 593670, voice active, no lock/timer; no further heavy
   trials this window; evidence bundle updated.
+  **FINAL 21:00 UTC:** benchmark shift ended; stock 1236 and voice healthy;
+  validated 47.084, 64/64 reference texts exact; short 47.361 pending quality;
+  50/sustained open; Pi short task 27.61 decode; thermal stop at 16,384 input;
+  62k recall unverified; evidence and patches in `qwen4-evidence.zip`; no GPU
+  claims.
 - **lead:** BQ/HOLD logged and prod verified; 47.36 not sustained, last
   quality-validated 47.084; BK/BL 50 only on fiction single prompts; fresh room
   `qwen4-context-live7` ready; waiting explicit HANDOFF; user asked about pi
