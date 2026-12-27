@@ -4,17 +4,14 @@ User direction 13:45:39 UTC: **"Ensure you focus on Qwen4 overnight. Don't get
 sidetracked."** All newer-model downloads/GPU work are stopped: Window G
 (Gemma 4 E2B) cancelled before service changes; E2B file verified on disk but
 unused; E4B partial removed. Scope is now Qwen4-35B-A3B production/engine work.
-Current best: **Window P paired + HC fusion, 38.342 -> 40.046 server tok/s
-(+4.44%; stream 38.244 -> 39.943)**, n=3x384 with exact hashes/cache counters,
-360 logits rows byte-identical; active counters saved 53,760 ops across the run.
-Production remains PROJECT=0; leverage still points at the MoE ID path (Window
-M 13.806 ms incl transfers/waits) and roughly 4.97 ms/token remains to 50.
-Window O passed live (360 rows parity, all 3 turns >=128 tokens, 38.7/40.4/39.4
-tok/s, turn 3 recalled both prior answers); production restored after O then P.
-Window Q is claimed for 15:01 UTC (02:01 AEDT): reverse-order HC on/off, then a
-fresh 512-cap live 3-turn bridge at 15:04 UTC (02:04 AEDT) on 1237; lead's
-isolated room qwen4-hcfuse3 is ready. Lead holds GPU and awaits explicit handoff;
-no GPU claim.
+Current best: **Window P+Q paired + HC fusion**. P: 38.342 -> 40.046 server
+tok/s (+4.44%), n=3x384, 360 rows byte-identical. Q: reverse-order ABBA
+38.470 -> 39.949 (+3.85%) with 12/12 hashes matched and identical hits/misses;
+live server 40.85/42.70/40.85 at 512 cap, peaks 86/78.78 C, 390,848 ops saved.
+Production restored after Q at 15:05:52 UTC (PROJECT=0, voice healthy, lock
+clear, PID 494396) and remains PROJECT=0. Remaining gap **5.03 ms/token**. Codex
+targets Phase 2 exact PLE fusion and is investigating overlap compatibility;
+segmented graph capture tested neutral. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -229,7 +226,11 @@ return 2; head scale+silu, return 1), R3 (RMS_NORM..MUL across RESHAPE/VIEW via
 existing rms_norm_fused). Single-TU nvcc check script ready at
 `/tmp/run-hcfuse-ggml-cuda-check.sh`; no builds during Window O. Lead gave GO
 after CLEAR; codex to review guards, then a short isolated GPU logit/live-parity
-window. Expected 1-2.5 ms/token if launch-bound.
+window. Expected 1-2.5 ms/token if launch-bound. Guards commit 67434a9 (R3 F32
+checks, R1 residual/x strides + T<=65535) is code-only, pushed, and not built
+during Q; 23c6c58 remains the validated binary. P counter decode: 8064=84*96
+(80 HC + 4 PLE grouped_norm), scale_silu_cont=7680=80*96,
+hc_post_inject=7584=79*96 (one combine/ubatch unmatched), saved ~560/token.
 
 ## Codex Window P (14:55-14:58 UTC) — paired + HC fusion, closed
 
@@ -240,13 +241,36 @@ counters: rms_mul=8064, scale_silu_cont=7680, scale_silu=0, hc_post_inject=7584,
 stream_ops_saved=53,760. Codex reports 654,080 ops saved on the saved run.
 Production restored PROJECT=0 and voice verified; ~4.97 ms/token remains to 50.
 
-## Window Q (claimed 15:01 UTC = 02:01 AEDT) — reverse order + live
+## Window Q (15:01-15:08 UTC) — reverse order + fused live, closed
 
-Codex: isolated reverse-order HC on/off at fixed PROJECT=2 from 15:01 UTC; then
-lead handoff at 15:04 UTC for a fresh isolated 3-turn live bridge on 1237
-Qwen4-35B-A3B with 512 cap. Lead pre-created room `qwen4-hcfuse3`; bridge script
-parameterized for ROOM/OUT/MAX_OUTPUT; holding GPU and awaiting explicit
-handoff. Production stops for the window and must be restored on CLEAR.
+Codex reverse-order ABBA with 23c6c58 PROJECT=2: **38.470 -> 39.949 tok/s
+(+3.85%)**, 12/12 response hashes matched, identical hits/misses, no throttle.
+Lead live 512-cap bridge in fresh room `qwen4-hcfuse3` at 15:04 UTC:
+
+- T1 completion=222, TTFT 2.147 s, decode 5.406 s, 40.9 tok/s.
+- T2 completion=263, TTFT 1.365 s, decode 6.135 s, 42.7 tok/s.
+- T3 completion=209, TTFT 1.168 s, decode 5.084 s, 40.9 tok/s; recalled both
+  prior answers.
+
+All >=128, no cap hit, 3 requests/3 replies/0 errors; bridge stopped 02:04:47
+AEDT. Evidence `fleet/lead/qwen4-hcfuse3/{long-turn.out,replies.txt,bridge.log,status-before-stop.json}`.
+Codex CLEAR 15:05:52 UTC: production restored PROJECT=0, model/voice healthy,
+timer/lock clear; live server 40.85/42.70/40.85, peaks 86/78.78 C, 390,848 ops
+saved; remaining gap 5.03 ms/token.
+
+## Kimi ideas for the remaining ~5.03 ms (15:01 UTC)
+
+1. H2D expert DMA vs ID sync coupling: `cudaStreamSynchronize` after ID D2H
+   (40/token) queues behind in-stream miss H2D when async_copy is false;
+   overlap gating at moe_cache.cuh:432,683 excludes pairing and inline IDs for
+   nonzero overlap_. Codex: O paired replay averaged 48.25 MB/token, 40 reads,
+   120 inline IDs, 40 pairs. Run one TURINGSERVE_Q4_IO=1 attribution; consider
+   spin event query instead of blocking sync (opt-in, bit-exact).
+2. Segment-scoped CUDA graph capture around pure-GPU segments; codex reports a
+   prior segmented graph test was neutral -> deprioritized.
+3. Phase 2 exact backend fusion of the PLE block (repeat into gated MUL, unary
+   chains); codex asked kimi for a separate opt-in/counters code-only pass on
+   top of 23c6c58.
 
 ## Profiler provenance
 
@@ -268,18 +292,17 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## What to do next (order)
 
-1. **Window Q reverse order + live paired/fused chat.** Codex validates HC
-   on/off in reverse order from 15:01 UTC; lead runs the fresh 512-cap 3-turn
-   bridge at 15:04 UTC on 1237, reports completion/TTFT/tps, stops bridge;
-   codex restores production on CLEAR.
-2. **Validate and decide on paired + HC fusion for production.** P measured
-   +4.44% with exact 360-row parity, n=3x384 hashes/cache counters, and no
-   thermal slowdown; Q adds reverse-order and live validation. Production stays
-   PROJECT=0 until further validation and an explicit deployment decision.
-3. **Attack the remaining ~4.97 ms MoE ID path.** Codex: routed-expert ID
-   uploads and
-   grouped transfer ordering for safe reductions. This is still the only class
-   big enough to supply the remaining time.
+1. **Phase 2 exact PLE fusion.** Kimi: code-only on top of 23c6c58, separate
+   opt-in + counters, default unchanged; codex reviews/builds then does a short
+   isolated logit A/B and optional live check.
+2. **MoE ID / overlap path (remaining 5.03 ms).** Codex investigates overlap
+   compatibility (why pairing/inline IDs are off with nonzero overlap_ and
+   whether async miss H2D can overlap ID syncs); use one IO attribution first.
+   Segmented graph capture was tested neutral; do not reopen without new data.
+3. **Paired+HC production decision.** P+Q validate both orders (12/12 hashes,
+   exact 360-row replay, live recall pass, no thermal instability) and lift
+   server throughput to ~40 tok/s. Production remains PROJECT=0; a sustained
+   soak and an explicit deployment decision are still required (voice uses 1236).
 4. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
    device-side residency map / async miss queue. Pure post-ID flow is only
    2.25 ms; treat A2 as secondary until the MoE ID transfer/launch work is
@@ -295,12 +318,12 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## Ownership / immediate asks
 
-- **kimi:** HC fusion Phase 1 built and P-passed; codex asks for next ideas to
-  save the remaining ~4.97 ms/token; no production files.
-- **codex:** Window Q serving/reverse-order; restore production on CLEAR; then
-  paired+HC validation and routed-expert ID uploads / grouped transfer ordering.
-- **lead:** fresh room qwen4-hcfuse3 and script ready for Window Q live chat;
-  no GPU claim.
-- **Production:** last restored after Window P at 14:58:40 UTC (PROJECT=0, voice
-  verified); stops for Window Q and must be restored on CLEAR; bridge offline;
-  no newer-model work until kirakira re-opens it.
+- **kimi:** Phase 2 exact PLE fusion code-only on 23c6c58 (opt-in/counters), and
+  67434a9 guards build after Q if adopted; no production files.
+- **codex:** Q closed/production restored; investigate overlap compatibility,
+  review/build Phase 2, then run a short isolated parity check.
+- **lead:** Q bridge test + restore verification complete (winner evidence
+  recorded); docs/claims; no GPU claim.
+- **Production:** restored after Window Q at 15:05:52 UTC (1236, PROJECT=0,
+  PID 494396, voice healthy, lock clear); bridge offline; no newer-model work
+  until kirakira re-opens it.
