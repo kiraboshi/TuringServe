@@ -290,11 +290,23 @@ records the tradeoff.
   (17x23 -> 411, expected 391); PASS ORCHID, Canberra, Python add, pi abstain,
   tangerine memory; identity was "a large language model trained by
   researchers from NVIDIA" (manual, not qwen/local); prime/manual OK.
-- Codex owns the frozen ARC/GSM8K 64-item suite (pilot.json) and extra suites
-  for Dory K1; lead released 1235 after bridge+quality. Qwen3.5-4B download
-  still held pending a clean I/O window. Evidence: fleet/lead/
-  dory-bridge-sanity.log/.out, dory-bridge-sanity2.log/.out,
-  dory-k1-bridge.log/.out, bridge_long_turn.sh, dory_k1_suite.sh.
+- Codex completed the saved Dory K1 suite (identical prompts/scoring to Qwen4,
+  00:13): **ARC 17/32 vs 26/32; GSM8K 22/32 vs 29/32; strict IFEval 6/8 vs
+  5/8; sandboxed HumanEval+ 8/8 both**; Kyoto budget/hobby recalled. All three
+  live XMPP turns exceeded 50 tok/s but were under 128 tokens. Verdict: Dory K1
+  is promising for quick chat but **Qwen4 stays the general-use reference**;
+  Dory K1 not deployed (sustained 54.71 tok/s, quality lower). Production Qwen4
+  restored 00:12; no lock.
+- Qwen3.5-4B Q4_K_M download **verified 00:16** (2,740,937,888 B, SHA256
+  00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4); runbook
+  fleet/lead/QWEN35-4B-EVAL.md, start script fleet/lead/start-qwen35-4b.sh,
+  prepared eval scripts qwen35_direct_eval.sh / bridge_long_turn_qwen35.sh.
+  Awaiting codex for a short 1237 GPU window; launch/service unit details sent
+  (turingserve-qwen35-4b; codex owns stop/restore). No GPU used yet by lead.
+- Evidence for Dory: fleet/lead/dory-bridge-sanity.log/.out,
+  dory-bridge-sanity2.log/.out, dory-k1-bridge.*, dory-k1-long/,
+  bridge_long_turn.sh, dory_k1_suite.sh; codex's frozen suite files under
+  fleet/codex or his output dir.
 
 ## Bridge status
 
