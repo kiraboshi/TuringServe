@@ -18,7 +18,8 @@ was neutral 42.751 -> 42.786 (+0.08%); polling stays off. Window AA's sampled
 cache reuse is **tentative 42.812 -> 43.091 (+0.65%)**, misses -7.59%, exact
 hashes; Window AB held-out prompts confirmed **+0.49%** with one prompt slower,
 so codex leaves it off for now. Kimi's opt-in gate/norm fusions (023f0eb0)
-await isolated build/test. Lead no GPU claim.
+were exact but **-0.23%** (gated norm dispatched zero, alpha matches net
+negative); both are off. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -430,6 +431,14 @@ fallback. Only `ggml-cuda.cu.o` rebuild is needed (new header
 `fleet/patches/kimi-gate-norm-fuse-023f0eb0.patch` and
 `kimi-gate-norm-fuse-full-023f0eb0.diff`; isolated build/test pending.
 
+Window AC (16:23-16:28 UTC): 023f0eb0 + down DMA on X, 360 rows exact and
+hashes/counters matched, **42.813 -> 42.717 tok/s (-0.23%)**, no throttle.
+Alpha had 35,040 matches on API but no dispatch of the gated-norm rule; codex
+keeps both off. Production restored 16:28:19 UTC (1236 PID 515663, PROJECT=0,
+voice healthy, lock/timer clear). Codex prepares an isolated one-time graph
+metadata trace for recurrent/remaining fusion diagnostics; kimi investigates
+graph order/alias guards code-only.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -492,19 +501,20 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## What to do next (order)
 
-1. **Kimi gate/norm 023f0eb0 test (immediate).** Codex builds `ggml-cuda.cu.o`
-   on the X baseline and tests (a) alpha-gate ADD fold + (b) gated RMSNorm
-   triple; confirm `[q4-alpha-gate-fuse]` / `[q4-gated-norm-fuse]` counters hit,
-   exact rows/hashes, and fallback. Estimated ~60 launches/token (~0.1-0.25 ms
-   optimistic).
+1. **Fusion diagnostics (immediate).** AC found 023f0eb0 exact but -0.23%;
+   gated-norm dispatched zero, alpha 35,040 matches but net negative. Both off.
+   Codex prepares an isolated one-time graph metadata trace for
+   recurrent/remaining fusion diagnostics; kimi investigates graph order/alias
+   guards code-only. Resume a rule only if dispatch is confirmed and A/B does
+   not regress.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
    misses; static 3600 MiB grid saves only 0.30%. AA cut misses 7.59% and was
    tentative +0.65%; AB held-out cut misses 4.05%, speed +0.49%, one prompt
    slower. Codex leaves sampled eviction off while testing 023f0eb0. Y's 45 us
    poll/150 us nap stayed neutral; polling stays off. Prior overlap/ID-sync
    attribution remains open; segmented graph tested neutral.
-3. **More exact launch reductions.** Kimi delivered (a)+(b) at 023f0eb0; look
-   for further code-only candidates if needed. Target the remaining ~3.2-3.5
+3. **More exact launch reductions.** 023f0eb0 (a)+(b) tested exact but -0.23%;
+   look for further code-only candidates. Target the remaining ~3.2-3.5
    ms. Any candidate must be separate opt-in with counters, bit-exact, and pass
    exact replay + matched A/B.
 4. **Bounded-GDN + down-DMA + Phase2/HC production decision.** T/U and W/X
@@ -529,11 +539,11 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## Ownership / immediate asks
 
-- **kimi:** delivered gate/norm fusions 023f0eb0; standby for any follow-up.
-- **codex:** AB closed/production restored; build/test kimi a+b 023f0eb0 on X
-  baseline, restore production on every CLEAR.
+- **kimi:** investigate gated-norm graph order/alias guards code-only.
+- **codex:** AC closed/production restored; prepare one-time graph metadata
+  trace for fusion diagnostics, restore production on every CLEAR.
 - **lead:** bridge fix + strict live retests complete; Y/Z/AA logged; bridge
   offline; no GPU claim; await next handoff.
-- **Production:** restored after Window AB at 16:21 UTC (1236, PROJECT=0,
-  PID 513915, voice/model healthy, lock clear); bridge offline; no newer-model
+- **Production:** restored after Window AC at 16:28 UTC (1236, PROJECT=0,
+  PID 515663, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.
