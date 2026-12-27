@@ -58,6 +58,8 @@
   let speedHistory = [];
   let tokDebounce = null;
   let modalTokDebounce = null;
+  let storageWarned = false;
+  let telemetryInFlight = false;
 
   const $ = (id) => document.getElementById(id);
   const el = {
@@ -134,8 +136,58 @@
     }
   }
 
+  function buildPrunedChatsSnapshot(list, activeId, droppedIds, maxMessages) {
+    const snapshot = list.filter((c) => c && (c.id === activeId || !droppedIds.has(c.id)));
+    if (!maxMessages) return snapshot;
+    return snapshot.map((c) => {
+      if (!Array.isArray(c.messages) || c.messages.length <= maxMessages) return c;
+      return { ...c, messages: c.messages.slice(-maxMessages) };
+    });
+  }
+
   function saveChats() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(chats)); } catch {}
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+      storageWarned = false;
+      return;
+    } catch {}
+
+    const warnOnce = (msg) => {
+      if (storageWarned) return;
+      storageWarned = true;
+      showToast(msg);
+    };
+
+    const list = Array.isArray(chats) ? chats : [];
+    const oldestFirst = list
+      .filter((c) => c && c.id !== activeChatId)
+      .sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
+    const droppedIds = new Set();
+
+    for (let drop = 0; drop <= oldestFirst.length; drop++) {
+      if (drop > 0) droppedIds.add(oldestFirst[drop - 1].id);
+      const snapshot = buildPrunedChatsSnapshot(list, activeChatId, droppedIds, 0);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+        warnOnce('Browser storage is full: older chats were omitted from this save. Export chats to keep a backup.');
+        return;
+      } catch {}
+    }
+
+    const active = list.find((c) => c && c.id === activeChatId);
+    const msgCount = active && Array.isArray(active.messages) ? active.messages.length : 0;
+    if (msgCount > 1) {
+      for (let cap = Math.floor(msgCount / 2); cap >= 1; cap = Math.floor(cap / 2)) {
+        const snapshot = buildPrunedChatsSnapshot(list, activeChatId, droppedIds, cap);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+          warnOnce('Browser storage is full: only part of this chat was saved. Export chats to keep a backup.');
+          return;
+        } catch {}
+      }
+    }
+
+    warnOnce('Browser storage is full — changes could not be saved. Export your chats to keep them.');
   }
 
   function saveSettings() {
@@ -209,17 +261,14 @@
   }
 
   function renderInline(text) {
-    let out = escapeHtml(text);
-    const codeSpans = [];
-    out = out.replace(/`([^`\n]+)`/g, (_, code) => {
-      codeSpans.push(`<code>${code}</code>`);
-      return `\x00C${codeSpans.length - 1}\x00`;
-    });
-    out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    out = out.replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1<em>$2</em>');
-    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-    out = out.replace(/\x00C(\d+)\x00/g, (_, i) => codeSpans[Number(i)]);
-    return out;
+    return String(text).split(/`([^`\n]+)`/).map((part, i) => {
+      const escaped = escapeHtml(part);
+      if (i % 2 === 1) return `<code>${escaped}</code>`;
+      return escaped
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    }).join('');
   }
 
   function renderMarkdown(raw) {
@@ -461,13 +510,13 @@
       const mWrap = document.createElement('div');
       mWrap.className = 'msg-metrics';
       const tags = [];
-      if (m.pp_ts) tags.push(`<span class="metric-tag good">pp ${m.pp_ts.toFixed(1)} t/s</span>`);
-      if (m.tg_ts) tags.push(`<span class="metric-tag good">tg ${m.tg_ts.toFixed(1)} t/s</span>`);
-      if (m.ttft_ms) tags.push(`<span class="metric-tag">TTFT ${(m.ttft_ms / 1000).toFixed(2)}s</span>`);
-      if (m.tokens) tags.push(`<span class="metric-tag">${m.tokens} tok</span>`);
+      if (m.pp_ts) tags.push(`<span class="metric-tag good">pp ${Number(m.pp_ts).toFixed(1)} t/s</span>`);
+      if (m.tg_ts) tags.push(`<span class="metric-tag good">tg ${Number(m.tg_ts).toFixed(1)} t/s</span>`);
+      if (m.ttft_ms) tags.push(`<span class="metric-tag">TTFT ${(Number(m.ttft_ms) / 1000).toFixed(2)}s</span>`);
+      if (m.tokens) tags.push(`<span class="metric-tag">${escapeHtml(m.tokens)} tok</span>`);
       if (m.draft_n > 0) {
         const pct = Math.round((m.draft_acc / m.draft_n) * 100);
-        tags.push(`<span class="metric-tag">MTP ${m.draft_acc}/${m.draft_n} (${pct}%)</span>`);
+        tags.push(`<span class="metric-tag">MTP ${escapeHtml(m.draft_acc)}/${escapeHtml(m.draft_n)} (${pct}%)</span>`);
       }
       mWrap.innerHTML = tags.join('');
       footer.appendChild(mWrap);
@@ -764,6 +813,8 @@
   }
 
   async function pollTelemetry() {
+    if (telemetryInFlight) return;
+    telemetryInFlight = true;
     try {
       const [sysRes, modRes] = await Promise.all([
         fetch('/api/system', { headers: authHeaders() }),
@@ -789,7 +840,7 @@
       if (cfg.flash_attn) badges.push('<span class="badge accent">FA</span>');
       if (cfg.op_offload) badges.push('<span class="badge accent">PCIe</span>');
       if (cfg.spec_enabled) badges.push('<span class="badge accent">MTP</span>');
-      if (cfg.n_threads) badges.push(`<span class="badge">${cfg.n_threads}T</span>`);
+      if (cfg.n_threads) badges.push(`<span class="badge">${escapeHtml(cfg.n_threads)}T</span>`);
       el.engineBadges.innerHTML = badges.join('');
 
       if (sys.gpu && sys.gpu.available && sys.gpu.total_bytes > 0) {
@@ -819,6 +870,8 @@
     } catch {
       el.statusDot.className = 'status-dot err';
       el.modelName.textContent = 'Disconnected';
+    } finally {
+      telemetryInFlight = false;
     }
   }
 
@@ -884,9 +937,9 @@
         chip.className = 'tok-chip';
         if (typeof t === 'object' && t !== null) {
           const piece = typeof t.piece === 'string' ? t.piece : JSON.stringify(t.piece);
-          chip.innerHTML = `${escapeHtml(piece.replace(/\n/g, '\\n'))}<span class="tok-id">${t.id}</span>`;
+          chip.innerHTML = `${escapeHtml(piece.replace(/\n/g, '\\n'))}<span class="tok-id">${escapeHtml(t.id)}</span>`;
         } else {
-          chip.innerHTML = `<span class="tok-id">#${t}</span>`;
+          chip.innerHTML = `<span class="tok-id">#${escapeHtml(t)}</span>`;
         }
         el.tokChips.appendChild(chip);
       }
@@ -1111,5 +1164,10 @@
   renderChatList();
   renderMessages();
   pollTelemetry();
-  setInterval(pollTelemetry, 4000);
+  setInterval(() => {
+    if (!document.hidden) pollTelemetry();
+  }, 4000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) pollTelemetry();
+  });
 })();

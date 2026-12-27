@@ -36,6 +36,15 @@
     return app.escapeHtml(s);
   }
 
+  function num(v, fallback = 0) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  function int(v, fallback = 0) {
+    return Math.trunc(num(v, fallback));
+  }
+
   function fmtToken(tok) {
     if (tok === undefined || tok === null) return '';
     return String(tok).replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
@@ -302,11 +311,11 @@
       <div class="lab-card">
         <div class="card-head">
           <span class="card-title">Final Next-Token Distribution</span>
-          <span class="mono muted-sm">${data.n_prompt_tokens || 0} prompt tok &middot; prefill ${data.prefill_ms ?? 0} ms &middot; H=${Number(data.final_entropy || 0).toFixed(3)} nats</span>
+          <span class="mono muted-sm">${int(data.n_prompt_tokens)} prompt tok &middot; prefill ${num(data.prefill_ms)} ms &middot; H=${Number(data.final_entropy || 0).toFixed(3)} nats</span>
         </div>
         <div class="chip-row">
           ${topToks.map((t) => `
-            <span class="tok-prob-chip" title="id=${t.id} logit=${Number(t.logit).toFixed(2)}">
+            <span class="tok-prob-chip" title="id=${int(t.id)} logit=${Number(t.logit).toFixed(2)}">
               <span>"${esc(fmtToken(t.token))}"</span>
               <span class="p">${(Number(t.prob) * 100).toFixed(1)}%</span>
             </span>
@@ -320,7 +329,7 @@
                 <tr>
                   <td class="mono">#${i + 1}</td>
                   <td class="mono"><strong>"${esc(fmtToken(t.token))}"</strong></td>
-                  <td class="mono">${t.id}</td>
+                  <td class="mono">${int(t.id)}</td>
                   <td class="mono">${Number(t.logit).toFixed(2)}</td>
                   <td class="mono">${(Number(t.prob) * 100).toFixed(2)}%</td>
                   <td><div class="lab-bar-track"><div class="lab-bar-fill" style="width:${Math.min(100, (t.prob / maxProb) * 100).toFixed(1)}%"></div></div></td>
@@ -353,11 +362,11 @@
                   const chips = (a.top_abs || []).slice(0, 6).map((n) => {
                     const cls = n.value >= 0 ? 'pos' : 'neg';
                     const sign = n.value >= 0 ? '+' : '';
-                    return `<button type="button" class="neuron-chip ${cls}" data-stage-neuron="1" data-layer="${a.layer}" data-site="${esc(a.site)}" data-idx="${n.index}" title="Stage zero-ablation on L${a.layer} ${esc(a.site)} #${n.index}">#${n.index} ${sign}${Number(n.value).toFixed(2)}</button>`;
+                    return `<button type="button" class="neuron-chip ${cls}" data-stage-neuron="1" data-layer="${int(a.layer)}" data-site="${esc(a.site)}" data-idx="${int(n.index)}" title="Stage zero-ablation on L${int(a.layer)} ${esc(a.site)} #${int(n.index)}">#${int(n.index)} ${sign}${Number(n.value).toFixed(2)}</button>`;
                   }).join('');
                   return `
                     <tr>
-                      <td class="mono"><strong>L${a.layer}</strong></td>
+                      <td class="mono"><strong>L${int(a.layer)}</strong></td>
                       <td class="mono">${esc(a.site)}</td>
                       <td class="mono">${Number(a.l2_norm).toFixed(2)}</td>
                       <td><div class="lab-bar-track"><div class="lab-bar-fill" style="width:${pct.toFixed(1)}%"></div></div></td>
@@ -396,7 +405,7 @@
                   ).join('');
                   return `
                     <tr>
-                      <td class="mono"><strong>L${l.layer}</strong></td>
+                      <td class="mono"><strong>L${int(l.layer)}</strong></td>
                       <td class="mono">${Number(l.entropy).toFixed(2)}</td>
                       <td class="mono">${Number(l.kl_to_final).toFixed(2)}</td>
                       <td><div class="lab-bar-track"><div class="lab-bar-fill amber" style="width:${klPct.toFixed(1)}%"></div></div></td>
@@ -429,11 +438,11 @@
                   const wt = r.selected_weights || [];
                   const chips = ex.map((e, i) => {
                     const w = wt[i] !== undefined ? ` (${Number(wt[i]).toFixed(3)})` : '';
-                    return `<button type="button" class="expert-chip" data-stage-expert="1" data-layer="${r.layer}" data-expert="${e}" title="Stage disable on L${r.layer} expert #${e}">E${e}${w}</button>`;
+                    return `<button type="button" class="expert-chip" data-stage-expert="1" data-layer="${int(r.layer)}" data-expert="${int(e)}" title="Stage disable on L${int(r.layer)} expert #${int(e)}">E${int(e)}${w}</button>`;
                   }).join('');
                   return `
                     <tr>
-                      <td class="mono"><strong>L${r.layer}</strong></td>
+                      <td class="mono"><strong>L${int(r.layer)}</strong></td>
                       <td class="mono">${Number(r.router_entropy).toFixed(3)}</td>
                       <td><div class="chip-row">${chips}</div></td>
                     </tr>
@@ -488,7 +497,7 @@
           <div class="lab-kpi-lbl">Top-1 Next Token</div>
         </div>
         <div class="lab-kpi">
-          <div class="lab-kpi-val ${beh.ablated_degeneracy || beh.ablated_nan ? 'danger' : ''}">${beh.exact_match ? 'Exact' : `tok #${beh.first_divergent_token_idx}`}</div>
+          <div class="lab-kpi-val ${beh.ablated_degeneracy || beh.ablated_nan ? 'danger' : ''}">${beh.exact_match ? 'Exact' : `tok #${int(beh.first_divergent_token_idx)}`}</div>
           <div class="lab-kpi-lbl">First Divergence</div>
         </div>
       </div>
@@ -499,14 +508,14 @@
         <div class="lab-card">
           <div class="card-head">
             <span class="card-title">Baseline Output</span>
-            <span class="mono muted-sm">${data.baseline?.stop_reason || ''} &middot; ${data.baseline?.n_tokens || 0} tok &middot; ${data.baseline?.prefill_ms || 0}ms+${data.baseline?.decode_ms || 0}ms</span>
+            <span class="mono muted-sm">${esc(data.baseline?.stop_reason || '')} &middot; ${int(data.baseline?.n_tokens)} tok &middot; ${num(data.baseline?.prefill_ms)}ms+${num(data.baseline?.decode_ms)}ms</span>
           </div>
           <div class="ab-box">${esc(data.baseline?.text || '(probe only — max_tokens=0)')}</div>
         </div>
         <div class="lab-card">
           <div class="card-head">
             <span class="card-title">Ablated Output</span>
-            <span class="mono muted-sm">${data.ablated?.stop_reason || ''} &middot; ${data.ablated?.n_tokens || 0} tok &middot; ${data.ablated?.prefill_ms || 0}ms+${data.ablated?.decode_ms || 0}ms</span>
+            <span class="mono muted-sm">${esc(data.ablated?.stop_reason || '')} &middot; ${int(data.ablated?.n_tokens)} tok &middot; ${num(data.ablated?.prefill_ms)}ms+${num(data.ablated?.decode_ms)}ms</span>
           </div>
           <div class="ab-box ablated">${esc(data.ablated?.text || '(probe only — max_tokens=0)')}</div>
         </div>
@@ -515,7 +524,7 @@
 
     const renderShiftTable = (title, rows) => `
       <div class="lab-card">
-        <div class="card-title">${title}</div>
+        <div class="card-title">${esc(title)}</div>
         <div class="lab-table-wrap">
           <table class="lab-table">
             <thead><tr><th>Token</th><th>&Delta;Logit</th><th>Base &rarr; Abl Prob</th></tr></thead>
@@ -554,7 +563,7 @@
               <tbody>
                 ${drift.map((d) => `
                   <tr>
-                    <td class="mono"><strong>L${d.layer}</strong></td>
+                    <td class="mono"><strong>L${int(d.layer)}</strong></td>
                     <td class="mono">${Number(d.cosine_sim).toFixed(5)}</td>
                     <td class="mono">${(Number(d.relative_l2) * 100).toFixed(2)}%</td>
                     <td class="mono">${Number(d.l2_distance).toFixed(2)}</td>
@@ -579,10 +588,10 @@
               <tbody>
                 ${mrDiff.map((r) => `
                   <tr>
-                    <td class="mono"><strong>L${r.layer}</strong></td>
+                    <td class="mono"><strong>L${int(r.layer)}</strong></td>
                     <td class="mono">${(Number(r.expert_flip_rate) * 100).toFixed(0)}%</td>
-                    <td class="mono">${(r.baseline_experts || []).join(', ')}</td>
-                    <td class="mono">${(r.ablated_experts || []).join(', ')}</td>
+                    <td class="mono">${esc((r.baseline_experts || []).join(', '))}</td>
+                    <td class="mono">${esc((r.ablated_experts || []).join(', '))}</td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -646,7 +655,7 @@
       <div class="lab-card">
         <div class="card-head">
           <span class="card-title">Causal Sweep Leaderboard (${trials.length} trials)</span>
-          <span class="mono muted-sm">Target: "${esc(fmtToken(tgt.token))}" (id=${tgt.id ?? -1}, base logit=${Number(tgt.baseline_logit || 0).toFixed(2)})</span>
+          <span class="mono muted-sm">Target: "${esc(fmtToken(tgt.token))}" (id=${int(tgt.id, -1)}, base logit=${Number(tgt.baseline_logit || 0).toFixed(2)})</span>
         </div>
         <div class="lab-table-wrap">
           <table class="lab-table">
@@ -667,7 +676,7 @@
                     <td class="mono">${dLogit}</td>
                     <td class="mono">"${esc(fmtToken(t.top1_token || ''))}"</td>
                     <td class="mono">${t.top1_flipped ? 'YES' : 'no'}</td>
-                    <td class="mono">${t.prefill_ms ?? 0}</td>
+                    <td class="mono">${num(t.prefill_ms)}</td>
                   </tr>
                 `;
               }).join('')}
