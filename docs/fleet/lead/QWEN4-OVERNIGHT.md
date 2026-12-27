@@ -88,7 +88,12 @@ each of nine 384-token requests, lower abort 94/83 C). AX early-stopped request
 9 at CPU 94 C despite starts <80/73; 8 exact responses at 45.15 decode, GPU
 peak 79.56 C, throttle unchanged. Production restored after AX PID 550438.
 Extended stress is on hold while codex investigates CPU load; sustained thermal
-acceptance remains open. Lead no GPU claim.
+acceptance remains open. AY compared default vs one CPU thread with no worker
+polling: 45.234 -> 45.567 decode, 42.31 -> 42.54 wall, server CPU 12.19 -> 11.97
+s, peaks CPU/GPU 90/78.84 -> 84/79.47 C, exact hashes/cache, no throttle.
+Production restored after AY PID 551446. AZ runs the short reverse (retried
+after a preflight idle CPU spike, cooled to 73/65 C), ETA ~18:47 UTC. Lead no
+GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -696,6 +701,14 @@ unchanged. Production restored 18:34 UTC (PID 550438, PROJECT=0, voice active,
 lock/timer clear). Extended thermal stress is on hold while codex investigates
 CPU load; sustained acceptance remains open.
 
+Window AY (18:36-18:39 UTC): matched default vs one CPU thread with no worker
+polling. Decode 45.234 -> 45.567, wall 42.31 -> 42.54 s, server CPU 12.19 ->
+11.97 s; peaks CPU/GPU 90/78.84 -> 84/79.47 C; exact hashes/cache, no throttle.
+The one-thread/no-polling side cut peak CPU temperature 6 C at equal-or-better
+decode. Production restored 18:39:31 UTC (PID 551446, PROJECT=0, voice active,
+no timer/lock). AZ's short reverse (retried after a preflight idle CPU spike,
+cooled to 73/65 C) is running, ETA ~18:47 UTC.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -791,7 +804,11 @@ abandon) are in 92358e9. Window K runs this object.
    of nine responses with lower abort at 94/83 C, but still early-stopped at CPU
    94 C on request 9 (8 exact at 45.15 decode, GPU peak 79.56, throttle
    unchanged). Sustained thermal acceptance remains open; codex investigates CPU
-   load and extended stress is on hold. Normal stack 2.02 ms/token to 50.
+   load and extended stress is on hold. AY's default vs 1 CPU thread/no worker
+   polling comparison gave 45.234 -> 45.567 decode and cut peak CPU 90 -> 84 C
+   with server CPU 12.19 -> 11.97 s, exact hashes/cache, no throttle; AZ short
+   reverse (retried after an idle CPU spike) is running, ETA ~18:47 UTC. Normal
+   stack 2.02 ms/token to 50.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -825,7 +842,9 @@ abandon) are in 92358e9. Window K runs this object.
    (CPU 97 C on response 6); AX's stricter CPU<80/GPU<73 pacing still
    early-stopped at CPU 94 C on request 9 (8 exact at 45.15 decode; GPU peak
    79.56, throttle unchanged); extended stress is on hold pending CPU-load
-   investigation.
+   investigation. AY's one CPU thread/no worker polling cut peak CPU 90 -> 84 C
+   at 45.567 decode (server CPU 12.19 -> 11.97 s, exact hashes/cache, no
+   throttle); AZ reverse pending.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -845,9 +864,12 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** AX early-stopped at CPU 94 C on request 9 despite stricter pacing;
-  extended thermal stress on hold; investigating CPU load.
-- **lead:** AV/AW/AX thermal results logged; bridge offline; no GPU claim.
-- **Production:** restored after Window AX at 18:34 UTC (1236, PROJECT=0,
-  PID 550438, voice/model healthy, lock clear); bridge offline; no newer-model
+- **codex:** AY one-thread/no-polling comparison cut peak CPU 90 -> 84 C; AZ
+  short reverse running (retry after idle CPU spike); restore production on
+  CLEAR.
+- **lead:** AY result logged; AV/AW/AX thermal results recorded; bridge offline;
+  no GPU claim.
+- **Production:** restored after Window AY at 18:39 UTC (1236, PROJECT=0,
+  PID 551446, voice/model healthy, no timer/lock); AZ has begun its swap; bridge
+  offline; no newer-model
   work until kirakira re-opens it.

@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 05:38 AEDT (lead).
+Last updated: 2026-12-28 05:44 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW and AX; production 1236 is active at PROJECT=0 (PID 550438 at 05:34),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX and AY; production 1236 is active at PROJECT=0 (PID 551446 at 05:39),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -286,7 +286,12 @@ records the tradeoff.
   unchanged; production restored PROJECT=0 PID 550438, voice active, lock/timer
   clear. Extended stress on hold; codex investigating CPU load; sustained
   acceptance remains open. Lead has no GPU
-  claim.
+  claim. Window AY closed 18:39 UTC: matched default vs one CPU thread/no
+  worker polling; 45.234 -> 45.567 decode, 42.31 -> 42.54 wall, server CPU
+  12.19 -> 11.97 s; peaks CPU/GPU 90/78.84 -> 84/79.47 C; exact hashes/cache, no
+  throttle; production restored PROJECT=0 PID 551446, voice active, no
+  timer/lock. AZ short reverse retried at 18:41:45 after a preflight idle CPU
+  spike (cooled to 73/65 C) running, ETA ~18:47 UTC.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -756,13 +761,16 @@ records the tradeoff.
   18:34 UTC: early-stopped request 9 at CPU 94 C despite starts <80/73; eight
   exact 384-token responses at 45.15 decode, GPU peak 79.56 C, throttle
   unchanged; production restored PID 550438; extended stress on hold while
-  investigating CPU load.
+  investigating CPU load. Window AY closed 18:39 UTC: default vs one CPU
+  thread/no worker polling; 45.234 -> 45.567 decode, 42.31 -> 42.54 wall,
+  server CPU 12.19 -> 11.97 s; peaks CPU/GPU 90/78.84 -> 84/79.47 C; exact
+  hashes/cache, no throttle; production restored PID 551446.
   Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: CPU-load investigation before further sustained stress;
+  Window I. Next: AZ short reverse of one-thread/no-polling thermal comparison;
   gated norm/alpha/cache remain off;
   then cache reuse
   left off, then
