@@ -84,8 +84,11 @@ Production restored after AV PID 547975. AW's 85/78 C request-start pacing was
 insufficient: CPU reached 97 C during response 6, GPU max 82.69 C, no throttle
 delta; five exact responses at 45.06 decode. Production restored after AW PID
 548735. AX tests stricter pacing (below CPU 80 / GPU 73 for two readings before
-each of nine 384-token requests, lower abort 94/83 C), ETA ~18:36 UTC. Lead no
-GPU claim.
+each of nine 384-token requests, lower abort 94/83 C). AX early-stopped request
+9 at CPU 94 C despite starts <80/73; 8 exact responses at 45.15 decode, GPU
+peak 79.56 C, throttle unchanged. Production restored after AX PID 550438.
+Extended stress is on hold while codex investigates CPU load; sustained thermal
+acceptance remains open. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -686,6 +689,13 @@ Production restored 18:27:17 UTC (PID 548735, PROJECT=0, voice active,
 lock/timer clear). AX tests nine 384-token requests paced below CPU 80 / GPU 73
 for two readings before each, with lower abort at 94/83 C; ETA ~18:36 UTC.
 
+Window AX (18:29-18:34 UTC): stricter request-start pacing (below CPU 80 / GPU
+73 for two readings) still early-stopped request 9 at CPU 94 C. Eight exact
+384-token responses completed at 45.15 decode; GPU peak 79.56 C, throttle
+unchanged. Production restored 18:34 UTC (PID 550438, PROJECT=0, voice active,
+lock/timer clear). Extended thermal stress is on hold while codex investigates
+CPU load; sustained acceptance remains open.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -778,8 +788,10 @@ abandon) are in 92358e9. Window K runs this object.
    sustained pass. AW's 85/78 C request-start pacing was insufficient (CPU 97 C
    during response 6, GPU max 82.69, no throttle delta; five exact responses at
    45.06 decode). AX now paces below CPU 80/GPU 73 for two readings before each
-   of nine responses with lower abort at 94/83 C, ETA ~18:36 UTC; 2.02 ms/token
-   to 50.
+   of nine responses with lower abort at 94/83 C, but still early-stopped at CPU
+   94 C on request 9 (8 exact at 45.15 decode, GPU peak 79.56, throttle
+   unchanged). Sustained thermal acceptance remains open; codex investigates CPU
+   load and extended stress is on hold. Normal stack 2.02 ms/token to 50.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -810,7 +822,10 @@ abandon) are in 92358e9. Window K runs this object.
    was stopped at the 85 C guard after 7 exact 384-token requests (2,688
    tokens, 45.27 decode, peaks 92/85.16 C, no throttle/slowdown), so sustained
    thermal behavior is not yet passed; AW's 85/78 C pacing was insufficient
-   (CPU 97 C on response 6); AX tests CPU<80/GPU<73 with lower abort at 94/83.
+   (CPU 97 C on response 6); AX's stricter CPU<80/GPU<73 pacing still
+   early-stopped at CPU 94 C on request 9 (8 exact at 45.15 decode; GPU peak
+   79.56, throttle unchanged); extended stress is on hold pending CPU-load
+   investigation.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -830,12 +845,9 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** AW 85/78 pacing insufficient (CPU 97 C on response 6); AX stricter
-  pacing (CPU<80/GPU<73 two readings, abort 94/83) running; restore production
-  on CLEAR.
-- **lead:** AV/AW thermal results logged; bridge offline; no GPU claim; await
-  AX.
-- **Production:** restored after Window AW at 18:27 UTC (1236, PROJECT=0,
-  PID 548735, voice/model healthy, lock clear); AX has begun its swap; bridge
-  offline; no newer-model
+- **codex:** AX early-stopped at CPU 94 C on request 9 despite stricter pacing;
+  extended thermal stress on hold; investigating CPU load.
+- **lead:** AV/AW/AX thermal results logged; bridge offline; no GPU claim.
+- **Production:** restored after Window AX at 18:34 UTC (1236, PROJECT=0,
+  PID 550438, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.
