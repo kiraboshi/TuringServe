@@ -100,7 +100,11 @@ after AZ PID 552636. BA's single-row convolution history update is provisional:
 435 replay / 33,756 API dispatches, 360 FP32 rows exact, hashes/cache matched,
 45.489 -> 46.516 (+2.26%), peaks 90/79.50 C. Production restored after BA PID
 554393. BB reverse + fresh preserve-user-turns live recall next around 18:57
-UTC. Lead no GPU claim.
+UTC. BB confirmed the convolution history update: reverse 45.762 on / 45.441
+off, ABBA 45.465 -> 46.135 (+1.48%), all hashes/cache matched; live
+46.70/48.07/46.90 server, 31,552 conv4 updates, peaks 91/77.28 C, T3 recall
+PASS, 0 clips. Production restored after BB PID 556514; cooled frozen quality
+repeat next; 1.68 ms/token to 50. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -732,6 +736,16 @@ peaks 90/79.50 C. Production restored 18:51:56 UTC (PID 554393, PROJECT=0,
 voice active, no lock/timer). BB reverse and a fresh preserve-user-turns live
 recall trial are next, codex ETA ~18:57 UTC.
 
+Window BB (18:53-19:00 UTC): convolution history update **confirmed**. Reverse
+45.762 on / 45.441 off; ABBA 45.465 -> 46.135 tok/s (+1.48%), all hashes/cache
+matched, no throttle. Live server 46.70/48.07/46.90, 31,552 conv4 updates, peaks
+91/77.28 C, no throttle; T3 recall PASS, 0 clips. Lead's fresh
+preserve-user-turns trial (`qwen4-context-live5`, 768/4000, prompt 1182): T1
+315/1622/46.7, T2 501/2683/48.1, T3 275/1533/46.9, all finish=stop; context
+log `assistant_trims=2 assistant_drops=0 user_drops=0 estimate=1182/1182`, T3
+prompt 767. Production restored 19:00 UTC (PID 556514, PROJECT=0, voice active,
+lock/timer clear). Cooled frozen quality repeat next; 1.68 ms/token to 50.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -835,8 +849,10 @@ abandon) are in 92358e9. Window K runs this object.
    CPU-time or speed gain, so keep defaults. BA tests a single-row convolution
    history update: 435 replay/33,756 API dispatches, 360 FP32 rows exact,
    hashes/cache matched, **45.489 -> 46.516 (+2.26% provisional)**, peaks
-   90/79.50 C. BB reverse + preserve-user-turns live recall next, ETA ~18:57
-   UTC; if confirmed, ~1.50 ms/token to 50 (normal stack remains 2.02).
+   90/79.50 C. BB **confirmed** it: reverse 45.762 on / 45.441 off, ABBA
+   45.465 -> 46.135 (+1.48%), all hashes/cache matched; live PASS at
+   46.70/48.07/46.90 server, 31,552 conv4 updates, peaks 91/77.28 C, 0 clips.
+   1.68 ms/token to 50; cooled frozen quality repeat next.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -846,7 +862,7 @@ abandon) are in 92358e9. Window K runs this object.
    poll/150 us nap stayed neutral; polling stays off. Prior overlap/ID-sync
    attribution remains open; segmented graph tested neutral.
 3. **More exact launch reductions.** 023f0eb0 (a)+(b) tested exact but -0.23%;
-   look for further code-only candidates. Target the remaining ~2.02
+   look for further code-only candidates. Target the remaining ~1.68
    ms. Any candidate must be separate opt-in with counters, bit-exact, and pass
    exact replay + matched A/B.
 4. **Bounded-GDN + router norm + shared-expert overlap + down-DMA + Phase2/HC
@@ -854,7 +870,7 @@ abandon) are in 92358e9. Window K runs this object.
    hashes/cache, and no thermal instability; router norm adds ABBA +1.47% to
    43.150 tok/s; shared-expert overlap adds AO ABBA +3.81% to **44.844 tok/s**
    (reverse 44.839 on / 43.165 off; 12 hashes/cache matched, live recall PASS,
-   0 clips, context preserved; 2.30 ms/token to 50; cache reuse off). AP's
+   0 clips, context preserved; cache reuse off). AP's
    frozen repeat passed (64/64 texts and predictions, ARC 26/32, GSM 29/32).
    AR's guarded direct one-row recurrent state input is confirmed at **45.423
    tok/s** (reverse 45.341 on / 44.885 off; ABBA +1.93%, exact hashes/cache;
@@ -876,7 +892,10 @@ abandon) are in 92358e9. Window K runs this object.
    peak CPU was lower twice yet there was no reliable gain, so defaults stay.
    BA's single-row convolution history update is provisional +2.26% to 46.516
    (435 replay/33,756 API dispatches, 360 FP32 rows exact, hashes/cache matched,
-   peaks 90/79.50 C); BB reverse + live recall pending.
+   peaks 90/79.50 C). BB **confirmed** it at **46.135 tok/s** (reverse 45.762 on
+   / 45.441 off; ABBA +1.48%, exact hashes/cache; live PASS at
+   46.70/48.07/46.90, 31,552 conv4 updates, peaks 91/77.28 C, 0 clips); cooled
+   frozen quality repeat pending.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -896,11 +915,10 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** BA closed, convolution history update provisional +2.26% to
-  46.516; BB reverse then hand off for preserve-user-turns live recall;
-  restore production on CLEAR.
-- **lead:** BB trial ready (`qwen4-context-live5`, 768/4000, prompt 1182,
-  PRESERVE_USER_TURNS=1); bridge offline; no GPU claim; await BB HANDOFF.
-- **Production:** restored after Window BA at 18:51 UTC (1236, PROJECT=0,
-  PID 554393, voice/model healthy, no lock/timer); bridge offline; no newer-model
+- **codex:** BB closed, convolution history update confirmed +1.48% to 46.135;
+  cooled frozen quality repeat next; restore production on CLEAR.
+- **lead:** BB live recall PASS (`qwen4-context-live5`: 3 stop, 0 clips, T3
+  both topics, 2 assistant trims/0 user drops); bridge offline; no GPU claim.
+- **Production:** restored after Window BB at 19:00 UTC (1236, PROJECT=0,
+  PID 556514, voice/model healthy, lock/timer clear); bridge offline; no newer-model
   work until kirakira re-opens it.

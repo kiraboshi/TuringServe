@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 05:56 AEDT (lead).
+Last updated: 2026-12-28 06:04 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ and BA; production 1236 is active at PROJECT=0 (PID 554393 at 05:51),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ, BA and BB; production 1236 is active at PROJECT=0 (PID 556514 at 06:00),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -302,6 +302,15 @@ records the tradeoff.
   hashes/cache matched; 45.489 -> 46.516 tok/s (+2.26% provisional), peaks
   90/79.50 C; production restored PROJECT=0 PID 554393, voice active, no
   lock/timer. BB reverse + preserve-user-turns live recall next, ETA ~18:57 UTC.
+  Window BB closed 19:00 UTC: convolution history update confirmed; reverse
+  45.762 on / 45.441 off, ABBA 45.465 -> 46.135 (+1.48%), all hashes/cache
+  matched, no throttle; live server 46.70/48.07/46.90, 31,552 conv4 updates,
+  peaks 91/77.28 C, no throttle; T3 recall PASS, 0 clips; lead context trial
+  (qwen4-context-live5, 768/4000, prompt 1182): T1 315/1622/46.7, T2
+  501/2683/48.1, T3 275/1533/46.9, all finish=stop, context trims=2/drops=0,
+  user_drops=0, estimate 1182/1182, T3 prompt 767. Production restored
+  PROJECT=0 PID 556514, voice active, lock/timer clear. Frozen quality repeat
+  next; 1.68 ms/token to 50.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -781,13 +790,19 @@ records the tradeoff.
   restored PID 552636. Window BA closed 18:51 UTC: convolution history update
   435 replay/33,756 API dispatches, 360 FP32 rows exact, hashes/cache matched;
   45.489 -> 46.516 tok/s (+2.26% provisional), peaks 90/79.50 C; production
-  restored PID 554393.
+  restored PID 554393. Window BB closed 19:00 UTC: convolution history update
+  confirmed; reverse 45.762 on / 45.441 off, ABBA 45.465 -> 46.135 (+1.48%),
+  hashes/cache matched; live server 46.70/48.07/46.90, 31,552 conv4 updates,
+  peaks 91/77.28 C; T3 recall PASS, 0 clips; lead context trial
+  (qwen4-context-live5): T1 315/1622/46.7, T2 501/2683/48.1, T3 275/1533/46.9,
+  all finish=stop, context trims=2/drops=0/user_drops=0, estimate 1182/1182,
+  T3 prompt 767; production restored PID 556514.
   Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: BB reverse + live recall of BA convolution history update; gated
+  Window I. Next: cooled frozen quality repeat of BA convolution history update; gated
   norm/alpha/cache remain off;
   then cache reuse
   left off, then
