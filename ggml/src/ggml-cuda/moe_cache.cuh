@@ -291,11 +291,12 @@ public:
             ++decode_calls_;
             if (turing_moe_cache_stats_enabled() && (decode_calls_ % 1200 == 0)) {
                 const uint64_t tot = decode_hits_ + decode_misses_;
-                GGML_LOG_INFO("turing_moe_cache: decode calls=%llu hits=%llu misses=%llu (hit_rate=%.1f%%)\n",
+                std::fprintf(stderr, "turing_moe_cache: decode calls=%llu hits=%llu misses=%llu (hit_rate=%.1f%%)\n",
                         (unsigned long long) decode_calls_,
                         (unsigned long long) decode_hits_,
                         (unsigned long long) decode_misses_,
                         tot ? (100.0 * (double) decode_hits_ / (double) tot) : 0.0);
+                std::fflush(stderr);
             }
 
             // Upload remapped slot ids (tiny: 32..256 bytes)
@@ -417,8 +418,9 @@ private:
 
         const size_t n_slots = budget / kSlotStride;
         if (n_slots < 64) {
-            GGML_LOG_WARN("turing_moe_cache: insufficient free VRAM (free=%.1f MiB, budget=%.1f MiB); LRU decode cache disabled\n",
+            std::fprintf(stderr, "turing_moe_cache: insufficient free VRAM (free=%.1f MiB, budget=%.1f MiB); LRU decode cache disabled\n",
                     free_b / (1024.0 * 1024.0), budget / (1024.0 * 1024.0));
+            std::fflush(stderr);
             return;
         }
 
@@ -426,8 +428,9 @@ private:
         cudaError_t err = cudaMalloc(&cache_dev_, alloc_bytes);
         if (err != cudaSuccess) {
             (void) cudaGetLastError();
-            GGML_LOG_WARN("turing_moe_cache: cudaMalloc(%.1f MiB) failed; LRU decode cache disabled\n",
+            std::fprintf(stderr, "turing_moe_cache: cudaMalloc(%.1f MiB) failed; LRU decode cache disabled\n",
                     alloc_bytes / (1024.0 * 1024.0));
+            std::fflush(stderr);
             cache_dev_ = nullptr;
             return;
         }
@@ -443,8 +446,9 @@ private:
             slots_[i].used = false;
         }
 
-        GGML_LOG_INFO("turing_moe_cache: allocated %.1f MiB (%d slots x %zu B; free VRAM before=%.1f MiB)\n",
+        std::fprintf(stderr, "turing_moe_cache: allocated %.1f MiB (%d slots x %zu B; free VRAM before=%.1f MiB)\n",
                 alloc_bytes / (1024.0 * 1024.0), n_slots_, kSlotStride, free_b / (1024.0 * 1024.0));
+        std::fflush(stderr);
     }
 
     static size_t grow_alloc_bytes(size_t needed, size_t current, size_t min_bytes) {
