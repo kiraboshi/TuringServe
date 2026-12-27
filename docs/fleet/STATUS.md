@@ -328,6 +328,15 @@ records the tradeoff.
   blocking, lock guards and rollback. **HOLD: nothing installed/enabled/started;**
   only syntax and read-only status tested. Needs user review, paced thermal
   re-measurement and a controlled start/stop validation with codex before use.
+- **Window D (codex 13:34 UTC):** seggraphs OFF 37.23 vs ON 36.29 tok/s 3x384
+  uncached, all 3 SHA256 identical; ON started warmer; no demonstrated win —
+  **keep off**. Production Qwen4 + voice healthy and restored; lock clear.
+- **Dense 4B baselines (user request):** Gemma-3-4B-it (independent family),
+  Qwen3-4B-Instruct-2507 (same family), Phi-4-mini-instruct (math/code);
+  fetch/hash script + runbook in fleet/lead/DENSE-BASELINES.md. Downloads of
+  three ~2.5 GB public unsloth Q4_K_M files started 13:35 UTC into models/;
+  lead owns fetch/hash, no GPU; codex owns later matched 3x384 + saved-suite
+  windows. Expected hashes and launch shape sent in #tasks.
 - Evidence for Dory: fleet/lead/dory-bridge-sanity.log/.out,
   dory-bridge-sanity2.log/.out, dory-k1-bridge.*, dory-k1-long/,
   bridge_long_turn.sh, dory_k1_suite.sh; codex's frozen suite files under
