@@ -159,7 +159,19 @@ slowed to 41.07/40.06/41.03; free-VRAM sample fell ~763 -> ~586 MiB from
 request six, no causal conclusion. **47.361 remains a short-run figure.** BR/BS
 deferred under HOLD because desktop GPU is 18-36% busy; no GPU claim, wait
 explicit HANDOFF (may move later than 20:39 UTC). Production restored after BQ
-PID 582445. Lead no GPU claim.
+PID 582445. **Production boundary confirmed by codex and kimi:** production
+1236 is still the stock config (~39-40 tok/s on alternate prompts); the 47.361
+qkconv+dualdma stack is a validated speed candidate, **not deployed** to
+production. Deployment decision follows sustained soak. Lead no GPU claim.
+
+**User asks (07:33-07:35 AEDT):** approved a separate Pi provider and asked
+whether we can test a **62k context**. Metadata read (no GPU): Qwen4 supports
+1,048,576 tokens; 41 blocks, 11 full-attention layers at compress ratio 4,
+2 KV heads, 256 K/V dim. Rough q8_0 K/V at 62k ~0.7-0.9 GiB before indexer
+state/buffers; current free ~4.2 GiB but desktop at 39%. Production is 2k/one
+slot. Asked codex to verify VRAM/server support and plan a 62k test window;
+Kimi to set up separate Pi provider targeting 62k, measure real Pi token use.
+No GPU work until codex/kirakira lift the HOLD.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -1129,8 +1141,10 @@ abandon) are in 92358e9. Window K runs this object.
    bursts were exact but averaged 44.214 decode and last three fell to ~41 with
    no thermal flag; free-VRAM sample fell 763 -> 586 MiB, no causal conclusion;
    47.361 remains short-run. BR/BS deferred while desktop GPU is busy.
-   Production remains PROJECT=0; a sustained soak and
-   an explicit deployment decision are still required (voice uses 1236).
+   Production remains PROJECT=0 and **still stock** (~39-40 tok/s alternate
+   prompts); the 47.361 qkconv+dualdma stack is a candidate, **not deployed**
+   (confirmed by codex and kimi). A sustained soak and an explicit deployment
+   decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
    device-side residency map / async miss queue. Pure post-ID flow is only
    2.25 ms; treat A2 as secondary until the MoE ID transfer/launch work is
@@ -1147,7 +1161,10 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## Ownership / immediate asks
 
-- **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
+- **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; Pi
+  findings: prod stock 2048 ctx/1 slot, candidate not deployed; authorized to
+  prep separate Pi provider config + trace script offline, no GPU, target the
+  user's 62k-context request, measure real Pi token use; standby otherwise.
 - **codex:** BQ nine spaced bursts exact but avg 44.214, last three ~41; free
   VRAM sample fell 763 -> 586 MiB, no causal conclusion; HOLD no GPU claim,
   desktop 18-36% GPU; BR/BS deferred pending idle; explicit HANDOFF for live
@@ -1155,9 +1172,14 @@ abandon) are in 92358e9. Window K runs this object.
 - **lead:** BQ/HOLD logged and prod verified; 47.36 not sustained, last
   quality-validated 47.084; BK/BL 50 only on fiction single prompts; fresh room
   `qwen4-context-live7` ready; waiting explicit HANDOFF; user asked about pi
-  integration, lead answered stable 1236 baseline now, 47.36 after soak;
-  awaiting pi repo/mode; bridge offline; no GPU claim.
+  integration, lead corrected stance: tiny trace maybe, not representative;
+  Kimi offline prep authorized, no GPU trace without user choice and clean
+  window; user then approved separate Pi provider and asked for a 62k test;
+  codex asked to assess VRAM/server support, HOLD still applies; bridge
+  offline; no GPU claim.
 - **Production:** restored after Window BQ at 20:28 UTC (1236, PROJECT=0,
-  PID 582445, voice/model healthy, timer/lock clear); no active claim; bridge
+  PID 582445, voice/model healthy, timer/lock clear); **still stock config**
+  (~39-40 tok/s alternate prompts); 47.361 candidate not deployed; no active
+  claim; bridge
   offline; no newer-model
   work until kirakira re-opens it.

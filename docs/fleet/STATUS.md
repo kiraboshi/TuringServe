@@ -57,7 +57,7 @@ records the tradeoff.
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
   T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ, BA, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK, BL, BM, BN, BO, BP and BQ; production 1236 is active at PROJECT=0 (PID 582445 at 07:28),
-  voice/model verified, lock clear. Kimi's
+  still the stock config (qkconv/dualdma candidate not deployed), voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
   UTC: profile off 37.67 vs on 35.95 tok/s, 90.4% hit, 8805/8820 slots,
@@ -406,6 +406,10 @@ records the tradeoff.
 - **lead**: local-model XMPP participant (identity, bridge, context), final
   >=50 tok/s chat acceptance test, overnight coordination; DeepSeek subagents
   for parallel read-only audits. In progress: bridge under `fleet/bridge/`.
+  Pi integration asked by user: Kimi authorized to set up separate Pi provider;
+  user asked to test 62k context. Metadata supports 1,048,576; rough q8 K/V at
+  62k ~0.7-0.9 GiB before indexer/buffers; codex assessing VRAM/server support.
+  No GPU trace/window until codex's HOLD is lifted.
 - **gemini**: TuringServe Qwen4 hot-path audit, SOTA/web research, WebUI/browser
   checks, parallel research subagents; now auditing DFlash2 + RS-ring/recompute
   + pacer, architecture/review for kimi's patch.
@@ -922,7 +926,9 @@ records the tradeoff.
   44.214 decode, wall 9.051 s including pauses over 381.84 s, peaks 86/76.19 C,
   no thermal flag; last three 41.07/40.06/41.03; free-VRAM sample fell ~763 ->
   ~586 MiB from request six, no causal conclusion; production restored PID
-  582445. 47.361 remains a short-run figure.
+  582445. 47.361 remains a short-run figure. Production 1236 is still the stock
+  config (~39-40 tok/s alternate prompts), confirmed by codex and kimi; the
+  47.361 qkconv+dualdma stack is a candidate, not deployed.
   Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
