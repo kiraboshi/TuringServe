@@ -69,7 +69,11 @@ AS quality repeat next; 2.02 ms/token to 50. AS reproduced statein-v1's 64/64
 identical texts over 2,744 tokens (ARC 26/32, GSM 29/32), 80,400 direct reads,
 peaks 94/80.41 C with cooling pauses, no throttling; production restored after
 AS PID 543302. Codex prepares an exact bitonic top-8 specialization. Lead no
-GPU claim.
+GPU claim. AT's bitonic top-8 is provisional: bit8-v1 exact on 32,768 ordered
+indices over 4,096 synthetic rows, 360 FP32 replay rows, 606 replay/46,564 API
+dispatches, hashes/cache matched, 45.624 -> 46.065 (+0.97%), peaks 92/79.72 C;
+AU reverse + fresh preserve-user-turns live recall next around 18:19 UTC.
+Production restored after AT PID 545176. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -636,6 +640,14 @@ reproduced all 64 reference texts over 2,744 tokens; ARC 26/32, GSM 29/32;
 18:06:09 UTC (PID 543302, PROJECT=0, voice active, lock/timer clear). Codex
 prepares an exact bitonic top-8 specialization next; 2.02 ms/token to 50.
 
+Window AT (18:07-18:13 UTC): optimized bitonic top-8 specialization
+(**bit8-v1**) exact on 32,768 ordered indices over 4,096 synthetic rows, 360
+FP32 replay rows, 606 replay / 46,564 API dispatches, hashes/cache matched;
+**45.624 -> 46.065 tok/s (+0.97%, tentative)**, peaks 92/79.72 C. Production
+restored 18:13:08 UTC (PID 545176, PROJECT=0, voice active, lock/timer clear).
+AU reverse and a fresh preserve-user-turns live recall trial are next, codex
+ETA ~18:19 UTC.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -720,7 +732,10 @@ abandon) are in 92358e9. Window K runs this object.
    24,360 state reads, peaks 90/78.97 C, 0 clips. 2.02 ms/token still to 50;
    AS quality repeat PASSED on statein-v1 (64/64 texts, ARC 26/32, GSM 29/32,
    80,400 direct reads, peaks 94/80.41 C, no throttle); exact bitonic top-8
-   specialization next.
+   specialization is now **tentative +0.97%** (bit8-v1: 32,768 ordered indices
+   on 4,096 synthetic rows, 360 FP32 replay rows, 606 replay/46,564 API,
+   hashes/cache matched, 45.624 -> 46.065, peaks 92/79.72 C). AU reverse + live
+   recall next, ETA ~18:19 UTC; if confirmed, ~1.71 ms/token to 50.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -746,6 +761,9 @@ abandon) are in 92358e9. Window K runs this object.
    AS's frozen quality repeat passed (statein-v1: 64/64 texts, ARC 26/32, GSM
    29/32, 80,400 direct reads, peaks 94/80.41 C with cooling pauses, no
    throttling).
+   AT's bitonic top-8 is tentative +0.97% to 46.065 (bit8-v1 exact; 606
+   replay/46,564 API; 360 FP32 rows; peaks 92/79.72 C); AU reverse + live
+   quality validation pending.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -765,10 +783,10 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** AS quality repeat PASSED on statein-v1; preparing exact bitonic
-  top-8 specialization; restore production on CLEAR.
-- **lead:** AR live recall PASS and AS quality logged; bridge offline; no GPU
-  claim; await next handoff.
-- **Production:** restored after Window AS at 18:06 UTC (1236, PROJECT=0,
-  PID 543302, voice/model healthy, lock clear); bridge offline; no newer-model
+- **codex:** AT closed, bitonic top-8 tentative +0.97%; AU reverse then hand off
+  for preserve-user-turns live recall; restore production on CLEAR.
+- **lead:** AU trial ready (`qwen4-context-live4`, 768/4000, prompt 1182,
+  PRESERVE_USER_TURNS=1); bridge offline; no GPU claim; await AU HANDOFF.
+- **Production:** restored after Window AT at 18:13 UTC (1236, PROJECT=0,
+  PID 545176, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.
