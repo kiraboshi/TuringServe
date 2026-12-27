@@ -92,8 +92,13 @@ acceptance remains open. AY compared default vs one CPU thread with no worker
 polling: 45.234 -> 45.567 decode, 42.31 -> 42.54 wall, server CPU 12.19 -> 11.97
 s, peaks CPU/GPU 90/78.84 -> 84/79.47 C, exact hashes/cache, no throttle.
 Production restored after AY PID 551446. AZ runs the short reverse (retried
-after a preflight idle CPU spike, cooled to 73/65 C), ETA ~18:47 UTC. Lead no
-GPU claim.
+after a preflight idle CPU spike, cooled to 73/65 C). AZ reverse: 1-thread vs
+default 44.816 vs 45.815, server CPU 12.83 vs 11.95 s, peaks CPU/GPU 84/77.81
+vs 86/79.25 C, hashes/cache matched. Peak CPU is lower twice, but there is no
+reliable CPU-time or speed gain; **keep server defaults**. Production restored
+after AZ PID 552636. BA tests a single-row convolution history update (replay
+then short A/B with cooling; early stops 94/83 C), ETA ~18:53 UTC. Lead no GPU
+claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -709,6 +714,15 @@ decode. Production restored 18:39:31 UTC (PID 551446, PROJECT=0, voice active,
 no timer/lock). AZ's short reverse (retried after a preflight idle CPU spike,
 cooled to 73/65 C) is running, ETA ~18:47 UTC.
 
+Window AZ (18:41-18:44 UTC): short reverse of the CPU-thread comparison.
+One-thread vs default: 44.816 vs 45.815 decode, server CPU 12.83 vs 11.95 s,
+peaks CPU/GPU 84/77.81 vs 86/79.25 C, all hashes/cache matched. Single-thread
+peaks were lower twice (84 vs 90 and 84 vs 86 C), but there was no reliable
+CPU-time or speed gain; **keep server defaults**. Production restored 18:44:53
+UTC (PID 552636, PROJECT=0, voice active, no lock/timer). BA tests a single-row
+convolution history update next (replay then short A/B with cooling; early stops
+94/83 C), ETA ~18:53 UTC.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -807,8 +821,11 @@ abandon) are in 92358e9. Window K runs this object.
    load and extended stress is on hold. AY's default vs 1 CPU thread/no worker
    polling comparison gave 45.234 -> 45.567 decode and cut peak CPU 90 -> 84 C
    with server CPU 12.19 -> 11.97 s, exact hashes/cache, no throttle; AZ short
-   reverse (retried after an idle CPU spike) is running, ETA ~18:47 UTC. Normal
-   stack 2.02 ms/token to 50.
+   reverse was 44.816 vs 45.815 decode, CPU 12.83 vs 11.95 s, peaks 84/77.81 vs
+   86/79.25 C, hashes/cache matched: peak CPU lower twice but no reliable
+   CPU-time or speed gain, so keep defaults. BA tests a single-row convolution
+   history update next (replay then short A/B, early stops 94/83 C), ETA ~18:53
+   UTC. Normal stack 2.02 ms/token to 50.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -844,7 +861,8 @@ abandon) are in 92358e9. Window K runs this object.
    79.56, throttle unchanged); extended stress is on hold pending CPU-load
    investigation. AY's one CPU thread/no worker polling cut peak CPU 90 -> 84 C
    at 45.567 decode (server CPU 12.19 -> 11.97 s, exact hashes/cache, no
-   throttle); AZ reverse pending.
+   throttle), but AZ reverse gave 44.816 vs 45.815 and CPU 12.83 vs 11.95 s;
+   peak CPU was lower twice yet there was no reliable gain, so defaults stay.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -864,12 +882,12 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** AY one-thread/no-polling comparison cut peak CPU 90 -> 84 C; AZ
-  short reverse running (retry after idle CPU spike); restore production on
-  CLEAR.
-- **lead:** AY result logged; AV/AW/AX thermal results recorded; bridge offline;
-  no GPU claim.
-- **Production:** restored after Window AY at 18:39 UTC (1236, PROJECT=0,
-  PID 551446, voice/model healthy, no timer/lock); AZ has begun its swap; bridge
-  offline; no newer-model
+- **codex:** AZ reverse found no reliable CPU-time/speed gain from one thread;
+  keep server defaults; BA single-row convolution history update A/B running;
+  restore production on CLEAR.
+- **lead:** AZ result logged; AV/AW/AX/AY thermal comparison recorded; bridge
+  offline; no GPU claim.
+- **Production:** restored after Window AZ at 18:44 UTC (1236, PROJECT=0,
+  PID 552636, voice/model healthy, no lock/timer); bridge offline; BA may swap
+  momentarily; no newer-model
   work until kirakira re-opens it.

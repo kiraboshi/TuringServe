@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 05:44 AEDT (lead).
+Last updated: 2026-12-28 05:50 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX and AY; production 1236 is active at PROJECT=0 (PID 551446 at 05:39),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY and AZ; production 1236 is active at PROJECT=0 (PID 552636 at 05:44),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -291,7 +291,13 @@ records the tradeoff.
   12.19 -> 11.97 s; peaks CPU/GPU 90/78.84 -> 84/79.47 C; exact hashes/cache, no
   throttle; production restored PROJECT=0 PID 551446, voice active, no
   timer/lock. AZ short reverse retried at 18:41:45 after a preflight idle CPU
-  spike (cooled to 73/65 C) running, ETA ~18:47 UTC.
+  spike (cooled to 73/65 C) running, ETA ~18:47 UTC. Window AZ closed 18:44 UTC:
+  reverse one thread vs default 44.816 vs 45.815 decode, CPU 12.83 vs 11.95 s,
+  peaks CPU/GPU 84/77.81 vs 86/79.25 C, hashes/cache matched; peak CPU lower
+  twice (84 vs 90, 84 vs 86) but no reliable CPU-time or speed gain; keep
+  defaults; production restored PROJECT=0 PID 552636, voice active, no
+  lock/timer. BA single-row convolution history update A/B (early stops 94/83,
+  ETA ~18:53 UTC) next.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -764,14 +770,18 @@ records the tradeoff.
   investigating CPU load. Window AY closed 18:39 UTC: default vs one CPU
   thread/no worker polling; 45.234 -> 45.567 decode, 42.31 -> 42.54 wall,
   server CPU 12.19 -> 11.97 s; peaks CPU/GPU 90/78.84 -> 84/79.47 C; exact
-  hashes/cache, no throttle; production restored PID 551446.
+  hashes/cache, no throttle; production restored PID 551446. Window AZ closed
+  18:44 UTC: reverse one thread vs default 44.816 vs 45.815 decode, CPU 12.83
+  vs 11.95 s, peaks 84/77.81 vs 86/79.25 C, hashes/cache matched; peak CPU
+  lower twice but no reliable CPU-time/speed gain; keep defaults; production
+  restored PID 552636.
   Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: AZ short reverse of one-thread/no-polling thermal comparison;
-  gated norm/alpha/cache remain off;
+  Window I. Next: BA single-row convolution history update A/B; gated
+  norm/alpha/cache remain off;
   then cache reuse
   left off, then
   bounded-GDN + router norm + shared-expert overlap + direct state stack
