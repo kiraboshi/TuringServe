@@ -1,0 +1,70 @@
+{
+  "version": 2,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 20,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "cpu-release",
+      "displayName": "CPU Release",
+      "description": "Release build without CUDA",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/cpu",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "GGML_CUDA": "OFF",
+        "LLAMA_OPENSSL": "OFF",
+        "LLAMA_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "cuda-turing",
+      "displayName": "CUDA Turing (sm_75) Release",
+      "description": "Release build for NVIDIA Turing GPUs (compute capability 7.5)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/cuda",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "GGML_CUDA": "ON",
+        "CMAKE_CUDA_ARCHITECTURES": "75",
+        "GGML_CUDA_GRAPHS": "ON",
+        "GGML_CUDA_NCCL": "OFF",
+        "LLAMA_OPENSSL": "OFF",
+        "LLAMA_BUILD_TESTS": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "cpu-release",
+      "configurePreset": "cpu-release"
+    },
+    {
+      "name": "cuda-turing",
+      "configurePreset": "cuda-turing"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "cpu-release",
+      "configurePreset": "cpu-release",
+      "output": {
+        "outputOnFailure": true
+      },
+      "filter": {
+        "exclude": {
+          "labels": ["cuda"]
+        }
+      }
+    },
+    {
+      "name": "cuda-turing",
+      "configurePreset": "cuda-turing",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

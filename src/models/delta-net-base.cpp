@@ -1179,6 +1179,13 @@ ggml_tensor * llm_build_delta_net_base::build_recurrent_attn(
         return output;
     }
 
+    // Only the contiguous Qwen4 FP32 verification path may commit
+    // snapshots directly. The attention view is the sole other consumer.
+    if (q4_fused_verify && fused_rs_verify == 2 && n_written == K_eff &&
+        ssm_states_all->type == GGML_TYPE_F32 && !q4rsdump::enabled()) {
+        gdn_out->op_params[7] = 0x51475253;
+    }
+
     // write the produced snapshots into the recurrent cache (snapshot slot i -> rollback group i)
     ggml_tensor * src = ggml_view_3d(ctx0, gdn_out,
         D, n_seqs, n_written,

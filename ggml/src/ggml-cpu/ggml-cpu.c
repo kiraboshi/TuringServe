@@ -1646,6 +1646,40 @@ static void ggml_compute_forward_mul_mat_id(
 #endif
     }
 
+    // For single-token MoE decode, the IDs already give us all the work.
+    // Use one queue across active experts instead of clearing and scanning
+    // a table for every expert. Keep the grouped path for prefill, partial
+    // scatter, reference runs, and problems too small to feed the workers.
+    const int rows_per_chunk = ne10 >= 1024 ? 32 : 128;
+    const int64_t chunks_per_id = (ne01 + rows_per_chunk - 1) / rows_per_chunk;
+    if (ids->ne[1] == 1 && ne12 == 1 && src1->type == GGML_TYPE_F32 &&
+        (type == GGML_TYPE_IQ3_XXS || type == GGML_TYPE_IQ3_S || type == GGML_TYPE_IQ4_XS) &&
+        !params->use_ref && dst->op_params[0] == 0 && n_ids > 0 &&
+        chunks_per_id <= (INT32_MAX - nth) / n_ids && chunks_per_id * n_ids >= 4 * nth) {
+        const int chunks = (int) chunks_per_id;
+        const size_t row_bytes = ggml_row_size(vec_dot_type, ne10);
+        const ggml_vec_dot_t dot = type_traits_cpu[type].vec_dot;
+        if (ith == 0) {
+            ggml_threadpool_chunk_set(params->threadpool, nth);
+        }
+        // Publish both the shared queue and the quantized input above.
+        ggml_barrier(params->threadpool);
+        for (int c = ith; c < chunks * n_ids; c = ggml_threadpool_chunk_add(params->threadpool, 1)) {
+            const int id = c / chunks;
+            const int32_t expert = *(const int32_t *) ((const char *) ids->data + id * ids->nb[0]);
+            GGML_ASSERT(expert >= 0 && expert < n_as);
+            const char * weight = (const char *) src0->data + expert * nb02;
+            const char * input = (const char *) params->wdata + (id % ne11) * row_bytes;
+            float * out = (float *) ((char *) dst->data + id * nb1);
+            const int64_t first = (int64_t) (c % chunks) * rows_per_chunk;
+            const int64_t last = MIN(ne01, first + rows_per_chunk);
+            for (int64_t row = first; row < last; ++row) {
+                dot(ne00, out + row, 0, weight + row * nb01, 0, input, 0, 1);
+            }
+        }
+        return;
+    }
+
     if (ith == 0) {
         // initialize matrix_row_counts
         memset(matrix_row_counts, 0, n_as*sizeof(int64_t));
@@ -3093,6 +3127,73 @@ struct ggml_cplan ggml_graph_plan(
 // Returns the number of nodes skipped by fusion (>=1), or 0 if no fusion was applied.
 static bool ggml_cpu_disable_fusion = false;  // initialized once in ggml_cpu_init(), read-only afterwards
 
+static bool ggml_cpu_fuse_experts = false;
+
+// Decode one broadcast token. Each worker owns a contiguous tile of one
+// expert through both projections and SwiGLU. Only the activated rows
+// leave the tile. The down projection still uses the regular kernel.
+static bool ggml_cpu_try_expert_swiglu(const struct ggml_cgraph * graph, int i,
+                                        const struct ggml_compute_params * params) {
+    const enum ggml_op ops[] = { GGML_OP_MUL_MAT_ID, GGML_OP_MUL_MAT_ID, GGML_OP_GLU };
+    const int outputs[] = { i + 2 };
+    if (!ggml_can_fuse_subgraph(graph, i, 3, ops, outputs, 1)) {
+        return false;
+    }
+    const struct ggml_tensor * gate = graph->nodes[i];
+    const struct ggml_tensor * up   = graph->nodes[i + 1];
+    struct ggml_tensor * dst = graph->nodes[i + 2];
+    const struct ggml_tensor * a = gate->src[0];
+    const struct ggml_tensor * b = up->src[0];
+    const struct ggml_tensor * x = gate->src[1];
+    const struct ggml_tensor * ids = gate->src[2];
+    if (ggml_get_glu_op(dst) != GGML_GLU_OP_SWIGLU || dst->src[0] != gate || dst->src[1] != up ||
+        up->src[1] != x || up->src[2] != ids || gate->op_params[0] || up->op_params[0] ||
+        a->type != GGML_TYPE_IQ3_XXS || b->type != a->type || !ggml_are_same_shape(a, b) ||
+        x->type != GGML_TYPE_F32 || !ggml_is_vector(x) || !ggml_is_contiguous(x) ||
+        ids->type != GGML_TYPE_I32 || !ggml_is_vector(ids) || !ggml_is_contiguous(ids) ||
+        !ggml_is_contiguous(a) || !ggml_is_contiguous(b) || !ggml_is_contiguous(dst) ||
+        a->ne[0] != 2048 || a->ne[1] != 512 || ids->ne[0] < 6 || ids->ne[0] > 8) {
+        return false;
+    }
+
+    enum { tile = 32, width = 2048, rows = 512, chunks = rows / tile };
+    const int slots = (int) ids->ne[0];
+    const int ith = params->ith;
+    const int nth = params->nth;
+    const size_t bytes = ggml_row_size(GGML_TYPE_Q8_K, width);
+    // The graph allocator may reuse the IDs' storage at the GLU node.
+    // Save them in the unused mapping space of the MUL_MAT_ID plan.
+    GGML_ASSERT(params->wsize >= bytes + slots * sizeof(int32_t));
+    int32_t * selected = (int32_t *) ((char *) params->wdata + bytes);
+    if (ith == 0) {
+        memcpy(selected, ids->data, slots * sizeof(int32_t));
+        ggml_threadpool_chunk_set(params->threadpool, nth);
+    }
+    const int start = (width / QK_K) * ith / nth;
+    const int end   = (width / QK_K) * (ith + 1) / nth;
+    if (end > start) {
+        quantize_row_q8_K((const float *) x->data + start * QK_K,
+                          (block_q8_K *) params->wdata + start, (end - start) * QK_K);
+    }
+    ggml_barrier(params->threadpool);
+    for (int c = ith; c < slots * chunks; c = ggml_threadpool_chunk_add(params->threadpool, 1)) {
+        const int slot = c / chunks;
+        const int expert = selected[slot];
+        GGML_ASSERT(expert >= 0 && expert < a->ne[2]);
+        const int first = (c % chunks) * tile;
+        const size_t offset = expert * a->nb[2] + first * a->nb[1];
+        const char * gate_w = (const char *) a->data + offset;
+        const char * up_w   = (const char *) b->data + offset;
+        float g[tile], u[tile];
+        for (int r = 0; r < tile; ++r) {
+            ggml_vec_dot_iq3_xxs_q8_K(width, &g[r], 0, gate_w + r*a->nb[1], 0, params->wdata, 0, 1);
+            ggml_vec_dot_iq3_xxs_q8_K(width, &u[r], 0, up_w   + r*b->nb[1], 0, params->wdata, 0, 1);
+        }
+        ggml_vec_swiglu_f32(tile, (float *) dst->data + slot * rows + first, g, u);
+    }
+    return true;
+}
+
 static int ggml_cpu_try_fuse_ops(
         const struct ggml_cgraph * cgraph,
         const int node_n,
@@ -3104,6 +3205,11 @@ static int ggml_cpu_try_fuse_ops(
     }
 
     struct ggml_tensor * node = cgraph->nodes[node_n];
+
+    if (ggml_cpu_fuse_experts && node->op == GGML_OP_MUL_MAT_ID &&
+        ggml_cpu_try_expert_swiglu(cgraph, node_n, params)) {
+        return 2;
+    }
 
     if (node->op == GGML_OP_RMS_NORM) {
         // RMS_NORM + MUL fusion
@@ -3943,6 +4049,8 @@ void ggml_cpu_init(void) {
         {
             const char * env = getenv("GGML_CPU_DISABLE_FUSION");
             ggml_cpu_disable_fusion = (env != NULL && atoi(env) == 1);
+            env = getenv("TURINGSERVE_FUSE_EXPERTS");
+            ggml_cpu_fuse_experts = env && strcmp(env, "1") == 0;
         }
 
         is_first_call = false;

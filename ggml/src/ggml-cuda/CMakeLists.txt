@@ -174,6 +174,11 @@ if (CUDAToolkit_FOUND)
             target_link_libraries(ggml-cuda PRIVATE  CCCL::CCCL)
         endif()
         target_link_libraries(ggml-cuda PRIVATE CUDA::cudart CUDA::cublas)
+        if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            # nvcc's implicit link directories need not be on the loader's
+            # search path for a user-local toolkit. Never add driver stubs.
+            set_property(TARGET ggml-cuda APPEND PROPERTY BUILD_RPATH "$<TARGET_FILE_DIR:CUDA::cudart>")
+        endif()
     endif()
 
     if (GGML_CUDA_NO_VMM)

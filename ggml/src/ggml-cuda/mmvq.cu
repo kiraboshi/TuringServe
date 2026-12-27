@@ -1,9 +1,11 @@
 #include "mmvq.cuh"
+#include "mmvq-q4.cuh"
 #include "quantize.cuh"
 #include "unary.cuh"
 #include "vecdotq.cuh"
 
 #include <cstdint>
+#include <type_traits>
 
 typedef float (*vec_dot_q_cuda_t)(const void * __restrict__ vbq, const block_q8_1 * __restrict__ bq8_1, const int & kbx, const int & iqs);
 
@@ -483,10 +485,18 @@ static constexpr __host__ __device__ int calc_rows_per_block(int ncols_dst, int 
     return 1;
 }
 
-template <ggml_type type, int ncols_dst, bool has_fusion, bool small_k = false>
+// Dynamic indexing of a by-value slot table can otherwise create a
+// per-thread local copy. Keep it in the kernel parameter space on CUDA.
+#if defined(__CUDACC__) && !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA) && CUDART_VERSION >= 12000
+#define MMVQ_GRID_CONSTANT __grid_constant__
+#else
+#define MMVQ_GRID_CONSTANT
+#endif
+template <ggml_type type, int ncols_dst, bool has_fusion, bool small_k = false,
+          typename Args = ggml_cuda_mm_fusion_args_device>
 __launch_bounds__(calc_nwarps(type, ncols_dst, get_device_table_id())*ggml_cuda_get_physical_warp_size(), 1)
 static __global__ void mul_mat_vec_q(
-        const void * __restrict__ vx, const void * __restrict__ vy, const int32_t * __restrict__ ids, const ggml_cuda_mm_fusion_args_device fusion, float * __restrict__ dst,
+        const void * __restrict__ vx, const void * __restrict__ vy, const int32_t * __restrict__ ids, const MMVQ_GRID_CONSTANT Args fusion, float * __restrict__ dst,
         const uint32_t ncols_x, const uint3 nchannels_y, const uint32_t stride_row_x, const uint32_t stride_col_y,
         const uint32_t stride_col_dst, const uint3 channel_ratio, const uint32_t stride_channel_x,
         const uint32_t stride_channel_y, const uint32_t stride_channel_dst, const uint3 sample_ratio,
@@ -508,15 +518,25 @@ static __global__ void mul_mat_vec_q(
     const     int blocks_per_row_x = ncols_x / qk;
     constexpr int blocks_per_iter = vdr * nwarps*warp_size / qi;
 
-    const uint32_t channel_dst = blockIdx.y;
+    uint32_t channel_dst = blockIdx.y;
 
     uint32_t channel_x;
     uint32_t channel_y;
     uint32_t sample_dst;
 
     ggml_cuda_pdl_sync();
-    channel_x  = ncols_dst == 1 && ids ? ids[channel_dst]                     : fastdiv(channel_dst, channel_ratio);
-    channel_y  = ncols_dst == 1 && ids ? fastmodulo(channel_dst, nchannels_y) : channel_dst;
+    if constexpr (std::is_same<Args, q4_projection>::value) {
+        static_assert(ncols_dst == 1 && !has_fusion, "single-token projection only");
+        channel_x = fusion.slot[channel_dst];
+        if (channel_dst >= 8) {
+            dst = fusion.second;
+            channel_dst -= 8;
+        }
+        channel_y = type == GGML_TYPE_IQ3_XXS ? 0 : channel_dst;
+    } else {
+        channel_x  = ncols_dst == 1 && ids ? ids[channel_dst]                     : fastdiv(channel_dst, channel_ratio);
+        channel_y  = ncols_dst == 1 && ids ? fastmodulo(channel_dst, nchannels_y) : channel_dst;
+    }
     sample_dst = blockIdx.z;
 
     const uint32_t sample_x    = fastdiv(sample_dst, sample_ratio);
@@ -692,12 +712,18 @@ static __global__ void mul_mat_vec_q(
     }
 }
 
+#undef MMVQ_GRID_CONSTANT
+
 // Dedicated MoE multi-token kernel.
 // Grid: (ceil(nrows_x / c_rows_per_block), nchannels_dst)
 // Block: (warp_size, ncols_dst) - each warp handles one token independently.
 // No shared memory reduction needed since each warp works alone.
 template <ggml_type type, int c_rows_per_block>
-__launch_bounds__(get_mmvq_mmid_max_batch_for_device<type>()*ggml_cuda_get_physical_warp_size(), 1)
+// The host-backed Qwen4 expert cache can request eight rows even
+// when the ordinary device-resident dispatch heuristic favors MMQ.
+__launch_bounds__(((type == GGML_TYPE_IQ3_S || type == GGML_TYPE_IQ3_XXS || type == GGML_TYPE_Q2_K)
+                   ? MMVQ_MAX_BATCH_SIZE : get_mmvq_mmid_max_batch_for_device<type>()) *
+                  ggml_cuda_get_physical_warp_size(), 1)
 static __global__ void mul_mat_vec_q_moe(
         const void * __restrict__ vx, const void * __restrict__ vy, const int32_t * __restrict__ ids,
         float * __restrict__ dst,
@@ -765,6 +791,40 @@ static std::pair<dim3, dim3> calc_launch_params(
     const dim3 block_nums(nblocks, nchannels_dst, nsamples_or_ntokens);
     const dim3 block_dims(warp_size, nwarps, 1);
     return {block_nums, block_dims};
+}
+
+// Restrict the specializations to the three SM75 Qwen4 expert formats.
+// Match the normal SM75 dispatcher. Both IQ3 formats disable small_k,
+// while IQ4_XS down has only two quant blocks across each row.
+template<ggml_type type>
+static void q4_project(ggml_backend_cuda_context & ctx, const ggml_tensor & w,
+        const ggml_tensor & x, float * dst, const q4_projection & routes) {
+    const int padding = GGML_PAD(x.ne[0], MATRIX_ROW_PADDING);
+    const int rows = w.ne[1];
+    const int stride = padding / QK8_1;
+    const size_t unit = ggml_type_size(type);
+    constexpr bool small_k = type == GGML_TYPE_IQ4_XS;
+    const auto dims = calc_launch_params<type>(1, rows, routes.second ? 16 : 8, 1,
+            32, get_device_table_id(GGML_CUDA_CC_TURING), small_k);
+    auto stream = ctx.stream();
+    ggml_cuda_pool_alloc<block_q8_1> q(ctx.pool(), stride * x.ne[1]);
+    quantize_row_q8_1_cuda(static_cast<const float *>(x.data), nullptr, q.get(), type,
+            x.ne[0], x.nb[1]/sizeof(float), x.nb[2]/sizeof(float), x.nb[3]/sizeof(float),
+            padding, x.ne[1], 1, 1, stream);
+    const auto one = init_fastdiv_values(1);
+    mul_mat_vec_q<type, 1, false, small_k, q4_projection><<<dims.first, dims.second, 0, stream>>>(
+            w.data, q.get(), nullptr, routes, dst, w.ne[0], one, w.nb[1]/unit,
+            stride*x.ne[1], rows*8, one, w.nb[2]/unit, stride, rows, one, 0, 0, 0, 0);
+}
+
+void ggml_cuda_q4_project(ggml_backend_cuda_context & ctx, const ggml_tensor & w,
+        const ggml_tensor & x, float * dst, const q4_projection & routes) {
+    switch (w.type) {
+        case GGML_TYPE_IQ3_XXS: return q4_project<GGML_TYPE_IQ3_XXS>(ctx, w, x, dst, routes);
+        case GGML_TYPE_IQ3_S:   return q4_project<GGML_TYPE_IQ3_S>(ctx, w, x, dst, routes);
+        case GGML_TYPE_IQ4_XS:  return q4_project<GGML_TYPE_IQ4_XS>(ctx, w, x, dst, routes);
+        default: GGML_ABORT("unsupported projection");
+    }
 }
 
 template<ggml_type type, int c_ncols_dst, bool small_k = false>

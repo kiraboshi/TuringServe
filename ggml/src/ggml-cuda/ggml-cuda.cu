@@ -4,6 +4,7 @@
 
 #include "ggml-cuda/allreduce.cuh"
 #include "ggml-cuda/common.cuh"
+#include "ggml-cuda/dsv4_hc.cuh"
 #include "ggml-cuda/sm75_q4_0.cuh"
 #include "ggml-cuda/acc.cuh"
 #include "ggml-cuda/add-id.cuh"
@@ -33,6 +34,7 @@
 #include "ggml-cuda/mmq.cuh"
 #include "ggml-cuda/mmvf.cuh"
 #include "ggml-cuda/mmvq.cuh"
+#include "ggml-cuda/moe_cache.cuh"
 #include "ggml-cuda/norm.cuh"
 #include "ggml-cuda/opt-step-adamw.cuh"
 #include "ggml-cuda/opt-step-sgd.cuh"
@@ -301,6 +303,22 @@ static ggml_cuda_device_info ggml_cuda_init() {
             turing_devices_without_mma.push_back({ id, device_name });
         } else if (device_name.substr(0, 21) == "NVIDIA GeForce GTX 16") {
             turing_devices_without_mma.push_back({ id, device_name });
+        }
+
+        // Optional laptop profile. Avoid spinning a CPU core during long
+        // CUDA waits. Keep the driver default for normal runs.
+        const char * blocking = std::getenv("TURINGSERVE_CUDA_BLOCKING");
+        if (prop.major == 7 && prop.minor == 5 && blocking && std::strcmp(blocking, "1") == 0) {
+            CUDA_CHECK(cudaSetDevice(id));
+            const cudaError_t rc = cudaSetDeviceFlags(cudaDeviceScheduleBlockingSync);
+            if (rc != cudaSuccess) {
+                GGML_LOG_WARN("CUDA%d: blocking waits unavailable (%s)\n", id, cudaGetErrorString(rc));
+                (void) cudaGetLastError();
+            } else {
+                unsigned flags = 0;
+                CUDA_CHECK(cudaGetDeviceFlags(&flags));
+                std::fprintf(stderr, "CUDA%d: blocking waits=%d\n", id, int((flags & cudaDeviceScheduleBlockingSync) != 0));
+            }
         }
 
         // Temporary performance fix:
@@ -2429,6 +2447,12 @@ static bool ggml_cuda_should_fuse_mul_mat(const ggml_tensor * ffn_up,
         return false;
     }
 
+    if (is_mul_mat_id &&
+        ((ffn_up->src[0]->buffer   && ggml_backend_buffer_is_host(ffn_up->src[0]->buffer)) ||
+         (ffn_gate->src[0]->buffer && ggml_backend_buffer_is_host(ffn_gate->src[0]->buffer)))) {
+        return false;
+    }
+
     const ggml_op expected_bias_op = is_mul_mat ? GGML_OP_ADD : GGML_OP_ADD_ID;
 
     if (has_bias) {
@@ -2675,6 +2699,11 @@ static void ggml_cuda_mul_mat_id(ggml_backend_cuda_context & ctx, ggml_tensor * 
     GGML_ASSERT(src1->type == GGML_TYPE_F32);
     GGML_ASSERT(dst->type  == GGML_TYPE_F32);
     GGML_ASSERT(!ggml_backend_buft_is_cuda_split(src0->buffer->buft) && "mul_mat_id does not support split buffers");
+
+    if (src0->buffer && ggml_backend_buffer_is_host(src0->buffer)) {
+        turing_global_moe_cache().mul_mat_id_host_src0(ctx, dst);
+        return;
+    }
 
     GGML_TENSOR_BINARY_OP_LOCALS
 
@@ -3117,6 +3146,9 @@ static bool ggml_cuda_compute_forward(ggml_backend_cuda_context & ctx, struct gg
             break;
         case GGML_OP_TOP_K:
             ggml_cuda_op_top_k(ctx, dst);
+            if (dst->op_params[2] == 0x51424f4e) {
+                turing_global_moe_cache().prefer_resident(ctx, dst);
+            }
             break;
         case GGML_OP_ARGSORT:
             ggml_cuda_op_argsort(ctx, dst);
@@ -3138,6 +3170,12 @@ static bool ggml_cuda_compute_forward(ggml_backend_cuda_context & ctx, struct gg
             break;
         case GGML_OP_GATED_DELTA_NET:
             ggml_cuda_op_gated_delta_net(ctx, dst);
+            break;
+        case GGML_OP_DSV4_HC_PRE:
+            ggml_cuda_op_dsv4_hc_pre(ctx, dst);
+            break;
+        case GGML_OP_DSV4_HC_POST:
+            ggml_cuda_op_dsv4_hc_post(ctx, dst);
             break;
         case GGML_OP_RWKV_WKV7:
             ggml_cuda_op_rwkv_wkv7(ctx, dst);
@@ -3192,6 +3230,18 @@ static void ggml_backend_cuda_set_tensor_async(ggml_backend_t backend, ggml_tens
     ggml_backend_buffer_t buf = tensor->view_src ? tensor->view_src->buffer : tensor->buffer;
 
     GGML_ASSERT(buf->buft == ggml_backend_cuda_buffer_type(cuda_ctx->device) && "unsupported buffer type");
+
+    if (size >= 256ULL * 1024ULL) {
+        cudaPointerAttributes attr{};
+        const cudaError_t attr_err = cudaPointerGetAttributes(&attr, data);
+        if (attr_err != cudaSuccess) {
+            (void) cudaGetLastError();
+        }
+        if (attr_err != cudaSuccess || attr.type == cudaMemoryTypeUnregistered) {
+            turing_global_h2d_ring().copy_async(cuda_ctx->device, (char *) tensor->data + offset, data, size, cuda_ctx->stream());
+            return;
+        }
+    }
 
     CUDA_CHECK(cudaMemcpyAsync((char *) tensor->data + offset, data, size, cudaMemcpyHostToDevice, cuda_ctx->stream()));
 }
@@ -3312,6 +3362,9 @@ static bool ggml_cuda_graph_check_compability(ggml_cgraph * cgraph) {
 
         // [TAG_MUL_MAT_ID_CUDA_GRAPHS]
         if (node->op == GGML_OP_MUL_MAT_ID) {
+            if (node->src[0]->buffer && ggml_backend_buffer_is_host(node->src[0]->buffer)) {
+                use_cuda_graph = false;
+            }
             const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
             const int mmvq_mmid_max = get_mmvq_mmid_max_batch(node->src[0]->type, cc);
             if (!ggml_is_quantized(node->src[0]->type) || (node->src[0]->ne[0] % QK8_1 != 0) || node->ne[2] > mmvq_mmid_max) {
@@ -3883,6 +3936,37 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph 
 
     ggml_tensor * node = cgraph->nodes[i];
 
+    // Qwen4 single-sequence verification. Each CUDA warp owns one
+    // independent state column and reads it before writing any snapshot,
+    // so even the live input plane may alias the destination. Skip the
+    // temporary state copy only when its entire view is contiguous.
+    if (node->op == GGML_OP_GATED_DELTA_NET && node->op_params[7] == 0x51475253 &&
+        node->op_params[3] == 0 && i + 3 < cgraph->n_nodes) {
+        static const bool direct = [] {
+            const char * value = std::getenv("TURINGSERVE_Q4_DIRECT_RS");
+            return value && std::strcmp(value, "1") == 0;
+        }();
+        ggml_tensor * view = cgraph->nodes[i + 1];
+        ggml_tensor * cache = cgraph->nodes[i + 2];
+        ggml_tensor * copy = cgraph->nodes[i + 3];
+        const auto * v = node->src[2];
+        const size_t offset = ggml_nelements(v) * sizeof(float);
+        if (direct && v->ne[3] == 1 && v->ne[2] == node->op_params[0] &&
+            view->op == GGML_OP_VIEW && view->view_src == node && view->view_offs == offset &&
+            cache->op == GGML_OP_VIEW && copy->src[1] == cache && copy->op == GGML_OP_CPY && copy->src[0] == view && copy->type == GGML_TYPE_F32 &&
+            ggml_is_contiguous(view) && ggml_is_contiguous(copy) &&
+            ggml_nbytes(view) == ggml_nbytes(copy) && ggml_nbytes(node) == offset + ggml_nbytes(view) &&
+            !(node->flags & GGML_TENSOR_FLAG_OUTPUT) && !(view->flags & GGML_TENSOR_FLAG_OUTPUT)) {
+            static const bool trace = std::getenv("LLAMA_Q4_TRACE") != nullptr;
+            if (trace) {
+                static std::once_flag once;
+                std::call_once(once, [] { std::fprintf(stderr, "Q4 direct CUDA rollback snapshots active\n"); });
+            }
+            ggml_cuda_op_gated_delta_net(*cuda_ctx, node, static_cast<float *>(copy->data));
+            return 3;
+        }
+    }
+
     //topk-moe
     if (cgraph->nodes[i]->op == GGML_OP_UNARY || cgraph->nodes[i]->op == GGML_OP_SOFT_MAX ||
             cgraph->nodes[i]->op == GGML_OP_ARGSORT) {
@@ -4423,6 +4507,13 @@ static void ggml_cuda_graph_evaluate_and_capture(ggml_backend_cuda_context * cud
                     continue;
                 }
 
+                if (node->op == GGML_OP_MUL_MAT_ID && i + 1 < cgraph->n_nodes &&
+                    !should_launch_concurrent_events &&
+                    turing_global_moe_cache().try_pair(*cuda_ctx, node, cgraph->nodes[i + 1])) {
+                    CUDA_CHECK(cudaGetLastError());
+                    ++i;
+                    continue;
+                }
                 int nodes_to_skip = ggml_cuda_try_fuse(cuda_ctx, cgraph, i);
 
                 if (nodes_to_skip != 0) {
@@ -5472,6 +5563,18 @@ static bool ggml_backend_cuda_device_supports_op(ggml_backend_dev_t dev, const g
 #else
             return true;
 #endif // GGML_USE_MUSA
+        case GGML_OP_DSV4_HC_PRE:
+            return op->type == GGML_TYPE_F32 &&
+                   op->src[0]->type == GGML_TYPE_F32 &&
+                   op->src[1]->type == GGML_TYPE_F32 &&
+                   op->src[0]->ne[1] == 4 && op->src[0]->ne[3] == 1;
+        case GGML_OP_DSV4_HC_POST:
+            return op->type == GGML_TYPE_F32 &&
+                   op->src[0]->type == GGML_TYPE_F32 &&
+                   op->src[1]->type == GGML_TYPE_F32 &&
+                   op->src[2]->type == GGML_TYPE_F32 &&
+                   (op->src[3] == nullptr || op->src[3]->type == GGML_TYPE_F32) &&
+                   op->src[1]->ne[1] == 4 && op->src[1]->ne[3] == 1;
         case GGML_OP_FLASH_ATTN_EXT:
             return ggml_cuda_flash_attn_ext_supported(dev_ctx->device, op);
         case GGML_OP_CROSS_ENTROPY_LOSS:
@@ -5513,6 +5616,18 @@ static int64_t get_op_batch_size(const ggml_tensor * op) {
 
 static bool ggml_backend_cuda_device_offload_op(ggml_backend_dev_t dev, const ggml_tensor * op) {
     ggml_backend_cuda_device_context * dev_ctx = (ggml_backend_cuda_device_context *) dev->context;
+
+    if (op->op == GGML_OP_MUL_MAT_ID && turing_moe_cache_enabled()) {
+        const int layers = turing_q4_cache_layers();
+        if (layers && op->ne[2] == 1) {
+            int layer = -1;
+            const auto * w = op->src[0];
+            return w && std::sscanf(w->name, "blk.%d.", &layer) == 1 &&
+                layer >= 0 && layer < layers &&
+                (w->type == GGML_TYPE_IQ3_XXS || w->type == GGML_TYPE_IQ3_S || w->type == GGML_TYPE_IQ4_XS);
+        }
+        return true;
+    }
 
     return get_op_batch_size(op) >= dev_ctx->op_offload_min_batch_size;
 }
@@ -5662,6 +5777,10 @@ static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, con
     if (strcmp(name, "ggml_backend_split_buffer_type") == 0) {
         return (void *)ggml_backend_cuda_split_buffer_type;
     }
+#if defined(__linux__) && CUDART_VERSION >= 11010 && !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+    if (strcmp(name, "q4_pin_tensor") == 0) { return (void *) q4_pin_tensor; }
+    if (strcmp(name, "q4_unpin_tensor") == 0) { return (void *) q4_unpin_tensor; }
+#endif
     if (strcmp(name, "ggml_backend_register_host_buffer") == 0) {
         return (void *)ggml_backend_cuda_register_host_buffer;
     }

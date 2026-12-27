@@ -7,7 +7,7 @@ from statistics import median
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-BIN = ROOT / "build" / "bin"
+BENCH = ROOT / ("build/bin/llama-bench.exe" if os.name == "nt" else "build-cuda/bin/llama-bench")
 
 
 def run(model, expanded, reps):
@@ -16,9 +16,10 @@ def run(model, expanded, reps):
     env.pop("TURINGSERVE_EXPAND_GDP", None)
     if expanded:
         env["TURINGSERVE_EXPAND_GDP"] = "1"
-    cuda = Path(env.get("CUDA_PATH", r"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.4"))
-    env["PATH"] = str(cuda / "bin") + os.pathsep + env["PATH"]
-    cmd = [BIN / "llama-bench.exe", "-m", model, "-ngl", "999", "-fa", "1",
+    if os.name == "nt":
+        cuda = Path(env.get("CUDA_PATH", r"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.4"))
+        env["PATH"] = str(cuda / "bin") + os.pathsep + env["PATH"]
+    cmd = [BENCH, "-m", model, "-ngl", "999", "-fa", "1",
            "-p", "64,256,512", "-n", "64", "-r", str(reps), "-o", "json"]
     rows = json.loads(subprocess.check_output(cmd, env=env))
     samples = {}

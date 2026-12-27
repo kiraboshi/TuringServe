@@ -112,8 +112,8 @@ option(LLAMA_BUILD_COMMON "llama: build common utils library" ${LLAMA_STANDALONE
 option(LLAMA_BUILD_TESTS     "llama: build tests"                                                                ${LLAMA_STANDALONE})
 option(LLAMA_BUILD_TOOLS     "llama: build tools"                                                                ${LLAMA_STANDALONE})
 option(LLAMA_BUILD_UI "Embed a web UI" OFF)
-set(LLAMA_BUILD_SERVER ON)
-set(LLAMA_BUILD_COMMON ON)
+option(LLAMA_BUILD_SERVER "llama: build server" ON)
+option(LLAMA_BUILD_MOBI_MOE_RUNTIME "Build legacy MobiInfer HTP MoE runtime" OFF)
 option(LLAMA_TOOLS_INSTALL "llama: install tools" ${LLAMA_TOOLS_INSTALL_DEFAULT})
 option(LLAMA_TESTS_INSTALL "llama: install tests" ON)
 
@@ -197,7 +197,9 @@ endif()
 #
 
 add_subdirectory(src)
-add_subdirectory(src/moe)
+if (LLAMA_BUILD_MOBI_MOE_RUNTIME)
+    add_subdirectory(src/moe)
+endif()
 
 #
 # utils, programs, examples and tests
@@ -214,7 +216,9 @@ if (LLAMA_BUILD_COMMON AND LLAMA_BUILD_TESTS AND NOT CMAKE_JS_VERSION)
 endif()
 
 add_subdirectory(tools)
-add_subdirectory(server)
+if (LLAMA_BUILD_SERVER)
+    add_subdirectory(server)
+endif()
 
 #
 # install

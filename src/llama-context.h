@@ -8,6 +8,7 @@
 #include "llama-adapter.h"
 #include "llama-impl.h"
 #include "llama-moe-step.h"
+#include "llama-neuron-lab.h"
 #include "llama-qwen4-kv-streamer.h"
 
 #include "ggml-cpp.h"
@@ -273,9 +274,12 @@ struct llama_context {
     // init scheduler and compute buffers, reserve worst-case graphs
     llama_context(
             const llama_model & model,
-                  llama_context_params params);
+                  llama_context_params params,
+                  llama_context * idle_owner = nullptr);
 
     ~llama_context();
+
+    std::shared_ptr<llama_graph_observer> graph_observer;
 
     // reserve a new backend scheduler (if needed)
     // for example, when:
@@ -414,6 +418,16 @@ struct llama_context {
 
     void set_dflash_fused_inject(bool enable) { dflash_fused_inject = enable; }
     bool get_dflash_fused_inject() const { return dflash_fused_inject; }
+
+    // Neuron Laboratory live activation probe & Logit Lens
+    void                              set_neuron_probe(const llama_neuron_probe_config & cfg);
+    void                              clear_neuron_probe();
+    const llama_neuron_probe_config & get_neuron_probe() const { return neuron_probe_cfg; }
+    const llama_neuron_probe_result & get_neuron_probe_result() const { return neuron_probe_res; }
+    bool                              compute_logit_lens(
+            const float *                         final_logits,
+            int32_t                               top_k,
+            std::vector<llama_logit_lens_layer> & out_layers);
 
     void moe_spec_feedback(int32_t n_accepted);
     void moe_prefetch_anchor(const llama_token * tokens, int32_t n_tokens);
@@ -683,7 +697,9 @@ private:
     //
 
     const llama_model & model;
-    std::unique_ptr<llama_moe_slot_runtime> moe_slots;
+    friend void llama_with_scratch_context(llama_context *, llama_context_params,
+                                            const std::function<void(llama_context *)> &);
+    std::shared_ptr<llama_moe_slot_runtime> moe_slots;
     llama_moe::step_ledger<16> moe_step_ledger;
 
     llama_cparams cparams;
@@ -809,6 +825,12 @@ private:
     dflash_sel_info dflash_sel;
     bool            dflash_fused_inject = false;
     bool            embeddings_layer_inp_skip = false;
+
+    llama_neuron_probe_config neuron_probe_cfg;
+    llama_neuron_probe_result neuron_probe_res;
+    uint64_t                  neuron_probe_gen = 0;
+
+    void extract_neuron_probe(const llm_graph_result * res, const llama_ubatch & ubatch);
 
     struct dspark_sl_info {
         std::vector<llama_token> tokens;

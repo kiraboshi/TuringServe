@@ -1183,6 +1183,7 @@ struct common_speculative_impl_draft_dflash : public common_speculative_impl {
     // draft-dspark: the draft carries a Markov head and uses an anchor-first block layout
     int32_t selector_top_k = 0;
     const bool is_dspark;
+    bool q4_mixed_capture = false;
 
     const int32_t * target_layer_ids   = nullptr; // model_dft's extract layer indices
     uint32_t        target_layer_ids_n = 0;
@@ -1622,7 +1623,25 @@ struct common_speculative_impl_draft_dflash : public common_speculative_impl {
             s.reset(common_sampler_init(model_dft, sparams));
         }
 
-        // turn on extraction of the target layers' input embeddings
+        // The GGUF uses next-layer input indices already. Only drafts
+        // explicitly requesting mixed Qwen4 features need post-HC capture.
+        char feature[64] = {}, arch[64] = {};
+        if (selector_top_k && !is_dspark &&
+            llama_model_meta_val_str(model_dft, "dflash.target_feature", feature, sizeof(feature)) > 0 &&
+            std::strcmp(feature, "hc_mixed") == 0) {
+            llama_model_meta_val_str(model_tgt, "general.architecture", arch, sizeof(arch));
+            if (std::strcmp(arch, "qwen4exp") != 0 || n_embd_dec != n_embd_tgt) {
+                throw std::invalid_argument("DFlash hc_mixed requires a matching Qwen4 target");
+            }
+            for (uint32_t k = 0; k < target_layer_ids_n; ++k) {
+                if (target_layer_ids[k] < 0 || target_layer_ids[k] >= common_a4_target_layer_limit(model_tgt)) {
+                    throw std::invalid_argument("DFlash capture index outside main target layers");
+                }
+            }
+            q4_mixed_capture = true;
+            llama_set_embeddings_layer_inp_post_hc(ctx_tgt, true);
+            LOG_INF("%s: DFlash using Qwen4 post-HC features at GGUF input indices\n", __func__);
+        }
         for (uint32_t k = 0; k < target_layer_ids_n; ++k) {
             llama_set_embeddings_layer_inp(ctx_tgt, (uint32_t) target_layer_ids[k], true);
         }
@@ -1755,6 +1774,13 @@ struct common_speculative_impl_draft_dflash : public common_speculative_impl {
     // the destructor and from the constructor's failure path, so a failed arm cannot leave the
     // target with the aux LM-head shape or the device top-k channel configured.
     void a4_restore_contexts() {
+        if (q4_mixed_capture && this->params.ctx_tgt) {
+            for (uint32_t k = 0; k < target_layer_ids_n; ++k) {
+                llama_set_embeddings_layer_inp(this->params.ctx_tgt, uint32_t(target_layer_ids[k]), false);
+            }
+            llama_set_embeddings_layer_inp_post_hc(this->params.ctx_tgt, false);
+            q4_mixed_capture = false;
+        }
         if (!a4_ctx_armed) {
             return;
         }

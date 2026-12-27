@@ -4,6 +4,22 @@
 #include "llama-moe-slot-impl.h"
 #include "llama-thread-affinity.h"
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#ifdef near
+#undef near
+#endif
+#ifdef far
+#undef far
+#endif
+#endif
+
 #if defined(__linux__)
 namespace llama_moe_detail {
 namespace {
@@ -341,7 +357,17 @@ long pressure_read_avail_kb() {
     if (llama_moe::env::live_test_memavail_kb(kb)) {
         return kb;
     }
+#ifdef _WIN32
+    MEMORYSTATUSEX ms = {};
+    ms.dwLength = sizeof(ms);
+    // ullAvailPhys is the Windows analogue of MemAvailable.
+    if (!GlobalMemoryStatusEx(&ms)) {
+        return -1;
+    }
+    return (long) (ms.ullAvailPhys / 1024);
+#else
     return moe_read_proc_value("/proc/meminfo", "MemAvailable");
+#endif
 }
 
 thread_local moe_handoff_thread_context handoff_thread = {nullptr, {0, 0, -1, 0, "other"}, -1, -1};

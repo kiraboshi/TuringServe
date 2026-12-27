@@ -4011,6 +4011,51 @@ struct test_delta_product : public test_gated_delta_net {
     }
 };
 
+// GGML_OP_DSV4_HC_PRE
+struct test_dsv4_hc_pre : public test_case {
+    const int64_t D;
+    const int64_t T;
+    const float   scale;
+    const bool    gated;
+
+    std::string vars() override {
+        return VARS_TO_STR4(D, T, scale, gated);
+    }
+
+    test_dsv4_hc_pre(int64_t D = 64, int64_t T = 1, float scale = 1.0f, bool gated = false)
+        : D(D), T(T), scale(scale), gated(gated) {}
+
+    ggml_tensor * build_graph(ggml_context * ctx) override {
+        ggml_tensor * x = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, D, 4, T);
+        ggml_tensor * w = gated
+            ? ggml_new_tensor_3d(ctx, GGML_TYPE_F32, D, 4, T)
+            : ggml_new_tensor_2d(ctx, GGML_TYPE_F32, 4, T);
+        return ggml_dsv4_hc_pre(ctx, x, w, scale, gated);
+    }
+};
+
+// GGML_OP_DSV4_HC_POST
+struct test_dsv4_hc_post : public test_case {
+    const int64_t D;
+    const int64_t T;
+    const bool    has_comb;
+
+    std::string vars() override {
+        return VARS_TO_STR3(D, T, has_comb);
+    }
+
+    test_dsv4_hc_post(int64_t D = 64, int64_t T = 1, bool has_comb = false)
+        : D(D), T(T), has_comb(has_comb) {}
+
+    ggml_tensor * build_graph(ggml_context * ctx) override {
+        ggml_tensor * x = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, D, T);
+        ggml_tensor * r = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, D, 4, T);
+        ggml_tensor * p = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, 4, T);
+        ggml_tensor * c = has_comb ? ggml_new_tensor_3d(ctx, GGML_TYPE_F32, 4, 4, T) : nullptr;
+        return ggml_dsv4_hc_post(ctx, x, r, p, c);
+    }
+};
+
 // GGML_OP_GATED_LINEAR_ATTN
 struct test_gla : public test_case {
     const ggml_type type;
@@ -4329,6 +4374,22 @@ struct test_mul_mat_id : public test_case {
     void initialize_tensors(ggml_context * ctx) override {
         init_mul_mat_id_tensors(ctx, n_mats);
     }
+};
+
+struct test_expert_swiglu : public test_mul_mat_id {
+    explicit test_expert_swiglu(int tokens, bool broadcast)
+        : test_mul_mat_id(GGML_TYPE_IQ3_XXS, GGML_TYPE_F32, 16, 8, broadcast, 512, tokens, 2048) {}
+
+    ggml_tensor * build_graph(ggml_context * ctx) override {
+        auto * gate = test_mul_mat_id::build_graph(ctx);
+        auto * weights = ggml_new_tensor_3d(ctx, type_a, k, m, n_mats);
+        auto * up = ggml_mul_mat_id(ctx, weights, gate->src[1], gate->src[2]);
+        return ggml_swiglu_split(ctx, gate, up);
+    }
+
+    bool run_whole_graph() override { return true; }
+    std::string op_desc(ggml_tensor *) override { return "EXPERT_SWIGLU"; }
+    uint64_t op_flops(ggml_tensor * t) override { return 2 * test_mul_mat_id::op_flops(t); }
 };
 
 // GGML_OP_MUL_MAT_ID + GGML_OP_ADD or GGML_OP_MUL
@@ -8634,6 +8695,17 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
     // this case is verified (pass) in Intel(R) Data Center GPU Max 1100 (sycl backend) and NV A30 (cuda backend)
     // test_cases.emplace_back(new test_mul_mat(GGML_TYPE_F16, GGML_TYPE_F16, 512, 262144, 9216, {1, 1}, {1, 1}));
 
+    test_cases.emplace_back(new test_expert_swiglu(1, true));
+    test_cases.emplace_back(new test_expert_swiglu(1, false));
+    test_cases.emplace_back(new test_expert_swiglu(2, true));
+
+    // Qwen4 single-token routed experts. Include a partial final chunk
+    // and both broadcast gate/up inputs and per-expert down inputs.
+    for (ggml_type type : {GGML_TYPE_IQ3_XXS, GGML_TYPE_IQ3_S, GGML_TYPE_IQ4_XS}) {
+        test_cases.emplace_back(new test_mul_mat_id(type, GGML_TYPE_F32, 16, 8, true, 512, 1, 2048));
+        test_cases.emplace_back(new test_mul_mat_id(type, GGML_TYPE_F32, 16, 8, false, 2051, 1, 512));
+    }
+
     // test large experts*tokens
     for (bool b : {false, true}) {
         test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_F16, GGML_TYPE_F32, 16, 16, b, 32, 1024, 16));
@@ -9395,6 +9467,16 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
     // overflow: n_tokens > K — only the last K snapshots kept.
     test_cases.emplace_back(new test_gated_delta_net(GGML_TYPE_F32, 4, 32,   8, 1, 1, false, false, /*K=*/3));
     test_cases.emplace_back(new test_gated_delta_net(GGML_TYPE_F32, 4, 64,  16, 2, 1, false, false, /*K=*/4));
+
+    // DSV4_HC_PRE & DSV4_HC_POST (Qwen4 hyper-connections)
+    for (int64_t D : { 64, 131, 2048 }) {
+        for (int64_t T : { 1, 4, 17 }) {
+            test_cases.emplace_back(new test_dsv4_hc_pre(D, T, 0.5f, false));
+            test_cases.emplace_back(new test_dsv4_hc_pre(D, T, 0.5f, true));
+            test_cases.emplace_back(new test_dsv4_hc_post(D, T, false));
+            test_cases.emplace_back(new test_dsv4_hc_post(D, T, true));
+        }
+    }
 
 #if 0
     // these tests are disabled to save execution time, sbut they can be handy for debugging
@@ -10216,6 +10298,7 @@ int main(int argc, char ** argv) {
     output_printer->print_testing_start(testing_start_info(ggml_backend_dev_count()));
 
     size_t n_ok = 0;
+    bool matched = false;
 
     for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
         ggml_backend_dev_t dev = ggml_backend_dev_get(i);
@@ -10234,6 +10317,7 @@ int main(int argc, char ** argv) {
             continue;
         }
 
+        matched = true;
         ggml_backend_t backend = ggml_backend_dev_init(dev, NULL);
         GGML_ASSERT(backend != NULL);
 
@@ -10265,6 +10349,11 @@ int main(int argc, char ** argv) {
 
     if (output_printer) {
         output_printer->print_footer();
+    }
+
+    if (backend_filter && !matched) {
+        fprintf(stderr, "Requested backend '%s' is unavailable.\n", backend_filter);
+        return 1;
     }
 
     output_printer->print_overall_summary(

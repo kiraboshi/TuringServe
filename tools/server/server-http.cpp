@@ -127,6 +127,17 @@ protected:
     }
 };
 
+bool api_key_matches_constant_time(const std::string & presented, const std::string & candidate) {
+    const size_t max_len = std::max(presented.size(), candidate.size());
+    size_t diff = presented.size() ^ candidate.size();
+    for (size_t i = 0; i < max_len; ++i) {
+        const unsigned char a = i < presented.size() ? static_cast<unsigned char>(presented[i]) : 0;
+        const unsigned char b = i < candidate.size() ? static_cast<unsigned char>(candidate[i]) : 0;
+        diff |= static_cast<size_t>(a ^ b);
+    }
+    return diff == 0;
+}
+
 } // namespace
 
 class server_http_context::Impl {
@@ -297,6 +308,8 @@ bool server_http_context::init(const common_params & params, bool loopback_only,
         }
     });
 
+    SRV_INF("authentication: %s\n", params.api_keys.empty() ? "disabled (no API key configured)" : "enabled");
+
     if (!embedded && params.api_keys.size() == 1) {
         const auto key = params.api_keys[0];
         const std::string substr = key.substr(std::max(static_cast<int>(key.length() - 4), 0));
@@ -319,6 +332,10 @@ bool server_http_context::init(const common_params & params, bool loopback_only,
             "/index.html",
             "/bundle.js",
             "/bundle.css",
+            "/styles.css",
+            "/app.js",
+            "/lab.js",
+            "/favicon.svg",
         };
 
         // If API key is not set, skip validation
@@ -327,7 +344,7 @@ bool server_http_context::init(const common_params & params, bool loopback_only,
         }
 
         // If path is public or static file, skip validation
-        if (embedded ? req.path == "/health" : public_endpoints.find(req.path) != public_endpoints.end()) {
+        if (public_endpoints.find(req.path) != public_endpoints.end()) {
             return true;
         }
 
@@ -344,8 +361,13 @@ bool server_http_context::init(const common_params & params, bool loopback_only,
             req_api_key = req_api_key.substr(prefix.size());
         }
 
-        // validate the API key
-        if (std::find(api_keys.begin(), api_keys.end(), req_api_key) != api_keys.end()) {
+        // validate the API key in constant time (no early exit across candidates)
+        volatile unsigned char matched = 0;
+        for (const auto & key : api_keys) {
+            matched = static_cast<unsigned char>(matched |
+                (api_key_matches_constant_time(req_api_key, key) ? 1u : 0u));
+        }
+        if (matched == 1) {
             return true; // API key is valid
         }
 
@@ -439,6 +461,15 @@ bool server_http_context::init(const common_params & params, bool loopback_only,
             return httplib::Server::HandlerResponse::Handled;
         }
         return httplib::Server::HandlerResponse::Unhandled;
+    });
+
+    srv->set_post_routing_handler([](const httplib::Request &, httplib::Response & res) {
+        res.set_header("X-Content-Type-Options", "nosniff");
+        if (res.get_header_value("Content-Type").rfind("text/html", 0) == 0) {
+            res.set_header("Content-Security-Policy",
+                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                "img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
+        }
     });
 
     auto n_threads_http = params.n_threads_http;
