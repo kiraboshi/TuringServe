@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 01:31 AEDT (lead). Update this file or post corrections in `#tasks`.
+Last updated: 2026-12-28 01:40 AEDT (lead). Update this file or post corrections in `#tasks`.
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -55,9 +55,9 @@ records the tradeoff.
   fixed-cache benchmark after it; a desktop phase-6 session is also active.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
-  production Qwen4 and ayi were restored after H, J, K and L; production 1236
-  is stopped for Window M, which is running isolated on 1237 (PID 485792) at
-  01:30. Kimi's profiler build passed at 00:54
+  production Qwen4 and ayi were restored after H, J, K, L and M; production 1236
+  is stopped for Window N, which is running isolated on 1237 (PID 487461) at
+  01:38. Kimi's profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
   UTC: profile off 37.67 vs on 35.95 tok/s, 90.4% hit, 8805/8820 slots,
   min-free 731/729 MiB. Window J completed 14:08 UTC: 4,608 tokens at 8,730
@@ -72,10 +72,16 @@ records the tradeoff.
   classes plus TURINGSERVE_PROFILE_SAMPLE detail sampling). Window L closed
   14:27 UTC: HC-up Q8 warp kernel was exact on all 360 logit rows and 3/3 API
   hashes but gave no speed win (37.89 off vs 37.78 on, later/warmer; 8,730
-  slots, identical counters) — leave disabled. Codex claimed Window M
-  14:30-14:43 UTC: 6d1cbdd profile off/on, 1-in-8 component sampling, fixed
-  3600 MiB; running on 1237. Production stopped for it. No lock seen; hold
-  GPU/heavy CPU until CLEAR. Lead has no GPU claim.
+  slots, identical counters) — leave disabled. Window M closed 14:33 UTC:
+  37.37 control vs 36.42 sampled, 1-in-8; at 120 detailed graphs spans MoE ID
+  13.806 ms (incl transfers/waits), other 5.295, recurrent 4.169, HC 2.925,
+  attention 1.521, head 1.271, shared expert 1.090, router 0.456; total detail
+  30.533 vs all 28.674; skipped_pending=0; 4800 ID->follow + 4680 down->ID plus
+  120 boundaries; production/voice restored. Window N is running on 1237
+  (PID 487461): Q4_PROJECT=0 vs 2 ABBA, fixed 3600 MiB + blocking + nap150,
+  started 14:36 UTC; paired gate/up bypasses 120 ID H2Ds + 40 launches/token;
+  production 1236 stopped. No lock; hold GPU/heavy CPU until CLEAR. Lead has no
+  GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -378,16 +384,20 @@ records the tradeoff.
   A2's pure host-bubble premise. Window L (HC-up Q8 warp kernel, 81 calls/token)
   was exact on all 360 logit rows and 3/3 API hashes but no speed win: 37.89
   off vs 37.78 on (later/warmer), 8,730 slots, identical counters — leave
-  disabled. Kimi's 8-class component patch built at 14:28 (attn/recurrent/
-  router/shexp/moe_id/hc/outhead/other, 6d1cbdd, object c72703...). Window M is
-  running profile off/on with 1-in-8 component sampling at fixed 3600 MiB;
-  production stopped, hold GPU/heavy CPU until CLEAR. Cache
+  disabled. Window M component profile: 37.37 control vs 36.42 sampled; spans
+  MoE ID 13.806 ms (incl transfers/waits), other 5.295, recurrent 4.169, HC
+  2.925, attention 1.521, head 1.271, shared expert 1.090, router 0.456. No
+  non-MoE class alone supplies the 6.76 ms/token needed for 50; target ID
+  transfer/launch reductions. Window N (Q4_PROJECT=0 vs 2 ABBA, 3600 MiB fixed
+  + blocking + nap150) is running: paired gate/up bypasses 120 ID H2Ds and 40
+  extra projection launches/token; prior hot trials confounded by capacity and
+  throttling. A2 stays secondary (post-ID flow 2.25 ms). Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: component shares, then choose kernel vs A2; A2 only if the
-  removable share is shown. See
+  Window I. Next: Window N result, then MoE ID upload/grouped-transfer and
+  launch-count reductions; A2 only if ID work stalls. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.
 - Evidence for Dory: fleet/lead/dory-bridge-sanity.log/.out,
   dory-bridge-sanity2.log/.out, dory-k1-bridge.*, dory-k1-long/,

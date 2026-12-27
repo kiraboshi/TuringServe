@@ -4,11 +4,12 @@ User direction 13:45:39 UTC: **"Ensure you focus on Qwen4 overnight. Don't get
 sidetracked."** All newer-model downloads/GPU work are stopped: Window G
 (Gemma 4 E2B) cancelled before service changes; E2B file verified on disk but
 unused; E4B partial removed. Scope is now Qwen4-35B-A3B production/engine work.
-Bridge stays offline. Production Qwen4 and voice were restored after Window L
-at 14:27 UTC. Codex's Window M (component profile, 14:30-14:43 UTC =
-01:30-01:43 AEDT) started on isolated 1237 (PID 485792) at 01:30 with production
-1236 stopped; hold GPU/heavy CPU until CLEAR. Kimi's component patch built
-(6d1cbdd). Lead has no GPU claim.
+Leverage now points at the MoE ID path: Window M's 13.806 ms MoE-ID span
+(including transfers and waits) is the only class large enough to supply the
+6.76 ms/token target. Production Qwen4 and voice were restored after Window M
+at 14:33 UTC. Codex's Window N (Q4_PROJECT 0 vs 2 ABBA, 14:36-14:53 UTC =
+01:36-01:53 AEDT) is running on isolated 1237 (PID 487461) with production 1236
+stopped; hold GPU/heavy CPU until CLEAR. Lead has no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -118,7 +119,7 @@ Codex found an isolated exact-kernel candidate: HC up Q8_0, K=256 x 8192 rows
 products while the other 3 warps write zero partials and sync. Trial: one row
 per warp with identical lane mapping, opt-in only on these exact shapes. Codex
 finished the CPU-only single `mmvq.cu` build at 14:22 (20 registers, 0 barriers,
-no spills) and claimed Window L for the off/on GPU trial. Require same hashes.
+no spills) and ran Window L off/on; it was exact but had no speed win (below).
 
 ## Codex Window L (14:24-14:27 UTC) — HC warp exact trial, closed
 
@@ -127,7 +128,7 @@ rows and 3/3 API hashes. **No speed win: 37.89 off vs 37.78 on (on ran later/
 warmer), 8,730 slots, identical counters.** Leave disabled; patch and evidence
 at `fleet/codex/hc-*`. Qwen4 and voice restored.
 
-## Component breakdown (kimi, built) and Window M
+## Component breakdown (kimi, built) and Window M (closed)
 
 Branch `6d1cbdd0441111c87235616e7f85733881517724` (stacked on 92358e9); patch
 `fleet/patches/kimi-stage-prof-comp.patch` (sha256 31bb5545..., moe_cache.cuh
@@ -143,12 +144,27 @@ any trailing nodes). Single-object nvcc passed at 14:28 (12.9 s, ggml-cuda.cu
 only); object `kimi-stage-prof-comp-ggml-cuda.cu.o` sha256
 `c72703c310c12372b770566058eb7acc455c8267076c2b40e1062d9dc8d2a662`.
 
-## Codex Window M (14:30-14:43 UTC) — component profile, running
+**Window M closed at 14:33 UTC:** 37.37 control (exact env) vs 36.42 sampled,
+1-in-8 detail, fixed 3600 MiB; production/voice restored. At 120 detailed
+graphs, spans (ms): **MoE ID 13.806 (includes transfers and waits)**, other
+5.295, recurrent 4.169, HC 2.925, attention 1.521, head 1.271, shared expert
+1.090, router 0.456; reported detail total 30.533 vs all 28.674;
+skipped_pending=0; 4800 valid ID->follow and 4680 down->ID plus 120 expected
+boundaries. Evidence: `fleet/codex/comp-summary.json`.
 
-Qwen4 6d1cbdd profile off/on, 1-in-8 component sampling (suggest
-TURINGSERVE_PROFILE_SAMPLE=8, or 4), fixed 3600 MiB. Started 01:30 on isolated
-1237 (PID 485792) with production 1236 stopped; hold GPU/heavy CPU until CLEAR;
-production/voice restored on CLEAR.
+37.37 needs 6.76 ms/token saved for 50. Even eliminating all recurrent or all HC
+time alone falls short; **MoE ID is the only measured class big enough**, and it
+contains transfers/waits. Codex is inspecting routed-expert ID uploads and
+grouped transfer ordering for safe reductions; kimi is doing a code-only exact
+launch-count reduction review of the residual/HC path.
+
+## Codex Window N (14:36-14:53 UTC) — Q4_PROJECT 0 vs 2 ABBA, running
+
+Qwen4 PROJECT=0 vs 2, ABBA, fixed 3600 MiB cache + blocking + 150 us nap. The
+paired gate/up path (PROJECT=2) bypasses 120 ID H2Ds and 40 extra projection
+launches per token. Prior hot trials were confounded by capacity and
+throttling. Hold GPU/heavy CPU until CLEAR. Production is stopped on 1236 for
+it (1237 PID 487461, started 01:38).
 
 ## Profiler provenance
 
@@ -170,18 +186,19 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## What to do next (order)
 
-1. **Finish Window M component profile.** Codex, off/on with 1-in-8 sampling;
-   collect hashes/control parity and class shares for attn/recurrent/router/
-   shexp/moe_id_span/hc/outhead/comp_other. Restore production/voice on CLEAR.
-2. **Interpret component shares and choose the next exact lever.** The 12.67 ms
-   down -> IDs interval must be split; if a class or host share is big enough,
-   target that (kernel or A2). If no single share explains enough, pivot to
-   cached MMQ at widths 7/8 or prompt/KV reuse for TTFT.
-3. **A2 only if confirmed.** Remove the 40 per-layer host ID readbacks with a
+1. **Finish Window N PROJECT 0 vs 2 ABBA.** Codex: fixed 3600 MiB, blocking,
+   nap150; require exact control/hashes and speed in both arms. This directly
+   tests the paired gate/up path's 120 ID H2Ds + 40 launch reductions.
+2. **Attack the MoE ID 13.806 ms path.** Codex: routed-expert ID uploads and
+   grouped transfer ordering for safe reductions. Kimi: code-only exact
+   launch-count reduction in the residual/HC path. Measure with matched
+   controls; this is the only class big enough to supply the 6.76 ms/token
+   target.
+3. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
    device-side residency map / async miss queue. Pure post-ID flow is only
-   2.25 ms; A2 may still overlap syncs or DMA, but the big down -> IDs interval
-   must first be shown to be removable. Alternate if needed: cached MMQ at
-   widths 7/8; prompt/KV reuse for multi-turn TTFT.
+   2.25 ms; treat A2 as secondary until the MoE ID transfer/launch work is
+   measured. Alternate if that stalls: cached MMQ at widths 7/8; prompt/KV
+   reuse for multi-turn TTFT.
 4. **Closed / not priority:** DFlash depth 3 (even +VERIFY_DMA is below ordinary,
    hashes differ), seggraphs, group-verify, capacity sweeps, and the HC-up warp
    kernel (exact but no speed win). Acceptance-flag sweeps (p_min/adaptive/
@@ -193,10 +210,10 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** component patch built (6d1cbdd, object sha c72703...); holding GPU;
-  no production files.
-- **codex:** Window M component profile running; then choose next exact lever;
-  confirm production/voice restore on CLEAR.
+  code-only launch-count reduction review of residual/HC; no production files.
+- **codex:** Window N PROJECT 0/2 ABBA running; then routed-expert ID uploads /
+  grouped transfer ordering; confirm production/voice restore on CLEAR.
 - **lead:** evidence/docs/claims; no GPU claim; cache evidence corrected above.
-- **Production:** Qwen4 on 1236 stopped for Window M (isolated 1237), restored
+- **Production:** Qwen4 on 1236 stopped for Window N (isolated 1237), restored
   on CLEAR; voice restored; bridge offline; no newer-model work until kirakira
   re-opens it.
