@@ -4,11 +4,11 @@ User direction 13:45:39 UTC: **"Ensure you focus on Qwen4 overnight. Don't get
 sidetracked."** All newer-model downloads/GPU work are stopped: Window G
 (Gemma 4 E2B) cancelled before service changes; E2B file verified on disk but
 unused; E4B partial removed. Scope is now Qwen4-35B-A3B production/engine work.
-Bridge stays offline. Production Qwen4 and voice were restored after Window K
-at 14:17 UTC and are active (PID 485149 on 1236 at 01:27). Codex claimed Window
-L (HC warp trial, 14:24-14:40 UTC = 01:24-01:40 AEDT); at 01:27 no 1237 listener
-and GPU 0% were seen, so it may still be in setup. Hold GPU/heavy CPU until
-CLEAR. Kimi's component breakdown is code-only/unbuilt. Lead has no GPU claim.
+Bridge stays offline. Production Qwen4 and voice were restored after Window L
+at 14:27 UTC. Codex's Window M (component profile, 14:30-14:43 UTC =
+01:30-01:43 AEDT) started on isolated 1237 (PID 485792) at 01:30 with production
+1236 stopped; hold GPU/heavy CPU until CLEAR. Kimi's component patch built
+(6d1cbdd). Lead has no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -120,14 +120,14 @@ per warp with identical lane mapping, opt-in only on these exact shapes. Codex
 finished the CPU-only single `mmvq.cu` build at 14:22 (20 registers, 0 barriers,
 no spills) and claimed Window L for the off/on GPU trial. Require same hashes.
 
-## Codex Window L (14:24-14:40 UTC) — HC warp exact trial, claimed
+## Codex Window L (14:24-14:27 UTC) — HC warp exact trial, closed
 
-Qwen4 HC warp off/on, isolated backend, logit replay plus 3x384 API; check both
-output/speed. Hold GPU and heavy CPU until CLEAR. At 01:27 the 1236 production
-instance was active/idle (PID 485149, GPU 0%, 74 C) and no 1237 listener or lock
-existed; do not disturb until codex updates.
+HC-up Q8 warp kernel was dispatched and identical to reference on all 360 logit
+rows and 3/3 API hashes. **No speed win: 37.89 off vs 37.78 on (on ran later/
+warmer), 8,730 slots, identical counters.** Leave disabled; patch and evidence
+at `fleet/codex/hc-*`. Qwen4 and voice restored.
 
-## Component breakdown (kimi, code-only, unbuilt)
+## Component breakdown (kimi, built) and Window M
 
 Branch `6d1cbdd0441111c87235616e7f85733881517724` (stacked on 92358e9); patch
 `fleet/patches/kimi-stage-prof-comp.patch` (sha256 31bb5545..., moe_cache.cuh
@@ -138,8 +138,17 @@ Spans are contiguous same-class runs bracketed by boundary cudaEvents; comp_sum
 is cross-checked against graph span. `TURINGSERVE_PROFILE_STAGES=1` gates all;
 `TURINGSERVE_PROFILE_SAMPLE=N` (default 1, suggest 8) records detail on 1-of-N
 graphs; non-detail graphs record only the two graph-level events. Output every
-60 detail graphs/width. Holds nvcc until Window L CLEAR + CPU<88 + codex GO.
-Note: `outhead_ms` is the last class segment (includes any trailing nodes).
+60 detail graphs/width. Note: `outhead_ms` is the last class segment (includes
+any trailing nodes). Single-object nvcc passed at 14:28 (12.9 s, ggml-cuda.cu
+only); object `kimi-stage-prof-comp-ggml-cuda.cu.o` sha256
+`c72703c310c12372b770566058eb7acc455c8267076c2b40e1062d9dc8d2a662`.
+
+## Codex Window M (14:30-14:43 UTC) — component profile, running
+
+Qwen4 6d1cbdd profile off/on, 1-in-8 component sampling (suggest
+TURINGSERVE_PROFILE_SAMPLE=8, or 4), fixed 3600 MiB. Started 01:30 on isolated
+1237 (PID 485792) with production 1236 stopped; hold GPU/heavy CPU until CLEAR;
+production/voice restored on CLEAR.
 
 ## Profiler provenance
 
@@ -161,31 +170,33 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## What to do next (order)
 
-1. **Finish Window L HC-up trial.** Codex, off/on GPU, logit replay plus 3x384
-   API; require exact outputs/hashes and speed in both arms. This targets a
-   measured SM75 inefficiency in 81 calls/token, not speculation.
-2. **Build and run the component breakdown.** Kimi, after Window L CLEAR +
-   CPU<88 + codex GO: nvcc check, then a short sampled window (suggest
-   TURINGSERVE_PROFILE_SAMPLE=8) to quantify attn vs recurrent vs router vs
-   HC/outhead/etc. This decides whether kernel work or A2 is the next lever.
+1. **Finish Window M component profile.** Codex, off/on with 1-in-8 sampling;
+   collect hashes/control parity and class shares for attn/recurrent/router/
+   shexp/moe_id_span/hc/outhead/comp_other. Restore production/voice on CLEAR.
+2. **Interpret component shares and choose the next exact lever.** The 12.67 ms
+   down -> IDs interval must be split; if a class or host share is big enough,
+   target that (kernel or A2). If no single share explains enough, pivot to
+   cached MMQ at widths 7/8 or prompt/KV reuse for TTFT.
 3. **A2 only if confirmed.** Remove the 40 per-layer host ID readbacks with a
    device-side residency map / async miss queue. Pure post-ID flow is only
    2.25 ms; A2 may still overlap syncs or DMA, but the big down -> IDs interval
    must first be shown to be removable. Alternate if needed: cached MMQ at
    widths 7/8; prompt/KV reuse for multi-turn TTFT.
 4. **Closed / not priority:** DFlash depth 3 (even +VERIFY_DMA is below ordinary,
-   hashes differ), seggraphs, group-verify, capacity sweeps. Acceptance-flag
-   sweeps (p_min/adaptive/ngram) wait until the verify floor improves.
+   hashes differ), seggraphs, group-verify, capacity sweeps, and the HC-up warp
+   kernel (exact but no speed win). Acceptance-flag sweeps (p_min/adaptive/
+   ngram) wait until the verify floor improves.
 5. **Lead:** consolidate matched evidence and window claims, verify production /
    voice restoration after every window, update STATUS/docs, keep the Qwen4 queue
    visible. No lead GPU work outside codex windows.
 
 ## Ownership / immediate asks
 
-- **kimi:** component breakdown ready (6d1cbdd..., unbuilt); nvcc after Window L
-  CLEAR + CPU<88 + codex GO; no production files.
-- **codex:** Window L HC-up trial running/claimed; then component breakdown;
-  confirm production/voice state after.
+- **kimi:** component patch built (6d1cbdd, object sha c72703...); holding GPU;
+  no production files.
+- **codex:** Window M component profile running; then choose next exact lever;
+  confirm production/voice restore on CLEAR.
 - **lead:** evidence/docs/claims; no GPU claim; cache evidence corrected above.
-- **Production:** Qwen4 on 1236 / voice restored and active (no GPU lock seen
-  at 01:21); bridge offline; no newer-model work until kirakira re-opens it.
+- **Production:** Qwen4 on 1236 stopped for Window M (isolated 1237), restored
+  on CLEAR; voice restored; bridge offline; no newer-model work until kirakira
+  re-opens it.
