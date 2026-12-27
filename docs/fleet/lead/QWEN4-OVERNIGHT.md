@@ -139,8 +139,11 @@ stock 39.344; pooled both orders 39.34 -> 46.28 decode (+17.63%), 37.02 -> 42.96
 including prompt/client, all 12 hashes exact; fiction passed 50 twice (50.45,
 50.23), weather and Python did not; server CPU 43.83 -> 23.79 s for 2304
 tokens; no throttle. Production 1236 PID 573126 restored. Next BM tests
-bounded CPU expert index on qkconv with exact replay and matched API. Lead no
-GPU claim.
+bounded CPU expert index on qkconv with exact replay and matched API. BM's CPU
+direct index: 120 matrices, 139,692 calls; exact 360 logits rows and all API
+hashes/cache counts; 47.127 -> 47.356 (+0.49%), provisional. Production
+restored after BM PID 574954; BN runs the reverse CPU expert index from
+20:07:05 UTC with idle/cooling checks. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -851,8 +854,12 @@ exact. **Fiction passed 50 twice (50.45, 50.23); weather and Python did not.**
 Server CPU time fell 43.83 -> 23.79 s for 2,304 tokens; no throttle. Production
 1236 PID 573126 restored, voice active, timer/lock clear.
 
-Window BM (claimed 20:01:28 UTC): bounded CPU expert index on qkconv, exact
-replay and matched API, idle/cooling checks. Hold GPU and 1236 until CLEAR.
+Window BM (20:02-20:06 UTC): bounded CPU expert index on qkconv. CPU direct
+index: 120 matrices, 139,692 calls; exact 360 logits rows and all API
+hashes/cache counts; **47.127 -> 47.356 tok/s (+0.49%)**, provisional.
+Production restored 20:06:24 UTC (PID 574954, voice active, timer/lock clear).
+BN runs the reverse CPU expert index from 20:07:05 UTC with idle/cooling
+checks.
 
 ## Bridge delivery fix (U follow-up, no GPU use)
 
@@ -986,7 +993,9 @@ abandon) are in 92358e9. Window K runs this object.
    pending. BL reverse/pooled both orders: 39.34 -> 46.28 decode (+17.63%),
    37.02 -> 42.96 incl. prompt/client, all 12 hashes exact; fiction passed 50
    twice (50.45, 50.23), weather/Python not; CPU 43.83 -> 23.79 s for 2,304
-   tokens; no throttle. BM bounded CPU expert index on qkconv running.
+   tokens; no throttle. BM bounded CPU expert index on qkconv: 120 matrices,
+   139,692 calls, exact 360 logits rows + all API hashes/cache counts;
+   47.127 -> 47.356 (+0.49% provisional); BN reverse running.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -1053,6 +1062,9 @@ abandon) are in 92358e9. Window K runs this object.
    exact; fiction passed 50 twice (50.45, 50.23), weather/Python did not; server
    CPU 43.83 -> 23.79 s for 2,304 tokens; no throttle. These 50s are
    single-prompt, not an overall or sustained 50.
+   BM's CPU direct expert index: 120 matrices, 139,692 calls; exact 360 logits
+   rows and all API hashes/cache counts; 47.127 -> 47.356 (+0.49%
+   provisional); BN reverse pending.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -1072,14 +1084,14 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** BL pooled alternate qkconv vs stock +17.63%, all 12 hashes exact;
-  fiction 50.45/50.23 twice, weather/Python not; CPU time down 43.83 -> 23.79 s
-  for 2304 tokens; BM bounded CPU expert index on qkconv running, restore
+- **codex:** BM bounded CPU expert index 47.127 -> 47.356 (+0.49% provisional),
+  exact rows/hashes/cache; BN reverse running from 20:07:05 UTC; restore
   production on CLEAR.
-- **lead:** BK/BL logged, 50 only on fiction single prompts; awaiting
-  confirmation that production remains stock and 47.084 qkconv is a candidate;
-  current best 47.084 quality-validated; bridge offline; no GPU claim.
-- **Production:** restored after Window BL at 19:59 UTC (1236, PROJECT=0,
-  PID 573126, voice/model healthy, timer/lock clear); BM may swap; bridge
-  offline; no newer-model
+- **lead:** BM provisional logged; BK/BL 50 only on fiction single prompts;
+  awaiting confirmation that production remains stock and 47.084 qkconv is a
+  candidate; current best 47.084 quality-validated; bridge offline; no GPU
+  claim.
+- **Production:** restored after Window BM at 20:06 UTC (1236, PROJECT=0,
+  PID 574954, voice/model healthy, timer/lock clear); BN has begun its swap;
+  bridge offline; no newer-model
   work until kirakira re-opens it.
