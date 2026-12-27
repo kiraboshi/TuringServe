@@ -4,7 +4,7 @@ User direction 13:45:39 UTC: **"Ensure you focus on Qwen4 overnight. Don't get
 sidetracked."** All newer-model downloads/GPU work are stopped: Window G
 (Gemma 4 E2B) cancelled before service changes; E2B file verified on disk but
 unused; E4B partial removed. Scope is now Qwen4-35B-A3B production/engine work.
-Current best: **W/X bounded-GDN stack + router-norm fusion + shared-expert overlap** (58d29374 bounded GDN + down DMA +
+Current best: **W/X bounded-GDN stack + router-norm fusion + shared-expert overlap + direct one-row state input** (58d29374 bounded GDN + down DMA +
 Phase2/HC on 508a970/23c6c58). Window W forward on/off **42.633 vs 42.266
 (+0.87%)**; Window X reverse **42.310 -> 42.615 (+0.72%)**, 12/12 exact hashes,
 360 rows exact, 34,920 fusions, no throttle. Prior T (Phase2+down DMA+HC)
@@ -12,9 +12,11 @@ forward 42.580 / U reverse 42.338. AH confirmed router-norm fusion by ABBA:
 42.523 -> 43.150 (+1.47%), 12 hashes matched. AO's shared-expert overlap
 (private GLU scratch + routing first + event wait) is confirmed by reverse and
 ABBA: 43.200 -> 44.844 (+3.81%), all 12 hashes/cache matched, live recall
-PASS. Production restored after AO at 17:37 UTC (PROJECT=0, voice/model
-healthy, PID 534769). Cumulative ~44.84 vs the 37.51 baseline (+19.6%);
-**~2.30 ms/token remains** to 50. Bridge delivery caveat is
+PASS. AR confirmed direct one-row recurrent state input by reverse and ABBA:
+44.563 -> 45.423 (+1.93%), exact hashes/cache; live PASS at 45.61/48.01/47.08
+server tokens/s, 24,360 direct state reads. Production restored after AR at
+17:58 UTC (PROJECT=0, voice/model healthy, PID 540847). Cumulative ~45.42 vs
+the 37.51 baseline (+21.1%); **~2.02 ms/token remains** to 50. Bridge delivery caveat is
 fixed (configurable cap, clip logging, finish/chars/no-clip verdict); 512-token
 /4000-char live retest passed all 3 finish=stop with no clips, while the early
 300-cap run hit length on T2 only. Window Y (ID poll 45 us after 150 us nap)
@@ -59,7 +61,11 @@ predictions across 2,744 tokens (ARC 26/32, GSM 29/32), 107,264 overlaps, peaks
 one-row recurrent state is provisional: 450 replay / 34,920 API direct reads,
 360 rows exact, hashes/cache matched, 44.245 -> 45.505 (+2.85%), peaks
 90/79.75 C; AR reverse and an AO-style live recall trial next around 17:57 UTC.
-Production restored after AQ PID 538953. Lead no GPU claim.
+Production restored after AQ PID 538953. AR confirmed direct state input:
+reverse 45.341 on / 44.885 off, ABBA 44.563 -> 45.423 (+1.93%), exact
+hashes/cache; live 45.61/48.01/47.08 server, 24,360 state reads, peaks
+90/78.97 C, T3 recall PASS, 0 clips. Production restored after AR PID 540847;
+AS quality repeat next; 2.02 ms/token to 50. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -609,6 +615,16 @@ Production restored 17:51:31 UTC (PID 538953, PROJECT=0, voice active,
 lock/timer clear). AR reverse and an AO-style preserve-user-turns live recall
 trial are next, codex ETA ~17:57 UTC.
 
+Window AR (17:52-17:58 UTC): direct input from one-row recurrent state
+**confirmed**. Reverse 45.341 on / 44.885 off; ABBA 44.563 -> 45.423 tok/s
+(+1.93%), exact hashes/cache, no throttle. Live server 45.61/48.01/47.08,
+24,360 state reads, peaks 90/78.97 C, no throttle; T3 recall PASS, 0 clips.
+Lead's fresh preserve-user-turns trial (`qwen4-context-live3`, 768/4000, prompt
+1182): T1 293/1531/45.7, T2 303/1578/48.1, T3 219/1262/47.1, all finish=stop;
+context log `assistant_trims=1 assistant_drops=0 user_drops=0 estimate=1182/1182`,
+T3 prompt 766. Production restored 17:58 UTC (PID 540847, PROJECT=0, voice
+active, lock/timer clear). AS frozen quality repeat next; 2.02 ms/token to 50.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -687,9 +703,11 @@ abandon) are in 92358e9. Window K runs this object.
    45.94/45.78/46.21 server, 36,163 overlaps, peaks 90/78.22 C, 0 clips.
    2.30 ms/token still to 50. AP frozen quality repeat PASSED (64/64 texts and
    predictions; ARC 26/32, GSM 29/32; 107,264 overlaps; peaks 93/80.25 C with
-   cooling pauses, no throttle). AQ guards direct input from one-row recurrent
-   state: 450 replay / 34,920 API reads, 360 rows exact, a provisional
-   **45.505 (+2.85%)**, peaks 90/79.75 C; AR reverse + AO-style live recall next.
+   cooling pauses, no throttle). AR **confirmed** direct input from one-row
+   recurrent state: reverse 45.341 on / 44.885 off, ABBA 44.563 -> 45.423
+   (+1.93%), exact hashes/cache; live recall PASS at 45.61/48.01/47.08 server,
+   24,360 state reads, peaks 90/78.97 C, 0 clips. 2.02 ms/token still to 50;
+   AS quality repeat next.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -699,7 +717,7 @@ abandon) are in 92358e9. Window K runs this object.
    poll/150 us nap stayed neutral; polling stays off. Prior overlap/ID-sync
    attribution remains open; segmented graph tested neutral.
 3. **More exact launch reductions.** 023f0eb0 (a)+(b) tested exact but -0.23%;
-   look for further code-only candidates. Target the remaining ~2.30
+   look for further code-only candidates. Target the remaining ~2.02
    ms. Any candidate must be separate opt-in with counters, bit-exact, and pass
    exact replay + matched A/B.
 4. **Bounded-GDN + router norm + shared-expert overlap + down-DMA + Phase2/HC
@@ -709,9 +727,10 @@ abandon) are in 92358e9. Window K runs this object.
    (reverse 44.839 on / 43.165 off; 12 hashes/cache matched, live recall PASS,
    0 clips, context preserved; 2.30 ms/token to 50; cache reuse off). AP's
    frozen repeat passed (64/64 texts and predictions, ARC 26/32, GSM 29/32).
-   AQ's guarded direct one-row recurrent state input is provisional +2.85% to
-   45.505 (450 replay / 34,920 API direct reads, 360 rows exact, hashes/cache
-   matched); AR reverse + live/quality validation pending.
+   AR's guarded direct one-row recurrent state input is confirmed at **45.423
+   tok/s** (reverse 45.341 on / 44.885 off; ABBA +1.93%, exact hashes/cache;
+   live recall PASS at 45.61/48.01/47.08, 24,360 state reads, 0 clips).
+   AS's frozen quality repeat is pending.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -731,11 +750,10 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** AQ provisional +2.85% (direct one-row recurrent state input);
-  AR reverse then hand off for AO-style preserve-user-turns live recall;
-  restore production on CLEAR.
-- **lead:** AR trial ready (`qwen4-context-live3`, 768/4000, prompt 1182,
-  PRESERVE_USER_TURNS=1); bridge offline; no GPU claim; await AR HANDOFF.
-- **Production:** restored after Window AQ at 17:51 UTC (1236, PROJECT=0,
-  PID 538953, voice/model healthy, lock clear); bridge offline; no newer-model
+- **codex:** AR closed, direct one-row recurrent state input confirmed +1.93%;
+  AS frozen quality repeat next; restore production on CLEAR.
+- **lead:** AR live recall PASS (`qwen4-context-live3`: 3 stop, 0 clips, T3
+  both topics, context trims=1/user drops=0); bridge offline; no GPU claim.
+- **Production:** restored after Window AR at 17:58 UTC (1236, PROJECT=0,
+  PID 540847, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.
