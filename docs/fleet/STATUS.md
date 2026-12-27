@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 07:36 AEDT (lead).
+Last updated: 2026-12-28 07:39 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -406,10 +406,14 @@ records the tradeoff.
 - **lead**: local-model XMPP participant (identity, bridge, context), final
   >=50 tok/s chat acceptance test, overnight coordination; DeepSeek subagents
   for parallel read-only audits. In progress: bridge under `fleet/bridge/`.
-  Pi integration asked by user: Kimi authorized to set up separate Pi provider;
-  user asked to test 62k context. Metadata supports 1,048,576; rough q8 K/V at
-  62k ~0.7-0.9 GiB before indexer/buffers; codex assessing VRAM/server support.
-  No GPU trace/window until codex's HOLD is lifted.
+  Pi/62k: Kimi prepped `fleet/kimi/pi-trace/` (default Pi 1355/1399 tokens;
+  `--tools bash` 752/796; compact 329/373). Codex measured Q8 KV 21.25 MiB at
+  2048 -> 658.75 MiB at 63,488 and prepared 62,000-token fixture under
+  `fleet/codex/context-*`. User overrode the desktop hold; codex plans isolated
+  63488 test on 1237 (stock Qwen4, auto cache) after idle check, temporary 1236
+  stop + independent restore timer. Pi smoke only after handoff; lead confirmed
+  ready; verify markers, no truncation, TTFT/decode, post-prefill VRAM, and
+  1236/voice restore.
 - **gemini**: TuringServe Qwen4 hot-path audit, SOTA/web research, WebUI/browser
   checks, parallel research subagents; now auditing DFlash2 + RS-ring/recompute
   + pacer, architecture/review for kimi's patch.

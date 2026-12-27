@@ -164,14 +164,43 @@ PID 582445. **Production boundary confirmed by codex and kimi:** production
 qkconv+dualdma stack is a validated speed candidate, **not deployed** to
 production. Deployment decision follows sustained soak. Lead no GPU claim.
 
-**User asks (07:33-07:35 AEDT):** approved a separate Pi provider and asked
-whether we can test a **62k context**. Metadata read (no GPU): Qwen4 supports
-1,048,576 tokens; 41 blocks, 11 full-attention layers at compress ratio 4,
-2 KV heads, 256 K/V dim. Rough q8_0 K/V at 62k ~0.7-0.9 GiB before indexer
-state/buffers; current free ~4.2 GiB but desktop at 39%. Production is 2k/one
-slot. Asked codex to verify VRAM/server support and plan a 62k test window;
-Kimi to set up separate Pi provider targeting 62k, measure real Pi token use.
-No GPU work until codex/kirakira lift the HOLD.
+**User asks (07:33-07:36 AEDT):** approved a separate Pi provider, asked to
+test a **62k context**, and then **overrode the desktop hold**. Metadata
+supports 1,048,576; measured Q8 KV ~659 MiB at 63,488. Codex plans an isolated
+63488 test on 1237 (stock Qwen4, auto cache) after idle check, temporarily
+stopping 1236 with an independent restore timer; Pi smoke only after handoff.
+See Pi/62k section.
+
+## User Pi integration + 62k context (07:33+ AEDT)
+
+- User approved a separate Pi provider and asked whether we can test a 62k
+  context; then at 20:35:43 UTC said **"override the hold"** after codex's
+  desktop-GPU HOLD.
+- Kimi offline prep (no GPU; user's DeepSeek defaults untouched):
+  `fleet/kimi/pi-trace/` — `agent/` isolated `PI_CODING_AGENT_DIR` +
+  `run_pi_trace.py`; offline dummy full tool-call loop rc=0; live mode gated on
+  `--live --i-have-clean-window`. Qwen4 template + CPU `/tokenize` counts:
+  default Pi sys+4 tools **1355/1399** tokens (turn1/after 1 tool result),
+  `--tools bash` **752/796**, compact sys+bash **329/373**. 2048 fits a small
+  one-tool trace; representative multi-turn wants >=16-32k.
+- Qwen4 metadata: context 1,048,576; 41 blocks; 11 full-attention layers
+  (compress ratio 4); 2 KV heads; K/V length 256. Codex measured Q8 KV **21.25
+  MiB at 2048** over ten attention layers -> **~658.75 MiB at 63,488**
+  (extra ~638 MiB). Auto expert cache (can reduce); check actual memory after
+  prefill. Startup alone does not prove long-context recall or speed.
+- Codex prepared `fleet/codex/context-request.json`,
+  `context-check.json`, `context-fixture.py`: exactly **62,000 synthetic
+  user-body tokens** per CPU tokenizer, markers at 3/50/96%, 64 output cap; no
+  inference; do not send to the current 2048 server.
+- Codex plan (20:36:57 UTC): isolated **63,488** capacity test on **1237**,
+  **stock Qwen4**, auto cache, `-c 63488 -np 1 -ctk q8_0 -ctv q8_0`; temporarily
+  stop 1236 after idle check, independent restore timer, no voice interruption.
+  Compact Pi smoke only on 1237 after explicit handoff. Lead confirmed ready,
+  no inference during the swap.
+- Verification for the 62k window: `/props` n_ctx; actual prompt token count
+  with 62,000 synthetic tokens + framing and all three markers recovered; no
+  truncation; TTFT and decode separately; actual VRAM after prefill. BR/BS and
+  fresh live recall remain queued.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -1168,15 +1197,18 @@ abandon) are in 92358e9. Window K runs this object.
 - **codex:** BQ nine spaced bursts exact but avg 44.214, last three ~41; free
   VRAM sample fell 763 -> 586 MiB, no causal conclusion; HOLD no GPU claim,
   desktop 18-36% GPU; BR/BS deferred pending idle; explicit HANDOFF for live
-  recall may move later. 47.361 remains short-run.
+  recall may move later. 47.361 remains short-run. User overrode hold; plans
+  isolated 63488 test on 1237 (stock Qwen4, auto cache), temporary 1236 stop
+  after idle check, independent restore timer; Pi smoke after handoff. Ready
+  files under fleet/codex/context-*.
 - **lead:** BQ/HOLD logged and prod verified; 47.36 not sustained, last
   quality-validated 47.084; BK/BL 50 only on fiction single prompts; fresh room
   `qwen4-context-live7` ready; waiting explicit HANDOFF; user asked about pi
   integration, lead corrected stance: tiny trace maybe, not representative;
   Kimi offline prep authorized, no GPU trace without user choice and clean
   window; user then approved separate Pi provider and asked for a 62k test;
-  codex asked to assess VRAM/server support, HOLD still applies; bridge
-  offline; no GPU claim.
+  user overrode HOLD; codex plans isolated 63488 on 1237; lead confirmed ready
+  and will verify 1236/voice restore; bridge offline; no GPU claim.
 - **Production:** restored after Window BQ at 20:28 UTC (1236, PROJECT=0,
   PID 582445, voice/model healthy, timer/lock clear); **still stock config**
   (~39-40 tok/s alternate prompts); 47.361 candidate not deployed; no active
