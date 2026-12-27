@@ -68,6 +68,19 @@ it. Kimi is code-only on the stage-profile patch; lead has no GPU claim.
    off vs on at width 1 to confirm the effect), (c) attention/KV/fattn,
    (d) router/norms + host sync/launch gaps. Code-only now; no GPU until
    codex claims a window and production is stopped/restored.
+   - **Patch is code-only ready (kimi, 00:49):** `fleet/patches/kimi-stage-prof.patch`,
+     branch `origin/perf/qwen4-prof-kimi` @ `88e33d8` (off 9044b1b, no
+     group-verify kernel); touches `moe_cache.cuh` + 3 lines `ggml-cuda.cu`,
+     so only `ggml-cuda.cu` needs rebuilding. Default off makes no CUDA calls;
+     env=1 uses deferred `cudaEventQuery` collection, never syncs on its own
+     events, skips CUDA-graph capture, and prints per-width `q4-prof` lines every
+     120 graphs (wall, graph GPU span, gate, up, down, moe_other, dma,
+     id_wait_host; fused gate+up counts under gate; dma can overlap compute).
+     Kimi is holding the single-object nvcc check until Window H CLEAR and
+     CPU<88C with a CLAIM. Next profile window: same binary env=0 uninstrumented
+     control vs env=1 instrumented, production flags, blocking waits, at least
+     2x384 decoded tokens to get 120-graph rows; require identical output and
+     wall within noise.
 2. **Attack the measured floor with an exact lever.** Kimi's leading candidate
    is A2: device-side miss path / async expert-cache fill, overlapping miss H2D
    DMA with gate/up/down or across layers; this targets the ~31 ms floor with
