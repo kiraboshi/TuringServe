@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 05:18 AEDT (lead).
+Last updated: 2026-12-28 05:24 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS and AT; production 1236 is active at PROJECT=0 (PID 545176 at 05:13),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT and AU; production 1236 is active at PROJECT=0 (PID 547119 at 05:20),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -263,7 +263,15 @@ records the tradeoff.
   replay/46,564 API dispatches, hashes/cache matched; 45.624 -> 46.065 tok/s
   (+0.97% tentative), peaks 92/79.72 C; production restored PROJECT=0 PID
   545176, voice active, lock/timer clear. AU reverse + preserve-user-turns live
-  recall next, ETA ~18:19 UTC. Lead has no GPU claim.
+  recall next, ETA ~18:19 UTC. Window AU closed 18:20 UTC: reverse 45.312 on /
+  45.586 off, pooled 45.605 -> 45.686 (+0.18%) neutral; keep bit8 off. Live
+  server 46.84/48.01/47.63, peaks 89/80.94 C, no throttle; T3 recall PASS,
+  0 clips; lead context trial (qwen4-context-live4, 768/4000, prompt 1182): T1
+  467/2409/46.9, T2 446/2313/48.1, T3 283/1548/47.6, all finish=stop, context
+  trims=3/drops=0/user_drops=0, estimate 1173/1182, T3 prompt 766. Production
+  restored PROJECT=0 PID 547119, voice active, lock/timer clear. AV sustained
+  statein-v1 without cooling pauses next; 2.02 ms/token to 50. Lead has no GPU
+  claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -718,17 +726,23 @@ records the tradeoff.
   on 32,768 ordered indices over 4,096 synthetic rows, 360 FP32 replay rows,
   606 replay/46,564 API dispatches, hashes/cache matched; 45.624 -> 46.065
   tok/s (+0.97% tentative), peaks 92/79.72 C; production restored PID 545176.
+  Window AU closed 18:20 UTC: reverse 45.312 on / 45.586 off, pooled 45.605 ->
+  45.686 (+0.18%) neutral; keep bit8 off. Live server 46.84/48.01/47.63, peaks
+  89/80.94 C, no throttle; T3 recall PASS; lead context trial
+  (qwen4-context-live4): T1 467/2409/46.9, T2 446/2313/48.1, T3 283/1548/47.6,
+  all finish=stop, context trims=3/drops=0/user_drops=0, estimate 1173/1182;
+  production restored PID 547119.
   Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: AU reverse + live recall of bitonic top-8; gated
+  Window I. Next: AV sustained statein-v1 without cooling pauses; gated
   norm/alpha/cache remain off;
   then cache reuse
   left off, then
-  bounded-GDN + router norm + shared-expert overlap + direct state (+ bitonic
-  top-8 provisional) stack production decision after soak,
+  bounded-GDN + router norm + shared-expert overlap + direct state stack
+  production decision after AV and soak,
   then MoE ID
   reductions; A2 only if ID work stalls. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.

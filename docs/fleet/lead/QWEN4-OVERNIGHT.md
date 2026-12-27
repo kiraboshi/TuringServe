@@ -73,7 +73,12 @@ GPU claim. AT's bitonic top-8 is provisional: bit8-v1 exact on 32,768 ordered
 indices over 4,096 synthetic rows, 360 FP32 replay rows, 606 replay/46,564 API
 dispatches, hashes/cache matched, 45.624 -> 46.065 (+0.97%), peaks 92/79.72 C;
 AU reverse + fresh preserve-user-turns live recall next around 18:19 UTC.
-Production restored after AT PID 545176. Lead no GPU claim.
+Production restored after AT PID 545176. **AU reverse lost: 45.312 on / 45.586
+off, pooled 45.605 -> 45.686 (+0.18%) neutral; bitonic top-8 stays off.** AU
+live recall PASS 46.84/48.01/47.63, peaks 89/80.94 C, no throttle; T3 both
+topics, 3 assistant trims/0 user drops, 0 clips. Production restored after AU
+PID 547119; AV sustained statein-v1 without cooling pauses next. Lead no GPU
+claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -648,6 +653,16 @@ restored 18:13:08 UTC (PID 545176, PROJECT=0, voice active, lock/timer clear).
 AU reverse and a fresh preserve-user-turns live recall trial are next, codex
 ETA ~18:19 UTC.
 
+Window AU (18:14-18:20 UTC): bitonic top-8 reverse **lost**. Reverse 45.312 on
+/ 45.586 off; pooled 45.605 -> 45.686 (+0.18%, neutral); **keep bit8 off**.
+Live recall PASS at 46.84/48.01/47.63 server, peaks 89/80.94 C, no throttle.
+Lead's fresh preserve-user-turns trial (`qwen4-context-live4`, 768/4000, prompt
+1182): T1 467/2409/46.9, T2 446/2313/48.1, T3 283/1548/47.6, all finish=stop;
+context log `assistant_trims=3 assistant_drops=0 user_drops=0 estimate=1173/1182`,
+T3 prompt 766, both topics. Production restored 18:20 UTC (PID 547119,
+PROJECT=0, voice active, lock/timer clear). AV sustained statein-v1 test without
+cooling pauses next.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -731,11 +746,11 @@ abandon) are in 92358e9. Window K runs this object.
    (+1.93%), exact hashes/cache; live recall PASS at 45.61/48.01/47.08 server,
    24,360 state reads, peaks 90/78.97 C, 0 clips. 2.02 ms/token still to 50;
    AS quality repeat PASSED on statein-v1 (64/64 texts, ARC 26/32, GSM 29/32,
-   80,400 direct reads, peaks 94/80.41 C, no throttle); exact bitonic top-8
-   specialization is now **tentative +0.97%** (bit8-v1: 32,768 ordered indices
-   on 4,096 synthetic rows, 360 FP32 replay rows, 606 replay/46,564 API,
-   hashes/cache matched, 45.624 -> 46.065, peaks 92/79.72 C). AU reverse + live
-   recall next, ETA ~18:19 UTC; if confirmed, ~1.71 ms/token to 50.
+   80,400 direct reads, peaks 94/80.41 C, no throttle). AT's bitonic top-8
+   (bit8-v1 exact, 32,768 ordered indices, 606 replay/46,564 API, hashes/cache
+   matched) was +0.97% tentative, but AU reverse lost (45.312 on / 45.586 off;
+   pooled +0.18% neutral), so bit8 stays off. AV sustained statein-v1 without
+   cooling pauses next; 2.02 ms/token to 50.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -761,9 +776,9 @@ abandon) are in 92358e9. Window K runs this object.
    AS's frozen quality repeat passed (statein-v1: 64/64 texts, ARC 26/32, GSM
    29/32, 80,400 direct reads, peaks 94/80.41 C with cooling pauses, no
    throttling).
-   AT's bitonic top-8 is tentative +0.97% to 46.065 (bit8-v1 exact; 606
-   replay/46,564 API; 360 FP32 rows; peaks 92/79.72 C); AU reverse + live
-   quality validation pending.
+   AT's bitonic top-8 was +0.97% tentative, but AU reverse was neutral
+   (+0.18%; 45.312 on / 45.586 off); keep bit8 off. AV sustained statein-v1
+   without cooling pauses next.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -783,10 +798,10 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** AT closed, bitonic top-8 tentative +0.97%; AU reverse then hand off
-  for preserve-user-turns live recall; restore production on CLEAR.
-- **lead:** AU trial ready (`qwen4-context-live4`, 768/4000, prompt 1182,
-  PRESERVE_USER_TURNS=1); bridge offline; no GPU claim; await AU HANDOFF.
-- **Production:** restored after Window AT at 18:13 UTC (1236, PROJECT=0,
-  PID 545176, voice/model healthy, lock clear); bridge offline; no newer-model
+- **codex:** AU closed, bitonic top-8 neutral and off; AV sustained statein-v1
+  without cooling pauses next; restore production on CLEAR.
+- **lead:** AU live recall PASS (`qwen4-context-live4`: 3 stop, 0 clips, T3
+  both topics, 3 assistant trims/0 user drops); bridge offline; no GPU claim.
+- **Production:** restored after Window AU at 18:20 UTC (1236, PROJECT=0,
+  PID 547119, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.
