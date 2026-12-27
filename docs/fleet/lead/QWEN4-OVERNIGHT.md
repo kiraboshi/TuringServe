@@ -104,7 +104,11 @@ UTC. BB confirmed the convolution history update: reverse 45.762 on / 45.441
 off, ABBA 45.465 -> 46.135 (+1.48%), all hashes/cache matched; live
 46.70/48.07/46.90 server, 31,552 conv4 updates, peaks 91/77.28 C, T3 recall
 PASS, 0 clips. Production restored after BB PID 556514; cooled frozen quality
-repeat next; 1.68 ms/token to 50. Lead no GPU claim.
+repeat next; 1.68 ms/token to 50. BC's conv4-v1 frozen quality check passed:
+64/64 identical texts over 2,744 tokens, ARC 26/32, GSM 29/32, 77,720 updates,
+peaks 93/78.5 C with cooling pauses, no throttling. Production restored after
+BC PID 559247. BD tests matched 150 vs 100 us routing pauses next, ETA ~19:15
+UTC. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -746,6 +750,13 @@ log `assistant_trims=2 assistant_drops=0 user_drops=0 estimate=1182/1182`, T3
 prompt 767. Production restored 19:00 UTC (PID 556514, PROJECT=0, voice active,
 lock/timer clear). Cooled frozen quality repeat next; 1.68 ms/token to 50.
 
+Window BC (19:00-19:09 UTC): conv4-v1 frozen quality check under cooling
+pauses. **64/64 identical texts over 2,744 tokens, ARC 26/32, GSM 29/32**;
+77,720 convolution updates; peaks 93/78.5 C, no throttling. Production restored
+19:09:18 UTC (PID 559247, PROJECT=0, voice active, timer/lock clear). This
+quality-validates the 46.135 conv-history stack. BD tests matched 150 vs 100 us
+routing pauses next, ETA ~19:15 UTC.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -852,7 +863,10 @@ abandon) are in 92358e9. Window K runs this object.
    90/79.50 C. BB **confirmed** it: reverse 45.762 on / 45.441 off, ABBA
    45.465 -> 46.135 (+1.48%), all hashes/cache matched; live PASS at
    46.70/48.07/46.90 server, 31,552 conv4 updates, peaks 91/77.28 C, 0 clips.
-   1.68 ms/token to 50; cooled frozen quality repeat next.
+   1.68 ms/token to 50. BC's frozen quality repeat passed (conv4-v1: 64/64
+   identical texts over 2,744 tokens, ARC 26/32, GSM 29/32, 77,720 updates,
+   peaks 93/78.5 C with cooling pauses, no throttling). BD tests matched 150
+   vs 100 us routing pauses next, ETA ~19:15 UTC.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -895,7 +909,9 @@ abandon) are in 92358e9. Window K runs this object.
    peaks 90/79.50 C). BB **confirmed** it at **46.135 tok/s** (reverse 45.762 on
    / 45.441 off; ABBA +1.48%, exact hashes/cache; live PASS at
    46.70/48.07/46.90, 31,552 conv4 updates, peaks 91/77.28 C, 0 clips); cooled
-   frozen quality repeat pending.
+   frozen quality repeat **passed** (64/64 texts, ARC 26/32, GSM 29/32, 77,720
+   updates, peaks 93/78.5 C with cooling pauses, no throttling). BD tests matched
+   150 vs 100 us routing pauses next.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -915,10 +931,12 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** BB closed, convolution history update confirmed +1.48% to 46.135;
-  cooled frozen quality repeat next; restore production on CLEAR.
-- **lead:** BB live recall PASS (`qwen4-context-live5`: 3 stop, 0 clips, T3
-  both topics, 2 assistant trims/0 user drops); bridge offline; no GPU claim.
-- **Production:** restored after Window BB at 19:00 UTC (1236, PROJECT=0,
-  PID 556514, voice/model healthy, lock/timer clear); bridge offline; no newer-model
+- **codex:** BC conv4-v1 frozen quality PASS (64/64, ARC 26/32, GSM 29/32);
+  BD matched 150 vs 100 us routing pauses running, ETA ~19:15 UTC; restore
+  production on CLEAR.
+- **lead:** BC quality pass logged; BB live recall PASS; bridge offline; no GPU
+  claim.
+- **Production:** restored after Window BC at 19:09 UTC (1236, PROJECT=0,
+  PID 559247, voice/model healthy, timer/lock clear); BD has begun its swap;
+  bridge offline; no newer-model
   work until kirakira re-opens it.
