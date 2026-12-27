@@ -42,6 +42,9 @@ baseline. All 47.x figures further down are pre-reboot Discrete history.
   Pi 1.12's stock 16k reserve would compact every turn). It requires a dedicated
   16k server on 1237; the next window would stop 1236 and keep voice in standby.
   Next step: user direct go to Codex for that window.
+- The pilot used Pi 0.84.2; the 16k launcher uses Pi 1.12.0. Codex wants a fresh
+  synthetic recall case above 2,444 tokens before edit tests; Kimi's live smoke
+  covers read→bash→edit→unittest and aborts if free VRAM falls below 300 MiB.
 
 ---
 
