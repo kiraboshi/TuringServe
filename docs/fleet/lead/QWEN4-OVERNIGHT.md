@@ -55,7 +55,11 @@ server 45.94/45.78/46.21, 36,163 overlaps, peaks 90/78.22 C, T3 recall PASS,
 0 clips; AP frozen repeat next. AP reproduced all 64 reference texts and
 predictions across 2,744 tokens (ARC 26/32, GSM 29/32), 107,264 overlaps, peaks
 93/80.25 C with cooling pauses, no throttling. Production restored after AP PID
-537083; guarded single-row state read next. Lead no GPU claim.
+537083; guarded single-row state read next. AQ's guarded direct input from
+one-row recurrent state is provisional: 450 replay / 34,920 API direct reads,
+360 rows exact, hashes/cache matched, 44.245 -> 45.505 (+2.85%), peaks
+90/79.75 C; AR reverse and an AO-style live recall trial next around 17:57 UTC.
+Production restored after AQ PID 538953. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -598,6 +602,13 @@ quality-validated. Production restored 17:44:37 UTC (PID 537083, PROJECT=0,
 voice active, lock/timer clear). Codex prepares a guarded single-row state
 read next; 2.30 ms/token to 50.
 
+Window AQ (17:45-17:51 UTC): guarded direct input from one-row recurrent state.
+450 direct state reads in replay, 34,920 in API, 360 rows exact, hashes and
+cache match; **44.245 -> 45.505 tok/s (+2.85%, provisional)**, peaks 90/79.75 C.
+Production restored 17:51:31 UTC (PID 538953, PROJECT=0, voice active,
+lock/timer clear). AR reverse and an AO-style preserve-user-turns live recall
+trial are next, codex ETA ~17:57 UTC.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -676,7 +687,10 @@ abandon) are in 92358e9. Window K runs this object.
    45.94/45.78/46.21 server, 36,163 overlaps, peaks 90/78.22 C, 0 clips.
    2.30 ms/token still to 50. AP frozen quality repeat PASSED (64/64 texts and
    predictions; ARC 26/32, GSM 29/32; 107,264 overlaps; peaks 93/80.25 C with
-   cooling pauses, no throttle); guarded single-row state read next. AG's narrowed gated-norm
+   cooling pauses, no throttle). AQ guards direct input from one-row recurrent
+   state: 450 replay / 34,920 API reads, 360 rows exact, a provisional
+   **45.505 (+2.85%)**, peaks 90/79.75 C; AR reverse + AO-style live recall next.
+   AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
    misses; static 3600 MiB grid saves only 0.30%. AA cut misses 7.59% and was
@@ -695,6 +709,9 @@ abandon) are in 92358e9. Window K runs this object.
    (reverse 44.839 on / 43.165 off; 12 hashes/cache matched, live recall PASS,
    0 clips, context preserved; 2.30 ms/token to 50; cache reuse off). AP's
    frozen repeat passed (64/64 texts and predictions, ARC 26/32, GSM 29/32).
+   AQ's guarded direct one-row recurrent state input is provisional +2.85% to
+   45.505 (450 replay / 34,920 API direct reads, 360 rows exact, hashes/cache
+   matched); AR reverse + live/quality validation pending.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -714,10 +731,11 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** AP frozen repeat PASSED; preparing guarded single-row state read;
+- **codex:** AQ provisional +2.85% (direct one-row recurrent state input);
+  AR reverse then hand off for AO-style preserve-user-turns live recall;
   restore production on CLEAR.
-- **lead:** AO live recall PASS (`qwen4-context-live2`: 3 stop, 0 clips, T3
-  both topics); bridge offline; no GPU claim; await next handoff.
-- **Production:** restored after Window AP at 17:44 UTC (1236, PROJECT=0,
-  PID 537083, voice/model healthy, lock clear); bridge offline; no newer-model
+- **lead:** AR trial ready (`qwen4-context-live3`, 768/4000, prompt 1182,
+  PRESERVE_USER_TURNS=1); bridge offline; no GPU claim; await AR HANDOFF.
+- **Production:** restored after Window AQ at 17:51 UTC (1236, PROJECT=0,
+  PID 538953, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.

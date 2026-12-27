@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 04:48 AEDT (lead).
+Last updated: 2026-12-28 04:55 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO and AP; production 1236 is active at PROJECT=0 (PID 537083 at 04:44),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP and AQ; production 1236 is active at PROJECT=0 (PID 538953 at 04:51),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -242,8 +242,12 @@ records the tradeoff.
   on ahead-v3 reproduced all 64 reference texts and predictions across 2,744
   tokens; ARC 26/32, GSM 29/32, 107,264 overlaps, peaks 93/80.25 C with cooling
   pauses, no throttling; production restored PROJECT=0 PID 537083, voice
-  active, lock/timer clear. Next: guarded single-row state read; 2.30 ms/token
-  to 50. Lead has no GPU
+  active, lock/timer clear. Window AQ closed 17:51 UTC: guarded direct input
+  from one-row recurrent state, 450 replay/34,920 API direct reads, 360 rows
+  exact, hashes/cache match; 44.245 -> 45.505 tok/s (+2.85% provisional),
+  peaks 90/79.75 C; production restored PROJECT=0 PID 538953, voice active,
+  lock/timer clear. AR reverse + AO-style live recall next (qwen4-context-live3,
+  ETA ~17:57 UTC); 2.30 ms/token confirmed, ~1.98 provisional. Lead has no GPU
   claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
@@ -683,16 +687,19 @@ records the tradeoff.
   restored PID 534769. Window AP closed 17:44 UTC: ahead-v3 64/64 reference
   texts and predictions across 2,744 tokens, ARC 26/32, GSM 29/32, 107,264
   overlaps, peaks 93/80.25 C with cooling pauses, no throttling; production
-  restored PID 537083. Cache
+  restored PID 537083. Window AQ closed 17:51 UTC: guarded direct input from
+  one-row recurrent state, 450 replay/34,920 API direct reads, 360 rows exact,
+  hashes/cache match; 44.245 -> 45.505 tok/s (+2.85% provisional), peaks
+  90/79.75 C; production restored PID 538953. Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: guarded single-row state read; gated norm/alpha/cache remain
-  off; then cache reuse
+  Window I. Next: AR reverse of direct state input, then AO-style lead live
+  recall; gated norm/alpha/cache remain off; then cache reuse
   left off, then
-  bounded-GDN + router norm + shared-expert overlap stack production decision
-  after soak,
+  bounded-GDN + router norm + shared-expert overlap (+ AQ direct-state pending
+  reverse) stack production decision after soak,
   then MoE ID
   reductions; A2 only if ID work stalls. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.
