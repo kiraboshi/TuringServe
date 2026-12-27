@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 01:22 AEDT (lead). Update this file or post corrections in `#tasks`.
+Last updated: 2026-12-28 01:29 AEDT (lead). Update this file or post corrections in `#tasks`.
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J and K; current production
-  PID is 483039 (after Window K). Kimi's profiler build passed at 00:54
+  PID is 485149 (at 01:27). Kimi's profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
   UTC: profile off 37.67 vs on 35.95 tok/s, 90.4% hit, 8805/8820 slots,
   min-free 731/729 MiB. Window J completed 14:08 UTC: 4,608 tokens at 8,730
@@ -67,8 +67,12 @@ records the tradeoff.
   tok/s, 90.29% hit, 761 MiB min-free, 3/3 responses and counters identical;
   id2follow 56.4 us x 43,044 = 2.25 ms/graph; down2id 326 us x 41,968 = 12.67
   ms/graph (1,079 boundary skips); skipped_pending=0; span 29.006 ms. Qwen4 and
-  voice restored, active. No GPU claim now: codex is doing a CPU-only single
-  mmvq HC-up object build; kimi is doing a code-only down->IDs breakdown. Lead
+  voice active. Kimi's component-breakdown patch is code-only ready but unbuilt
+  (branch 6d1cbdd..., 8 disjoint classes plus TURINGSERVE_PROFILE_SAMPLE
+  detail sampling). Codex released the HC-up CPU build at 14:22 (20 registers,
+  0 barriers, no spills) and claimed Window L 14:24-14:40 UTC for HC warp
+  off/on, logit replay plus 3x384. At 01:27 no 1237 listener, no lock and GPU
+  idle were seen; production 1236 active. Hold GPU/heavy CPU until CLEAR. Lead
   has no GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
@@ -352,7 +356,7 @@ records the tradeoff.
   overnight. Don't get sidetracked."):** all newer-model work PAUSED. Window G
   (Gemma 4 E2B) cancelled before service changes; E2B verified file remains on
   disk but unused; E4B partial removed; Qwen4 production was restored after
-  Window K on 1236 (current PID 483039), voice healthy, bridge offline. Window D
+  Window K on 1236 (current PID 485149), voice healthy, bridge offline. Window D
   matched ordinary is 37.23
   tok/s 3x384 at 8805 slots (seggraphs ON 36.29, keep off); group-verify
   neutral. Window I profile-off control is 37.67 tok/s (profile-on 35.95), 3/3
@@ -368,15 +372,16 @@ records the tradeoff.
   8,730 slots, 90.29% hit, 761 MiB min-free, 3/3 identical; ID completion ->
   follow-up only 2.25 ms vs down-end -> IDs 12.67 ms (largest interval; includes
   attention/norm/router/D2H, 1,079 boundary skips), span 29.006 ms. This weakens
-  A2's pure host-bubble premise; next is kimi's code-only breakdown by
-  attention/recurrent/router (plus HC/output head) and codex's opt-in exact
-  HC-up warp-kernel trial (81 calls/token, CPU-only build now). Cache
+  A2's pure host-bubble premise; next is codex's Window L opt-in exact HC-up
+  warp-kernel trial (81 calls/token) and kimi's code-only 8-class breakdown
+  (attn/recurrent/router/shexp/moe_id/hc/outhead/other, 6d1cbdd...; nvcc after
+  Window L CLEAR + CPU<88 + codex GO). Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: down -> IDs breakdown and HC-up trial; A2 only if the
-  removable share is shown. See
+  Window I. Next: Window L HC-up trial, then sampled component breakdown; A2
+  only if the removable share is shown. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.
 - Evidence for Dory: fleet/lead/dory-bridge-sanity.log/.out,
   dory-bridge-sanity2.log/.out, dory-k1-bridge.*, dory-k1-long/,
