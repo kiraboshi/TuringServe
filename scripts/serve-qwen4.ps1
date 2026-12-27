@@ -8,7 +8,8 @@ param(
     [switch]$Mtp,
     [switch]$LongPrefill,
     [switch]$NoUi,
-    [int]$ExpertCacheMB = 0
+    [ValidatePattern('^(0|auto|stream|[1-9][0-9]*)$')][string]$ExpertCacheMB = '0',
+    [ValidateRange(2,128)][int]$NumLayers = 40
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -46,13 +47,19 @@ function Get-FreeVramMiB {
             if ([int]::TryParse($first, [ref]$mib)) { return $mib }
         }
     } catch {}
+    Write-Warning 'Could not detect free VRAM via nvidia-smi; using fallback GPU expert block counts.'
     return 0
 }
 
 function Build-CpuBlockRegex([int]$firstCpuBlock) {
-    # Matches blk.<k>.ffn_(up|down|gate|gate_up)_exps.weight for k in [$firstCpuBlock..39].
-    $nums = ($firstCpuBlock..39) -join '|'
-    return "token_embd\.weight=CPU,^blk\.($nums)\.ffn_(up|down|gate|gate_up)_exps\.weight$=CPU"
+    # Matches blk.<k>.ffn_(up|down|gate|gate_up)_exps.weight for k in [$firstCpuBlock..($NumLayers-1)].
+    $lastCpuBlock = $NumLayers - 1
+    $pattern = 'token_embd\.weight=CPU'
+    if ($firstCpuBlock -le $lastCpuBlock) {
+        $nums = ($firstCpuBlock..$lastCpuBlock) -join '|'
+        $pattern += ",^blk\.($nums)\.ffn_(up|down|gate|gate_up)_exps\.weight$=CPU"
+    }
+    return $pattern
 }
 
 $previous = $env:Path
@@ -76,10 +83,8 @@ try {
         $options += @('--path', $webui)
     }
 
-    if ($ExpertCacheMB -ne 0) {
-        $env:TURINGSERVE_EXPERT_CACHE_MB = "$ExpertCacheMB"
-        $options += @('-ot', 'token_embd\.weight=CPU,^blk\.[0-9]+\.ffn_(up|down|gate|gate_up)_exps\.weight$=CPU')
-    } else {
+    if ($ExpertCacheMB -eq '0') {
+        Write-Host 'TuringServe expert cache: default profile (TURINGSERVE_EXPERT_CACHE_MB unset)'
         Remove-Item Env:TURINGSERVE_EXPERT_CACHE_MB -ErrorAction SilentlyContinue
         # For UD-Q2_K_XL (IQ3_XXS/IQ3_S experts), pinned PCIe op-offload is ~5x faster on prefill.
         # For UD-Q4_K_M, CPU AVX2 is faster on short prompts unless -LongPrefill is passed.
@@ -114,6 +119,16 @@ try {
                 $options += @('-ot', (Build-CpuBlockRegex $gpuBlocks))
             }
         }
+    } else {
+        $expertCacheValue = $ExpertCacheMB.ToLowerInvariant()
+        $env:TURINGSERVE_EXPERT_CACHE_MB = $expertCacheValue
+        $cacheMode = switch ($expertCacheValue) {
+            'auto' { 'auto budget from free VRAM' }
+            'stream' { 'stream-only (no LRU cache allocation)' }
+            default { "explicit budget of $expertCacheValue MB" }
+        }
+        Write-Host "TuringServe expert cache: $cacheMode (TURINGSERVE_EXPERT_CACHE_MB=$expertCacheValue)"
+        $options += @('-ot', 'token_embd\.weight=CPU,^blk\.[0-9]+\.ffn_(up|down|gate|gate_up)_exps\.weight$=CPU')
     }
     if ($Mtp) {
         $env:LLAMA_QWEN4_RS = '4'

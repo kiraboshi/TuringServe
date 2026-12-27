@@ -13,6 +13,7 @@
 #include "ggml-alloc.h"
 #include "ggml-impl.h"
 #include "ggml-q4-split-timing.h"
+#include "ggml-moe-cache-config.h"
 
 #include <assert.h>
 #include <limits.h>
@@ -1183,11 +1184,48 @@ static bool ggml_sched_direct_host_mmid(
     if (src->buffer->usage != GGML_BACKEND_BUFFER_USAGE_WEIGHTS || !ggml_backend_buffer_is_host(src->buffer)) {
         return false;
     }
-    const char * env = getenv("TURINGSERVE_EXPERT_CACHE_MB");
-    if (env == NULL || env[0] == '\0' || (env[0] == '0' && env[1] == '\0')) {
+    if (!turing_moe_cache_config_cached().enabled) {
         return false;
     }
-    return dst_backend != NULL && strncmp(ggml_backend_name(dst_backend), "CUDA", 4) == 0;
+    if (dst_backend == NULL || strncmp(ggml_backend_name(dst_backend), "CUDA", 4) != 0) {
+        return false;
+    }
+    // mul_mat_id_host_src0 runs on MMVQ/MMQ kernels, which require quantized src0 with QK8_1-aligned rows
+    // and F32 src1/dst; otherwise the scheduler must stage src0 into a CUDA buffer as usual.
+    const struct ggml_tensor * src1 = node->src[1];
+    const struct ggml_tensor * ids  = node->src[2];
+    if (src1 == NULL || ids == NULL || src1->type != GGML_TYPE_F32 || ids->type != GGML_TYPE_I32 || node->type != GGML_TYPE_F32) {
+        return false;
+    }
+    if (src->ne[0] % 32 != 0) {
+        return false;
+    }
+    switch (src->type) {
+        case GGML_TYPE_Q1_0:
+        case GGML_TYPE_Q4_0:
+        case GGML_TYPE_Q4_1:
+        case GGML_TYPE_Q5_0:
+        case GGML_TYPE_Q5_1:
+        case GGML_TYPE_Q8_0:
+        case GGML_TYPE_MXFP4:
+        case GGML_TYPE_NVFP4:
+        case GGML_TYPE_Q2_K:
+        case GGML_TYPE_Q3_K:
+        case GGML_TYPE_Q4_K:
+        case GGML_TYPE_Q5_K:
+        case GGML_TYPE_Q6_K:
+        case GGML_TYPE_IQ2_XXS:
+        case GGML_TYPE_IQ2_XS:
+        case GGML_TYPE_IQ2_S:
+        case GGML_TYPE_IQ3_XXS:
+        case GGML_TYPE_IQ3_S:
+        case GGML_TYPE_IQ1_S:
+        case GGML_TYPE_IQ4_XS:
+        case GGML_TYPE_IQ4_NL:
+            return true;
+        default:
+            return false;
+    }
 }
 
 static bool ggml_backend_sched_buffer_supported(ggml_backend_sched_t sched, struct ggml_tensor * t, int backend_id) {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common.cuh"
+#include "../ggml-moe-cache-config.h"
 
 #include <algorithm>
 #include <atomic>
@@ -43,25 +44,15 @@ struct turing_expert_key_hash {
 };
 
 static inline int64_t turing_moe_cache_requested_mb() {
-    static int64_t cached = []() -> int64_t {
-        const char * env = std::getenv("TURINGSERVE_EXPERT_CACHE_MB");
-        if (!env || env[0] == '\0') {
-            return 0;
-        }
-        if (std::strcmp(env, "stream") == 0) {
-            return -2;
-        }
-        return std::strtoll(env, nullptr, 10);
-    }();
-    return cached;
+    return turing_moe_cache_config_cached().requested_mb;
 }
 
 static inline bool turing_moe_cache_enabled() {
-    return turing_moe_cache_requested_mb() != 0;
+    return turing_moe_cache_config_cached().enabled;
 }
 
 static inline bool turing_moe_stream_only() {
-    return turing_moe_cache_requested_mb() == -2;
+    return turing_moe_cache_config_cached().stream_only;
 }
 
 static inline bool turing_moe_cache_stats_enabled() {
@@ -78,16 +69,8 @@ public:
     static constexpr size_t kSlotBytes = 4ULL * 1024ULL * 1024ULL; // 4 MiB per slot x 4 = 16 MiB L3-friendly ring
 
     void ensure_init(int device) {
-        if (initialized_) {
-            return;
-        }
-        ggml_cuda_set_device(device);
-        for (int i = 0; i < kSlots; ++i) {
-            CUDA_CHECK(cudaHostAlloc(&host_buf_[i], kSlotBytes, cudaHostAllocWriteCombined));
-            CUDA_CHECK(cudaEventCreateWithFlags(&slot_done_[i], cudaEventDisableTiming));
-            slot_used_[i] = false;
-        }
-        initialized_ = true;
+        std::lock_guard<std::mutex> lock(mutex_);
+        ensure_init_locked(device);
     }
 
     ~turing_pinned_h2d_ring() {
@@ -106,10 +89,11 @@ public:
 
     // Pipeline a pageable host->device transfer through the 4x4 MiB WriteCombined pinned ring.
     void copy_async(int device, void * dst_dev, const void * src_host, size_t nbytes, cudaStream_t stream) {
+        std::lock_guard<std::mutex> lock(mutex_);
         if (nbytes == 0) {
             return;
         }
-        ensure_init(device);
+        ensure_init_locked(device);
 
         const uint8_t * s = (const uint8_t *) src_host;
         uint8_t       * d = (uint8_t *) dst_dev;
@@ -129,6 +113,20 @@ public:
     }
 
 private:
+    void ensure_init_locked(int device) {
+        if (initialized_) {
+            return;
+        }
+        ggml_cuda_set_device(device);
+        for (int i = 0; i < kSlots; ++i) {
+            CUDA_CHECK(cudaHostAlloc(&host_buf_[i], kSlotBytes, cudaHostAllocWriteCombined));
+            CUDA_CHECK(cudaEventCreateWithFlags(&slot_done_[i], cudaEventDisableTiming));
+            slot_used_[i] = false;
+        }
+        initialized_ = true;
+    }
+
+    std::mutex  mutex_;
     bool        initialized_        = false;
     void      * host_buf_[kSlots]   = {};
     cudaEvent_t slot_done_[kSlots]  = {};
@@ -169,118 +167,34 @@ public:
     }
 
     void ensure_cache(int device, size_t reserve_staging_bytes) {
-        if (cache_init_) {
-            return;
-        }
-        cache_init_ = true;
-        device_     = device;
-        ggml_cuda_set_device(device);
-
-        const int64_t req_mb = turing_moe_cache_requested_mb();
-        if (req_mb == -2) {
-            // Pure packed-streaming mode: skip LRU cache allocation so static GPU blocks stay resident.
-            return;
-        }
-        size_t free_b = 0, total_b = 0;
-        CUDA_CHECK(cudaMemGetInfo(&free_b, &total_b));
-
-        // Leave generous WDDM + compute headroom so Windows never spills VRAM to PCIe.
-        const size_t headroom = 640ULL * 1024ULL * 1024ULL + reserve_staging_bytes;
-        const size_t max_safe = free_b > headroom ? (free_b - headroom) : 0;
-        size_t budget = (req_mb < 0)
-            ? max_safe
-            : std::min<size_t>((size_t) req_mb * 1024ULL * 1024ULL, max_safe);
-
-        const size_t n_slots = budget / kSlotStride;
-        if (n_slots < 64) {
-            GGML_LOG_WARN("turing_moe_cache: insufficient free VRAM (free=%.1f MiB, budget=%.1f MiB); LRU decode cache disabled\n",
-                    free_b / (1024.0 * 1024.0), budget / (1024.0 * 1024.0));
-            return;
-        }
-
-        const size_t alloc_bytes = n_slots * kSlotStride;
-        cudaError_t err = cudaMalloc(&cache_dev_, alloc_bytes);
-        if (err != cudaSuccess) {
-            (void) cudaGetLastError();
-            GGML_LOG_WARN("turing_moe_cache: cudaMalloc(%.1f MiB) failed; LRU decode cache disabled\n",
-                    alloc_bytes / (1024.0 * 1024.0));
-            cache_dev_ = nullptr;
-            return;
-        }
-
-        n_slots_ = (int32_t) n_slots;
-        slots_.resize(n_slots);
-        key_to_slot_.reserve(n_slots * 2);
-        head_ = 0;
-        tail_ = n_slots_ - 1;
-        for (int32_t i = 0; i < n_slots_; ++i) {
-            slots_[i].prev = i - 1;
-            slots_[i].next = (i + 1 < n_slots_) ? (i + 1) : -1;
-            slots_[i].used = false;
-        }
-
-        GGML_LOG_INFO("turing_moe_cache: allocated %.1f MiB (%d slots x %zu B; free VRAM before=%.1f MiB)\n",
-                alloc_bytes / (1024.0 * 1024.0), n_slots_, kSlotStride, free_b / (1024.0 * 1024.0));
+        std::lock_guard<std::mutex> lock(mutex_);
+        ensure_cache_locked(device, reserve_staging_bytes);
     }
 
+    // Standalone callers get thread-safe allocation, but the returned pointer is only guaranteed
+    // stable while cache mutex_ is held (see mul_mat_id_host_src0).
     void * ensure_staging(int device, size_t bytes) {
-        if (bytes <= staging_bytes_ && staging_dev_ != nullptr) {
-            return staging_dev_;
-        }
-        ggml_cuda_set_device(device);
-        if (staging_dev_) {
-            CUDA_CHECK(cudaFree(staging_dev_));
-            staging_dev_   = nullptr;
-            staging_bytes_ = 0;
-        }
-        const size_t alloc = std::max<size_t>(bytes, 8ULL * 1024ULL * 1024ULL);
-        CUDA_CHECK(cudaMalloc(&staging_dev_, alloc));
-        staging_bytes_ = alloc;
-        return staging_dev_;
+        std::lock_guard<std::mutex> lock(mutex_);
+        return ensure_staging_locked(device, bytes);
     }
 
     int32_t * ensure_ids_pinned(int device, size_t count) {
-        const size_t bytes = count * sizeof(int32_t);
-        if (bytes <= ids_pinned_bytes_ && ids_pinned_ != nullptr) {
-            return ids_pinned_;
-        }
-        ggml_cuda_set_device(device);
-        if (ids_pinned_) {
-            CUDA_CHECK(cudaFreeHost(ids_pinned_));
-            ids_pinned_       = nullptr;
-            ids_pinned_bytes_ = 0;
-        }
-        const size_t alloc = std::max<size_t>(bytes, 64ULL * 1024ULL);
-        CUDA_CHECK(cudaHostAlloc(&ids_pinned_, alloc, cudaHostAllocDefault));
-        ids_pinned_bytes_ = alloc;
-        return ids_pinned_;
+        std::lock_guard<std::mutex> lock(mutex_);
+        return ensure_ids_pinned_locked(device, count);
     }
 
     // Lookup or insert an expert into the LRU cache; returns slot index and sets `hit`.
     int32_t touch_or_insert(const void * base, int32_t expert, bool & hit) {
-        const turing_expert_key key{ base, expert };
-        auto it = key_to_slot_.find(key);
-        if (it != key_to_slot_.end()) {
-            const int32_t s = it->second;
-            move_to_head(s);
-            hit = true;
-            return s;
-        }
-
-        // Evict tail (least recently used)
-        const int32_t s = tail_;
-        if (slots_[s].used) {
-            key_to_slot_.erase(slots_[s].key);
-        }
-        slots_[s].key  = key;
-        slots_[s].used = true;
-        key_to_slot_.emplace(key, s);
-        move_to_head(s);
-        hit = false;
-        return s;
+        std::lock_guard<std::mutex> lock(mutex_);
+        return touch_or_insert_locked(base, expert, hit);
     }
 
     void mul_mat_id_host_src0(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+        // Locking scheme: cache mutex_ and ring mutex_ are separate non-recursive mutexes with strict
+        // lock order cache -> ring (ring never touches cache). Holding cache mutex_ for the whole op
+        // protects LRU slots/key_to_slot_ and keeps staging_dev_/ids_pinned_ and the pointers returned
+        // by ensure_* alive and unmodified by other threads until all enqueued host accesses finish.
+        std::lock_guard<std::mutex> lock(mutex_);
         const ggml_tensor * src0 = dst->src[0];
         const ggml_tensor * src1 = dst->src[1];
         const ggml_tensor * ids  = dst->src[2];
@@ -306,13 +220,11 @@ public:
             (kSlotStride % ts_src0 == 0);
 
         // Lazily initialize cache (reserving ~200 MiB for prefill staging so both coexist safely)
-        if (!cache_init_) {
-            ensure_cache(device, 200ULL * 1024ULL * 1024ULL);
-        }
+        ensure_cache_locked(device, 200ULL * 1024ULL * 1024ULL);
 
         // Allocate 4 slices of ne_ids: slice 0 = raw D2H ids, slices 1..3 = per-op (gate/up/down)
         // remapped H2D ids so async H2D DMA never races with the next op before the next sync.
-        int32_t * ids_host = ensure_ids_pinned(device, (size_t) ne_ids * 4);
+        int32_t * ids_host = ensure_ids_pinned_locked(device, (size_t) ne_ids * 4);
         const bool reuse_ids =
             (ids == last_ids_tensor_) &&
             (ids->data == last_ids_data_) &&
@@ -364,7 +276,7 @@ public:
                 }
                 const int32_t e = ids_host[k];
                 bool hit = false;
-                const int32_t slot = touch_or_insert(src0->data, e, hit);
+                const int32_t slot = touch_or_insert_locked(src0->data, e, hit);
                 remapped_host[k] = slot;
                 if (!hit) {
                     ++local_misses;
@@ -421,7 +333,7 @@ public:
         const bool stream_full = (n_used * 4 >= n_experts * 3);
         const size_t copy_experts_count = stream_full ? (size_t) n_experts : (size_t) n_used;
         const size_t staging_need = copy_experts_count * expert_bytes + 512;
-        void * staging_ptr = ensure_staging(device, staging_need);
+        void * staging_ptr = ensure_staging_locked(device, staging_need);
 
         ggml_tensor src0_staged = *src0;
         src0_staged.data  = staging_ptr;
@@ -480,6 +392,124 @@ public:
     }
 
 private:
+    void ensure_cache_locked(int device, size_t reserve_staging_bytes) {
+        if (cache_init_) {
+            return;
+        }
+        cache_init_ = true;
+        device_     = device;
+        ggml_cuda_set_device(device);
+
+        const int64_t req_mb = turing_moe_cache_requested_mb();
+        if (req_mb == -2) {
+            // Pure packed-streaming mode: skip LRU cache allocation so static GPU blocks stay resident.
+            return;
+        }
+        size_t free_b = 0, total_b = 0;
+        CUDA_CHECK(cudaMemGetInfo(&free_b, &total_b));
+
+        // Leave generous WDDM + compute headroom so Windows never spills VRAM to PCIe.
+        const size_t headroom = 640ULL * 1024ULL * 1024ULL + reserve_staging_bytes;
+        const size_t max_safe = free_b > headroom ? (free_b - headroom) : 0;
+        size_t budget = (req_mb < 0)
+            ? max_safe
+            : std::min<size_t>((size_t) req_mb * 1024ULL * 1024ULL, max_safe);
+
+        const size_t n_slots = budget / kSlotStride;
+        if (n_slots < 64) {
+            GGML_LOG_WARN("turing_moe_cache: insufficient free VRAM (free=%.1f MiB, budget=%.1f MiB); LRU decode cache disabled\n",
+                    free_b / (1024.0 * 1024.0), budget / (1024.0 * 1024.0));
+            return;
+        }
+
+        const size_t alloc_bytes = n_slots * kSlotStride;
+        cudaError_t err = cudaMalloc(&cache_dev_, alloc_bytes);
+        if (err != cudaSuccess) {
+            (void) cudaGetLastError();
+            GGML_LOG_WARN("turing_moe_cache: cudaMalloc(%.1f MiB) failed; LRU decode cache disabled\n",
+                    alloc_bytes / (1024.0 * 1024.0));
+            cache_dev_ = nullptr;
+            return;
+        }
+
+        n_slots_ = (int32_t) n_slots;
+        slots_.resize(n_slots);
+        key_to_slot_.reserve(n_slots * 2);
+        head_ = 0;
+        tail_ = n_slots_ - 1;
+        for (int32_t i = 0; i < n_slots_; ++i) {
+            slots_[i].prev = i - 1;
+            slots_[i].next = (i + 1 < n_slots_) ? (i + 1) : -1;
+            slots_[i].used = false;
+        }
+
+        GGML_LOG_INFO("turing_moe_cache: allocated %.1f MiB (%d slots x %zu B; free VRAM before=%.1f MiB)\n",
+                alloc_bytes / (1024.0 * 1024.0), n_slots_, kSlotStride, free_b / (1024.0 * 1024.0));
+    }
+
+    static size_t grow_alloc_bytes(size_t needed, size_t current, size_t min_bytes) {
+        const size_t doubled = (current > (SIZE_MAX / 2)) ? needed : current * 2;
+        return std::max({ needed, doubled, min_bytes });
+    }
+
+    void * ensure_staging_locked(int device, size_t bytes) {
+        if (bytes <= staging_bytes_ && staging_dev_ != nullptr) {
+            return staging_dev_;
+        }
+        ggml_cuda_set_device(device);
+        const size_t old_bytes = staging_bytes_;
+        if (staging_dev_) {
+            CUDA_CHECK(cudaFree(staging_dev_));
+            staging_dev_   = nullptr;
+            staging_bytes_ = 0;
+        }
+        const size_t alloc = grow_alloc_bytes(bytes, old_bytes, 8ULL * 1024ULL * 1024ULL);
+        CUDA_CHECK(cudaMalloc(&staging_dev_, alloc));
+        staging_bytes_ = alloc;
+        return staging_dev_;
+    }
+
+    int32_t * ensure_ids_pinned_locked(int device, size_t count) {
+        const size_t bytes = count * sizeof(int32_t);
+        if (bytes <= ids_pinned_bytes_ && ids_pinned_ != nullptr) {
+            return ids_pinned_;
+        }
+        ggml_cuda_set_device(device);
+        const size_t old_bytes = ids_pinned_bytes_;
+        if (ids_pinned_) {
+            CUDA_CHECK(cudaFreeHost(ids_pinned_));
+            ids_pinned_       = nullptr;
+            ids_pinned_bytes_ = 0;
+        }
+        const size_t alloc = grow_alloc_bytes(bytes, old_bytes, 64ULL * 1024ULL);
+        CUDA_CHECK(cudaHostAlloc(&ids_pinned_, alloc, cudaHostAllocDefault));
+        ids_pinned_bytes_ = alloc;
+        return ids_pinned_;
+    }
+
+    int32_t touch_or_insert_locked(const void * base, int32_t expert, bool & hit) {
+        const turing_expert_key key{ base, expert };
+        auto it = key_to_slot_.find(key);
+        if (it != key_to_slot_.end()) {
+            const int32_t s = it->second;
+            move_to_head(s);
+            hit = true;
+            return s;
+        }
+
+        // Evict tail (least recently used)
+        const int32_t s = tail_;
+        if (slots_[s].used) {
+            key_to_slot_.erase(slots_[s].key);
+        }
+        slots_[s].key  = key;
+        slots_[s].used = true;
+        key_to_slot_.emplace(key, s);
+        move_to_head(s);
+        hit = false;
+        return s;
+    }
+
     void move_to_head(int32_t s) {
         if (s == head_) {
             return;
@@ -501,6 +531,8 @@ private:
         }
         head_ = s;
     }
+
+    std::mutex mutex_;
 
     bool   cache_init_    = false;
     int    device_        = 0;

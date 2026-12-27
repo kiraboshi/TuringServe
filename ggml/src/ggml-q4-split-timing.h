@@ -17,8 +17,9 @@
 // variable by llama_jni.cpp before the engine starts.  Missing, empty or "0"
 // means off, which is the clean baseline: no clock reads and no file I/O.
 //
-// Output: Q4_SPLIT_PATH if set (host tests), otherwise the app files path used
-// by the earlier profile APK.  The file is opened once and truncated at the
+// Output: Q4_SPLIT_PATH if set (host tests), otherwise q4-splits.tsv on Windows
+// and the app files path used by the earlier profile APK elsewhere.  The file is
+// opened once and truncated at the
 // first split of the process.  Line buffering keeps the tail available even if
 // the app is force-stopped instead of exiting normally.
 
@@ -41,9 +42,14 @@ inline bool ggml_q4_split_timing_enabled() {
 
 inline const char * ggml_q4_split_timing_path() {
     const char * path = std::getenv("Q4_SPLIT_PATH");
-    return (path != nullptr && path[0] != '\0')
-        ? path
-        : "/data/user/0/com.mobiinfer.demo/files/q4-splits.tsv";
+    if (path != nullptr && path[0] != '\0') {
+        return path;
+    }
+#if defined(_WIN32)
+    return "q4-splits.tsv";
+#else
+    return "/data/user/0/com.mobiinfer.demo/files/q4-splits.tsv";
+#endif
 }
 
 inline FILE * ggml_q4_split_timing_file() {
