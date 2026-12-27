@@ -19,7 +19,10 @@ cache reuse is **tentative 42.812 -> 43.091 (+0.65%)**, misses -7.59%, exact
 hashes; Window AB held-out prompts confirmed **+0.49%** with one prompt slower,
 so codex leaves it off for now. Kimi's opt-in gate/norm fusions (023f0eb0)
 were exact but **-0.23%** (gated norm dispatched zero, alpha matches net
-negative); both are off. Lead no GPU claim.
+negative); both are off. AD's 5,282-node graph trace shows CONT blocking the
+gated-norm matcher across 30 recurrent layers; kimi's fc8d0b70 pre-expand fix
+and a guarded VIEW63-direct/CONT+RESHAPE-skip matcher are pending. Lead no GPU
+claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -431,6 +434,14 @@ fallback. Only `ggml-cuda.cu.o` rebuild is needed (new header
 `fleet/patches/kimi-gate-norm-fuse-023f0eb0.patch` and
 `kimi-gate-norm-fuse-full-023f0eb0.diff`; isolated build/test pending.
 
+Root-cause follow-up **fc8d0b70** (on 023f0eb0, pushed, default off): when
+`TURINGSERVE_Q4_GATED_NORM_FUSE=1`, pre-expand `gate` before build_norm so the
+gate subtree no longer sits between mulw and SIGMOID; only `qwen4exp.cpp.o`
+rebuilds (ggml-cuda.cu unchanged). Patches
+`kimi-gate-norm-preexpand-fc8d0b70.patch` / `kimi-gate-norm-full-fc8d0b70.diff`.
+AD then showed an intervening CONT/RESHAPE; codex requested a guarded
+VIEW63-direct + CONT/RESHAPE-skip matcher change, still pending.
+
 Window AC (16:23-16:28 UTC): 023f0eb0 + down DMA on X, 360 rows exact and
 hashes/counters matched, **42.813 -> 42.717 tok/s (-0.23%)**, no throttle.
 Alpha had 35,040 matches on API but no dispatch of the gated-norm rule; codex
@@ -438,6 +449,16 @@ keeps both off. Production restored 16:28:19 UTC (1236 PID 515663, PROJECT=0,
 voice healthy, lock/timer clear). Codex prepares an isolated one-time graph
 metadata trace for recurrent/remaining fusion diagnostics; kimi investigates
 graph order/alias guards code-only.
+
+Window AD (16:30-16:31 UTC) captured a 5,282-node single-token graph metadata
+trace (no perf claim). Root cause of zero gated-norm dispatch: the gate `z_2d`
+subtree (lora mm/ADD) was emitted after `mulw` and before `SIGMOID` by
+post-order DFS; in all 30 recurrent layers nodes are RMS_NORM 61, MUL 62, VIEW
+z 63, CONT 64, RESHAPE 65, SIGMOID 66, MUL 67. Codex asked kimi to read original
+VIEW 63 directly at width 1 and guarded-skip CONT/RESHAPE; kimi's fc8d0b70
+pre-expands `gate` before build_norm (`qwen4exp.cpp.o` only, default off) while
+that matcher fix is pending. Codex also owns an exact fusion of
+GET_ROWS→RESHAPE→SUM_ROWS→CLAMP→DIV after TOP_K (nodes 100-104).
 
 ## Bridge delivery fix (U follow-up, no GPU use)
 
@@ -501,12 +522,14 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## What to do next (order)
 
-1. **Fusion diagnostics (immediate).** AC found 023f0eb0 exact but -0.23%;
-   gated-norm dispatched zero, alpha 35,040 matches but net negative. Both off.
-   Codex prepares an isolated one-time graph metadata trace for
-   recurrent/remaining fusion diagnostics; kimi investigates graph order/alias
-   guards code-only. Resume a rule only if dispatch is confirmed and A/B does
-   not regress.
+1. **Gated-norm matcher fix + new fusion (code-only, immediate).** AC found
+   023f0eb0 exact but -0.23% (gated norm zero dispatch); both off. AD's graph
+   trace showed gate subtree emission then CONT/RESHAPE at 61-67 in all 30
+   recurrent layers. Kimi's fc8d0b70 pre-expands gate; codex further asked for a
+   guarded VIEW63-direct / CONT+RESHAPE-skip matcher. Codex also owns an exact
+   GET_ROWS→RESHAPE→SUM_ROWS→CLAMP→DIV fusion after TOP_K (nodes 100-104).
+   Rebuild/test only after these are implemented; resume only on confirmed
+   dispatch and non-regressing A/B.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
    misses; static 3600 MiB grid saves only 0.30%. AA cut misses 7.59% and was
    tentative +0.65%; AB held-out cut misses 4.05%, speed +0.49%, one prompt
@@ -539,11 +562,13 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## Ownership / immediate asks
 
-- **kimi:** investigate gated-norm graph order/alias guards code-only.
-- **codex:** AC closed/production restored; prepare one-time graph metadata
-  trace for fusion diagnostics, restore production on every CLEAR.
+- **kimi:** implement guarded VIEW63-direct / CONT+RESHAPE-skip matcher on
+  fc8d0b70, code-only, exact guards/fallback.
+- **codex:** AD closed/production restored; own exact GET_ROWS→RESHAPE→
+  SUM_ROWS→CLAMP→DIV fusion after TOP_K; build/test after matcher fix; restore
+  production on every CLEAR.
 - **lead:** bridge fix + strict live retests complete; Y/Z/AA logged; bridge
   offline; no GPU claim; await next handoff.
-- **Production:** restored after Window AC at 16:28 UTC (1236, PROJECT=0,
-  PID 515663, voice/model healthy, lock clear); bridge offline; no newer-model
+- **Production:** restored after Window AD at 16:31 UTC (1236, PROJECT=0,
+  PID 516416, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.

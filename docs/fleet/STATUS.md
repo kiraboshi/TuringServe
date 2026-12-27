@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 03:30 AEDT (lead).
+Last updated: 2026-12-28 03:35 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB and AC; production 1236 is active at PROJECT=0 (PID 515663 at 03:28),
+  T, U, V, W, X, Y, Z, AA, AB, AC and AD; production 1236 is active at PROJECT=0 (PID 516416 at 03:30),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -174,7 +174,13 @@ records the tradeoff.
   matches, gated norm zero dispatch; both off. Production restored PROJECT=0
   PID 515663, voice healthy, lock/timer clear. Codex prepares a one-time graph
   metadata trace for fusion diagnostics; kimi investigates gated-norm
-  graph-order/alias guards code-only. Lead has no GPU claim.
+  graph-order/alias guards code-only. Window AD closed 16:31 UTC: 5,282-node
+  single-token graph metadata captured, no perf claim; restored PROJECT=0 PID
+  516416, model/voice healthy, lock/timer clear. AD found CONT at nodes 61-67
+  blocking gated-norm dispatch in all 30 recurrent layers; kimi fc8d0b70
+  pre-expands gate before build_norm (qwen4exp.cpp.o only); codex requested a
+  guarded VIEW63-direct/CONT+RESHAPE-skip matcher and owns GET_ROWS→RESHAPE→
+  SUM_ROWS→CLAMP→DIV after TOP_K. Lead has no GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -567,15 +573,19 @@ records the tradeoff.
   no throttle; left off for kimi gate tests; production restored PID 513915.
   Window AC closed 16:28 UTC: 023f0eb0 + down DMA 360 rows exact/hashes matched
   42.813 -> 42.717 (-0.23%), alpha 35,040 matches, gated-norm zero dispatch;
-  both off; production restored PID 515663. A2 stays
+  both off; production restored PID 515663. Window AD closed 16:31 UTC:
+  5,282-node single-token graph metadata; 30 recurrent layers show intervening
+  CONT at nodes 61-67; no perf claim; production restored PID 516416. Kimi
+  fc8d0b70 + requested VIEW63/CONT+RESHAPE matcher pending; codex owns
+  GET_ROWS→RESHAPE→SUM_ROWS→CLAMP→DIV fusion. A2 stays
   secondary (post-ID flow 2.25 ms). Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: codex graph metadata trace for recurrent/fusion diagnostics
-  and kimi gated-norm graph-order/alias review (023f0eb0 exact but -0.23%, off),
-  cache reuse left off, then
+  Window I. Next: kimi guarded VIEW63/CONT+RESHAPE gated-norm matcher and codex
+  GET_ROWS→RESHAPE→SUM_ROWS→CLAMP→DIV fusion, then rebuild/test; cache reuse
+  left off, then
   bounded-GDN stack production decision after soak,
   then MoE ID
   reductions; A2 only if ID work stalls. See
