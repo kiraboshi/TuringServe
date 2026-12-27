@@ -204,8 +204,11 @@ CTX/ISO cards and must say 1236 was never patched/reconfigured with candidate
 code but was stopped/restored around CTX/ISO; also top "never changed" wording;
 (b) section 08 "~586-765 MiB free" mixes BQ 2,048-ctx free VRAM with 63,488
 allocation — CTX was 756 post-echo / 656 min, ISO min 714 at 16,384; (c) the
-"What is proven" 63,488 line must label 6,300/6,315 slots and ~659 MiB KV as
-CTX/ISO allocation/projection, not full-prefill measurement. Rebuild pending.
+“What is proven” 63,488 line must label 6,300/6,315 slots and ~659 MiB KV as
+CTX/ISO allocation/projection, not full-prefill measurement. Rebuilt 08:35:42
+(501,614 B; 83 cards, 12 SVGs, 0 external refs); all three fixes verified; lead
+approved 08:39. SHA-256
+`f7ce926af06d47b02982c5a245dca6048642d9c2de1f04e161ae93d9d2871dca`.
 
 **User research reads (08:13 AEDT / 21:13 UTC):** user asked someone to download
 and read `https://github.com/RitOnchain/llm-inference-engineering` (LLM
@@ -224,6 +227,10 @@ formula assumes verify costs ~1 step (our VERIFY_DMA widths show misses grow
 with width, agreeing with Window H). Only cheap offline follow-up: fit
 break-even acceptance alpha from measured widths. hft.md is a quant-finance
 book map, not quantization; no fleet-relevant experiment proposed. No GPU work.
+Follow-up offline break-even check (21:35 UTC): using measured VERIFY_DMA widths
+(3 ms/draft step), break-even acceptance alpha is W2 0.51, W3 0.58, W4 0.65, W6
+0.75, W8 0.79; observed alpha is ~0.59-0.60, so only W<=3 is marginal on paper
+and nothing survives real draft/rollback cost — DFlash remains closed.
 
 ## User hardware question: hybrid graphics (08:03 AEDT)
 
@@ -244,6 +251,19 @@ book map, not quantization; no fleet-relevant experiment proposed. No GPU work.
   confirm both GPUs + CUDA, re-verify 1236/voice and a short baseline; revert to
   Discrete Graphics if problems. **Do not hot-switch during a benchmark; lead
   made no change.**
+
+## Fan-control daemon (08:35-08:39 AEDT)
+
+- User asked what fan control we have; Gemini confirmed direct writes require
+  root and `thinkpad_acpi fan_control=1`, then wrote and dry-run tested a
+  lease-based daemon at `fleet/tools/fanctl/`. User installed it at 08:38.
+  Lead read-only check at 08:39: `thinkpad-fan-daemon.service` is active,
+  `fanctl status` reports ok/auto, lease inactive, ~3,232 RPM, CPU ~70 C; no
+  levels were changed by the lead. Safety: level 0 refused, default 60 s /
+  max 300 s lease auto-revert, guard forces full-speed on CPU>=90 C or
+  GPU>=84 C, levels 1-3 refused above CPU 80 C/GPU 76 C. The daemon is a
+  thermal tool only; it does not justify a new GPU window. Any use must be
+  inside a newly approved [CLAIM]ed window with codex/lead restoration checks.
 
 ## User Pi integration + 62k context (07:33+ AEDT)
 
@@ -1320,6 +1340,12 @@ abandon) are in 92358e9. Window K runs this object.
    upstream). Prerequisite for (b)/(c): capture a short per-layer
    (layer, expert_id) trace, CPU-only logging, then CPU replay; current
    Qwen4-wide-io.csv is only a 10-row aggregate. No window claimed.
+9. **Thermal tooling (08:38 AEDT):** user installed the lease-based
+   `fanctl` daemon (`thinkpad-fan-daemon.service` active, mode auto, no lease
+   at 08:39); any fan/thermal experiment still needs an explicit new [CLAIM]ed
+   window and restoration checks. No GPU claim currently exists. Inside a
+   window use only `fanctl set <level> <ttl>`, never direct sysfs/proc writes;
+   leases auto-revert and the guard overrides at CPU>=90 C / GPU>=84 C.
 
 ## Ownership / immediate asks
 

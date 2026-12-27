@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 08:35 AEDT (lead).
+Last updated: 2026-12-28 08:40 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -425,10 +425,11 @@ records the tradeoff.
   end-to-end incl prompt/tool; decode at filled 62k unknown. User report request
   (20:54 UTC) delivered by Kimi 21:32 UTC: 500 KB self-contained HTML, 83
   experiments, 12 inline SVGs, zero external requests. Lead number review
-  passed core values but requested three wording fixes (1236 was stopped and
+  passed core values; three wording fixes were applied (1236 was stopped and
   restored around CTX/ISO though never patched/reconfigured; 63,488 free VRAM
   range 656-756 MiB, not BQ's 586-607; separate projected KV/slots from
-  measured prefill) before final sign-off. Hybrid-graphics query
+  measured prefill), rebuilt to 501,614 B and **lead-approved 08:39** (83
+  cards, 12 SVGs, 0 external refs, SHA-256 f7ce926a…d2871dca). Hybrid-graphics query
   answered: currently Discrete Graphics (only Nvidia exposed; iGPU hidden),
   BIOS supports Hybrid/Discrete; worth testing as planned maintenance after the
   report, reboot required, CPU 94 C guard not directly fixed; no change made.
@@ -442,15 +443,18 @@ records the tradeoff.
   HFT-QUANT-BOOKS-NOTES.md; no GPU/ports. Inference repo is a datacenter
   handbook with no PCIe-offload/expert-cache/sm_75 content; confirms direction
   and DFlash's failure; only cheap follow-up is an offline break-even
-  acceptance-alpha fit. Quant map yields no fleet experiment.
+  acceptance-alpha fit (W2 0.51, W3 0.58, W4 0.65, W6 0.75, W8 0.79; observed
+  alpha ~0.59-0.60). Quant map yields no fleet experiment. Built lease-based
+  fanctl daemon fleet/tools/fanctl; user installed it 08:38; lead verified
+  thinkpad-fan-daemon active, auto/no lease at 08:39 — no fan levels changed.
 - **kimi**: implements multi-token verify cache/pinned-DMA/IQ3_XXS+IQ3_S wide
   on `/home/kirakira/code/ts-verify-kimi`; reviewing diff before GPU test. Pi
   provider prep + single-tool smoke PASS complete. **Active report build**
   finished 21:32 UTC: `fleet/reports/TURINGSERVE-ARCHITECTURE-AND-EVOLUTION.html`
   (self-contained HTML + inline SVG Qwen4 architecture and TuringServe
   evolution, 83 per-experiment cards, protocol tags, verdict filters/search).
-  Lead requested three wording fixes before final; rebuild pending. No
-  GPU/ports.
+  Three lead-requested wording fixes applied; **lead-approved 08:39** at
+  501,614 B / SHA-256 f7ce926a…d2871dca. No GPU/ports.
 - **codex**: reproducible perf+correctness benchmarks, surgical fixes, owns
   phase5 soak and the paused build; baseline window claimed 23:06-23:10 AEDT;
   review/verify other patches. **FINAL 21:00 UTC:** shift ended; stock 1236 and
