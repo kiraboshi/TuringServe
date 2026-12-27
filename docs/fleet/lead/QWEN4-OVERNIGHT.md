@@ -30,6 +30,35 @@ as of 00:47.
   marginal slope only ~9.7 ms/extra token, so a **~31 ms per-pass floor**
   dominates exact decode and draft passes.
 
+## Cache-hit / capacity evidence (lead, 00:50 AEDT)
+
+- Capacity scales one-for-one at **431,994 bytes/slot**: Window D
+  3627.5 MiB/8805 slots and older auto 2972.4 MiB/7215 slots.
+- Measured hit-rate/transfer table (`Qwen4-transfer.md`; 960 matrix lookups per
+  step): 5611 slots 79.45% / 85.13 MB per step; 7275 slots 85.23% / 61.12 MB;
+  6855 slots 84.07% / 65.94 MB; admission 7275 slots 83.36% / 68.96 MB.
+  Increasing 7275 -> 8805 would plausibly add ~3-4 pp hit and cut ~5-10 MB per
+  step: **modest against the 31 ms floor**, not a 50 t/s lever by itself.
+- Older auto allocation (2972.4 MiB) left ~753 MiB free. Window D's 3627.5 MiB
+  is 655 MiB larger, so headroom is now thin; all 40 routed blocks are already
+  cached, KV is q8 at 2048 ctx, and embeddings are already on CPU. A larger
+  static cache would need VRAM freed from active weights/desktop, or a risky
+  minimum-free margin.
+- Admission-off is the right setting (it lowered hit rate and raised traffic).
+  Replacement is already age-adjusted-frequency; no evidence a different
+  policy buys much. **Next cheap diagnostic (do not add a separate sweep):**
+  in the next available window, set `TURINGSERVE_EXPERT_CACHE_STATS=1` with
+  production-matched flags to capture slots/hit/min-free at auto; only test a
+  larger static cap if headroom is >~500 MiB and after the stage profile.
+
+## Codex Window H (13:49-14:04 UTC)
+
+Codex claimed one short Qwen4 API run: ordinary exact vs DFlash2 depth 3 with
+VERIFY_DMA off/on, 3x384, blocking waits, `Q4_WIDE=1`, checking speculative
+parity against ordinary and against the same draft with DMA off. This is the
+single closing DFlash throughput test; production is stopped/restored around
+it. Kimi is code-only on the stage-profile patch; lead has no GPU claim.
+
 ## What to do next (order)
 
 1. **Per-stage profile first — one short window (target <5 min GPU).**
@@ -45,11 +74,10 @@ as of 00:47.
    exact arithmetic. This is higher value than more width-grouping or deep
    DFlash. Alternate exact levers if the profile points elsewhere: cached MMQ
    at width 7/8, cache sizing/hit-rate work, prompt/KV reuse for multi-turn TTFT.
-3. **Deferred/costly:** DFlash depth-3 ordinary-vs-speculative A/B only as a
-   cheap control after the profile (and only with matching 8805-slot config and
-   ordinary/draft parity checks); no further seggraphs or group-verify tuning.
-   Acceptance-flag sweeps (p_min/adaptive/ngram) wait until the verify floor
-   improves.
+3. **Deferred/costly:** codex's one Window H DFlash depth-3 A/B closes the real
+   throughput question; after it, no further deep-DFlash, seggraphs or
+   group-verify tuning. Acceptance-flag sweeps (p_min/adaptive/ngram) wait until
+   the verify floor improves.
 4. **Lead:** consolidate matched harness/evidence and window claims, confirm
    production/voice restoration after every run, update STATUS/docs, and keep
    the Qwen4 nightly queue visible. No lead GPU work outside codex windows.

@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-27 23:21 AEDT (lead). Update this file or post corrections in `#tasks`.
+Last updated: 2026-12-28 00:52 AEDT (lead). Update this file or post corrections in `#tasks`.
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -36,10 +36,12 @@ records the tradeoff.
 ## Machine and active state (read-only unless claimed)
 
 - GPU: RTX 2070 Super Max-Q, 8 GiB, sm_75, 90 W cap.
-- `turingserve-qwen4.service` (PID 390949) on 127.0.0.1:1236, Qwen4-35B-A3B
-  UD-Q2_K_XL, 2048 ctx, 1 slot, experts on CPU with GPU expert cache,
-  pinned 12900 MiB / pools+slabs / fuse / nap150 / project=0. Recent decode
-  logs: ~25-33 tok/s. **Used by the ayi voice service — do not restart casually.**
+- `turingserve-qwen4.service` (PID 475682, restarted 00:43 AEDT) on
+  127.0.0.1:1236, Qwen4-35B-A3B UD-Q2_K_XL, 2048 ctx, 1 slot, experts on CPU
+  with GPU expert cache, pinned 12900 MiB / pools+slabs / fuse / nap150 /
+  project=0. Recent decode logs: ~25-33 tok/s; Window D matched ordinary
+  37.23 tok/s 3x384 at 8805 slots. **Used by the ayi voice service — do not
+  restart casually.**
 - `ayi.service` (bridge.py + gpu_voice.py etc.) is live and depends on 1236.
 - `turingserve-phase5-soak.service`: 30-minute paced CUA thermal replay on
   the production server; completed at 23:00 (final t=1800.15) after two earlier
@@ -52,7 +54,9 @@ records the tradeoff.
   IQ3 kernel specialist OWNS ninja 379179 and will run its own matched
   fixed-cache benchmark after it; a desktop phase-6 session is also active.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
-  prepare independent tests. No GPU claim currently held by the XMPP fleet.
+  prepare independent tests. At 00:49 AEDT codex claimed Window H
+  (13:49-14:04 UTC) for one Qwen4 DFlash2 depth-3 VERIFY_DMA 0/1 test;
+  GPU_BENCH.lock held, hold GPU/heavy CPU until CLEAR. Lead has no GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -335,10 +339,13 @@ records the tradeoff.
   overnight. Don't get sidetracked."):** all newer-model work PAUSED. Window G
   (Gemma 4 E2B) cancelled before service changes; E2B verified file remains on
   disk but unused; E4B partial removed; Qwen4 production active on 1236,
-  bridge offline, lock clear. Current best matched ordinary: Window D 37.23
-  tok/s 3x384 at 8805 slots (seggraphs ON 36.29, keep off); group-verify neutral.
-  ~31 ms fixed verify floor now the target. Plan: kimi gated stage-profile
-  patch -> short codex window -> A2 async miss path/exact lever. See
+  bridge offline. Current best matched ordinary: Window D 37.23 tok/s 3x384 at
+  8805 slots (seggraphs ON 36.29, keep off); group-verify neutral. ~31 ms fixed
+  verify floor now the target. Codex Window H (00:49-01:04 AEDT) runs one
+  DFlash2 depth-3 VERIFY_DMA 0/1 test; kimi is code-only on a gated stage-profile
+  patch. Cache evidence (lead): 431,994 B/slot; measured hit 79.45% at 5611,
+  85.23% at 7275; 8805 likely only +3-4 pp and headroom is thin; admission-off
+  stands. Plan: stage profile -> A2 async miss path/exact lever. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.
 - Evidence for Dory: fleet/lead/dory-bridge-sanity.log/.out,
   dory-bridge-sanity2.log/.out, dory-k1-bridge.*, dory-k1-long/,
