@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 05:04 AEDT (lead).
+Last updated: 2026-12-28 05:10 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ and AR; production 1236 is active at PROJECT=0 (PID 540847 at 04:58),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR and AS; production 1236 is active at PROJECT=0 (PID 543302 at 05:06),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -254,7 +254,11 @@ records the tradeoff.
   293/1531/45.7, T2 303/1578/48.1, T3 219/1262/47.1, all finish=stop, context
   trims=1/drops=0/user_drops=0, estimate 1182/1182, T3 prompt 766. Production
   restored PROJECT=0 PID 540847, voice active, lock/timer clear. AS frozen
-  quality repeat next; 2.02 ms/token to 50. Lead has no GPU claim.
+  quality repeat next; 2.02 ms/token to 50. Window AS closed 18:06 UTC:
+  statein-v1 64/64 identical texts across 2,744 tokens, ARC 26/32, GSM 29/32,
+  80,400 direct reads, peaks 94/80.41 C with cooling pauses, no throttling;
+  production restored PROJECT=0 PID 543302, voice active, lock/timer clear.
+  Next: exact bitonic top-8 specialization. Lead has no GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -702,16 +706,19 @@ records the tradeoff.
   45.61/48.01/47.08, 24,360 state reads, peaks 90/78.97 C, no throttle; T3
   recall PASS, 0 clips; lead context trial (qwen4-context-live3, 768/4000,
   prompt 1182): T1 293/1531/45.7, T2 303/1578/48.1, T3 219/1262/47.1, all
-  finish=stop; production restored PID 540847. Cache
+  finish=stop; production restored PID 540847. Window AS closed 18:06 UTC:
+  statein-v1 64/64 identical texts across 2,744 tokens, ARC 26/32, GSM 29/32,
+  80,400 direct reads, peaks 94/80.41 C with cooling pauses, no throttling;
+  production restored PID 543302. Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: AS frozen quality repeat; gated norm/alpha/cache remain off;
+  Window I. Next: exact bitonic top-8 specialization; gated norm/alpha/cache remain off;
   then cache reuse
   left off, then
   bounded-GDN + router norm + shared-expert overlap + direct state stack
-  production decision after AS quality repeat and soak,
+  production decision after soak,
   then MoE ID
   reductions; A2 only if ID work stalls. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.

@@ -65,7 +65,11 @@ Production restored after AQ PID 538953. AR confirmed direct state input:
 reverse 45.341 on / 44.885 off, ABBA 44.563 -> 45.423 (+1.93%), exact
 hashes/cache; live 45.61/48.01/47.08 server, 24,360 state reads, peaks
 90/78.97 C, T3 recall PASS, 0 clips. Production restored after AR PID 540847;
-AS quality repeat next; 2.02 ms/token to 50. Lead no GPU claim.
+AS quality repeat next; 2.02 ms/token to 50. AS reproduced statein-v1's 64/64
+identical texts over 2,744 tokens (ARC 26/32, GSM 29/32), 80,400 direct reads,
+peaks 94/80.41 C with cooling pauses, no throttling; production restored after
+AS PID 543302. Codex prepares an exact bitonic top-8 specialization. Lead no
+GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -625,6 +629,13 @@ context log `assistant_trims=1 assistant_drops=0 user_drops=0 estimate=1182/1182
 T3 prompt 766. Production restored 17:58 UTC (PID 540847, PROJECT=0, voice
 active, lock/timer clear). AS frozen quality repeat next; 2.02 ms/token to 50.
 
+Window AS (17:59-18:06 UTC): frozen 64-item quality repeat on **statein-v1**
+reproduced all 64 reference texts over 2,744 tokens; ARC 26/32, GSM 29/32;
+80,400 direct reads; peaks 94/80.41 C with cooling pauses, no throttling. The
+45.42 tok/s direct-state stack is quality-validated. Production restored
+18:06:09 UTC (PID 543302, PROJECT=0, voice active, lock/timer clear). Codex
+prepares an exact bitonic top-8 specialization next; 2.02 ms/token to 50.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -707,7 +718,9 @@ abandon) are in 92358e9. Window K runs this object.
    recurrent state: reverse 45.341 on / 44.885 off, ABBA 44.563 -> 45.423
    (+1.93%), exact hashes/cache; live recall PASS at 45.61/48.01/47.08 server,
    24,360 state reads, peaks 90/78.97 C, 0 clips. 2.02 ms/token still to 50;
-   AS quality repeat next.
+   AS quality repeat PASSED on statein-v1 (64/64 texts, ARC 26/32, GSM 29/32,
+   80,400 direct reads, peaks 94/80.41 C, no throttle); exact bitonic top-8
+   specialization next.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -730,7 +743,9 @@ abandon) are in 92358e9. Window K runs this object.
    AR's guarded direct one-row recurrent state input is confirmed at **45.423
    tok/s** (reverse 45.341 on / 44.885 off; ABBA +1.93%, exact hashes/cache;
    live recall PASS at 45.61/48.01/47.08, 24,360 state reads, 0 clips).
-   AS's frozen quality repeat is pending.
+   AS's frozen quality repeat passed (statein-v1: 64/64 texts, ARC 26/32, GSM
+   29/32, 80,400 direct reads, peaks 94/80.41 C with cooling pauses, no
+   throttling).
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -750,10 +765,10 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** AR closed, direct one-row recurrent state input confirmed +1.93%;
-  AS frozen quality repeat next; restore production on CLEAR.
-- **lead:** AR live recall PASS (`qwen4-context-live3`: 3 stop, 0 clips, T3
-  both topics, context trims=1/user drops=0); bridge offline; no GPU claim.
-- **Production:** restored after Window AR at 17:58 UTC (1236, PROJECT=0,
-  PID 540847, voice/model healthy, lock clear); bridge offline; no newer-model
+- **codex:** AS quality repeat PASSED on statein-v1; preparing exact bitonic
+  top-8 specialization; restore production on CLEAR.
+- **lead:** AR live recall PASS and AS quality logged; bridge offline; no GPU
+  claim; await next handoff.
+- **Production:** restored after Window AS at 18:06 UTC (1236, PROJECT=0,
+  PID 543302, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.
