@@ -51,13 +51,29 @@ as of 00:47.
   production-matched flags to capture slots/hit/min-free at auto; only test a
   larger static cap if headroom is >~500 MiB and after the stage profile.
 
-## Codex Window H (13:49-14:04 UTC)
+## Codex Window H (13:49-13:52 UTC) — DFlash closed
 
-Codex claimed one short Qwen4 API run: ordinary exact vs DFlash2 depth 3 with
-VERIFY_DMA off/on, 3x384, blocking waits, `Q4_WIDE=1`, checking speculative
-parity against ordinary and against the same draft with DMA off. This is the
-single closing DFlash throughput test; production is stopped/restored around
-it. Kimi is code-only on the stage-profile patch; lead has no GPU claim.
+One short Qwen4 API run, same isolated verify-v2 backend, **7,755 slots /
+3,194.9 MiB**, wide verification, blocking waits, 150 µs pause; three uncached
+384-token greedy responses after warmup, in order:
+
+| Configuration | Aggregate / stream tok/s | CPU/GPU peaks °C |
+|---|---:|---:|
+| Ordinary exact | **35.98 / 35.89** | 84 / 75.19 |
+| DFlash2 depth 3 | 29.96 / 29.89 | 89 / 81.56 |
+| DFlash2 depth 3 + VERIFY_DMA | 33.78 / 33.69 | 90 / 83.78 |
+
+VERIFY_DMA lifted speculative throughput 12.7% (accepted 537/1,074 drafts), but
+even the faster speculative arm was **6.1% below ordinary**. The three
+speculative output hashes matched each other but all differed from ordinary
+greedy, even with DMA off. **Keep ordinary decoding; close deep-DFlash probes.**
+Production and voice were restored, lock clear (lead verified PID 478087,
+model endpoint, ayi active at 00:52).
+
+Cross-window cache comparison (ordered, not matched; different backends):
+Window D 8,805 slots gave 37.23 ordinary; Window H 7,755 slots gave 35.98
+(+13.5% slots, +3.5% tok/s). This is consistent with capacity being a modest
+lever, not the 50 t/s path. Next is the stage profile.
 
 ## What to do next (order)
 
@@ -87,10 +103,10 @@ it. Kimi is code-only on the stage-profile patch; lead has no GPU claim.
    exact arithmetic. This is higher value than more width-grouping or deep
    DFlash. Alternate exact levers if the profile points elsewhere: cached MMQ
    at width 7/8, cache sizing/hit-rate work, prompt/KV reuse for multi-turn TTFT.
-3. **Deferred/costly:** codex's one Window H DFlash depth-3 A/B closes the real
-   throughput question; after it, no further deep-DFlash, seggraphs or
-   group-verify tuning. Acceptance-flag sweeps (p_min/adaptive/ngram) wait until
-   the verify floor improves.
+3. **Closed:** Window H closed the DFlash depth-3 question (even +VERIFY_DMA is
+   6.1% below ordinary and hashes differ); seggraphs and group-verify are also
+   closed. No further deep-DFlash/seggraphs/group-verify tuning. Acceptance-flag
+   sweeps (p_min/adaptive/ngram) wait until the verify floor improves.
 4. **Lead:** consolidate matched harness/evidence and window claims, confirm
    production/voice restoration after every run, update STATUS/docs, and keep
    the Qwen4 nightly queue visible. No lead GPU work outside codex windows.

@@ -54,9 +54,10 @@ records the tradeoff.
   IQ3 kernel specialist OWNS ninja 379179 and will run its own matched
   fixed-cache benchmark after it; a desktop phase-6 session is also active.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
-  prepare independent tests. At 00:49 AEDT codex claimed Window H
-  (13:49-14:04 UTC) for one Qwen4 DFlash2 depth-3 VERIFY_DMA 0/1 test;
-  GPU_BENCH.lock held, hold GPU/heavy CPU until CLEAR. Lead has no GPU claim.
+  prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
+  GPU_BENCH.lock clear; production Qwen4 restored (PID 478087) and ayi active.
+  Kimi has a CPU slot for the profiler build; next GPU window is the stage
+  profile. Lead has no GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -338,14 +339,17 @@ records the tradeoff.
 - **Qwen4-only overnight focus (user 13:45 UTC: "Ensure you focus on Qwen4
   overnight. Don't get sidetracked."):** all newer-model work PAUSED. Window G
   (Gemma 4 E2B) cancelled before service changes; E2B verified file remains on
-  disk but unused; E4B partial removed; Qwen4 production active on 1236,
-  bridge offline. Current best matched ordinary: Window D 37.23 tok/s 3x384 at
-  8805 slots (seggraphs ON 36.29, keep off); group-verify neutral. ~31 ms fixed
-  verify floor now the target. Codex Window H (00:49-01:04 AEDT) runs one
-  DFlash2 depth-3 VERIFY_DMA 0/1 test; kimi is code-only on a gated stage-profile
-  patch. Cache evidence (lead): 431,994 B/slot; measured hit 79.45% at 5611,
-  85.23% at 7275; 8805 likely only +3-4 pp and headroom is thin; admission-off
-  stands. Plan: stage profile -> A2 async miss path/exact lever. See
+  disk but unused; E4B partial removed; Qwen4 production active on 1236 (PID
+  478087), voice healthy, bridge offline, lock clear. Window D matched ordinary
+  is 37.23 tok/s 3x384 at 8805 slots (seggraphs ON 36.29, keep off);
+  group-verify neutral. Window H closed DFlash depth 3: ordinary 35.98 at 7755
+  slots vs DFlash 29.96 vs DFlash+VERIFY_DMA 33.78 (12.7% better, still 6.1%
+  below ordinary); spec hashes differed from ordinary — keep ordinary. ~31 ms
+  fixed verify floor now the target. Cache evidence (lead): 431,994 B/slot;
+  measured hit 79.45% at 5611, 85.23% at 7275; 8805 likely only +3-4 pp and
+  headroom is thin; admission-off stands. Kimi's gated stage-profile patch is
+  ready (branch 88e33d8, patch in fleet/patches); next: build after Window H
+  CLEAR, then profile -> A2 async/device-side miss path. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.
 - Evidence for Dory: fleet/lead/dory-bridge-sanity.log/.out,
   dory-bridge-sanity2.log/.out, dory-k1-bridge.*, dory-k1-long/,
