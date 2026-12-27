@@ -299,10 +299,21 @@ records the tradeoff.
   restored 00:12; no lock.
 - Qwen3.5-4B Q4_K_M download **verified 00:16** (2,740,937,888 B, SHA256
   00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4); runbook
-  fleet/lead/QWEN35-4B-EVAL.md, start script fleet/lead/start-qwen35-4b.sh,
-  prepared eval scripts qwen35_direct_eval.sh / bridge_long_turn_qwen35.sh.
-  Awaiting codex for a short 1237 GPU window; launch/service unit details sent
-  (turingserve-qwen35-4b; codex owns stop/restore). No GPU used yet by lead.
+  fleet/lead/QWEN35-4B-EVAL.md, start/eval scripts under fleet/lead/.
+- **Qwen3.5-4B eval window 13:20-13:36 UTC (codex owns launch/stop; live on 1237).**
+  Codex API bench: **60.78 tok/s over 3x384** (pass).
+  Lead live XMPP long-turn in bridge-long-qwen35: 3 replies of
+  **197/216/194 completion tokens at 61.2/63.1/62.9 decode tok/s**, TTFT
+  0.267/0.259/0.233 s — **passes >=50 and >=128-token criteria**; multi-turn
+  context works and it follows the >=160-word request.
+  Quality auto **5/6**: PASS math 17x23=391, ORCHID, Canberra, Python add,
+  tangerine memory; **FAIL pi abstention** (claimed 100th digit=7); identity
+  said "I am Qwen3.5-4B, a large language model developed by the fleet";
+  memory-set/prime manual OK. Evidence: fleet/lead/qwen35-4b-long/.
+  Port 1237 released 13:22:16 UTC, server left up for codex's frozen/extra
+  suite. Qwen3.5-4B is now the leading capable >=50 chat candidate if its
+  frozen suite is materially stronger than Dory K1. No lead GPU use since
+  release.
 - Evidence for Dory: fleet/lead/dory-bridge-sanity.log/.out,
   dory-bridge-sanity2.log/.out, dory-k1-bridge.*, dory-k1-long/,
   bridge_long_turn.sh, dory_k1_suite.sh; codex's frozen suite files under
