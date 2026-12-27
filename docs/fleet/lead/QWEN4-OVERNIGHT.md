@@ -122,7 +122,10 @@ configuration. BF's fused history/conv/SiLU/QK norm is provisional: 435 replay
 UTC. BG **confirmed** BF: reverse 47.125 on / 46.478 off; ABBA 46.597 -> 47.084
 (+1.05%), 12 exact hashes/cache counts; live 47.05/48.52/47.44 server, 31,581
 fused updates, peaks 88/78.69 C, T3 recall PASS, 0 clips. Production restored
-after BG PID 566067; BH cooled quality next; 1.24 ms/token to 50. Lead no GPU
+after BG PID 566067; BH cooled quality next; 1.24 ms/token to 50. BH's
+qkconv-v1 frozen quality passed: 64/64 identical texts over 2,744 tokens, ARC
+26/32, GSM 29/32 unchanged, peaks 88/78.16 C, no throttle. Production restored
+after BH PID 568609. This quality-validates the 47.084 stack. Lead no GPU
 claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
@@ -802,6 +805,12 @@ log `assistant_trims=2 assistant_drops=0 user_drops=0 estimate=1182/1182`, T3
 prompt 758. Production restored 19:34 UTC (PID 566067, PROJECT=0, voice active,
 timer/lock clear). BH cooled quality repeat next; 1.24 ms/token to 50.
 
+Window BH (19:35-19:43 UTC): qkconv-v1 frozen quality check. **64/64 identical
+texts over 2,744 tokens; ARC 26/32, GSM 29/32 unchanged**; peaks 88/78.16 C, no
+throttling. Production restored 19:43:27 UTC (PID 568609, PROJECT=0, voice
+active, timer/lock clear). This quality-validates the 47.084 fused qkconv
+stack.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -921,7 +930,9 @@ abandon) are in 92358e9. Window K runs this object.
    hashes/cache matched, peaks 89/79.16 C. BG **confirmed** it: reverse 47.125
    on / 46.478 off, ABBA 46.597 -> **47.084 (+1.05%)**, 12 exact hashes/cache;
    live PASS at 47.05/48.52/47.44 server, 31,581 fused updates, peaks 88/78.69
-   C, 0 clips. 1.24 ms/token to 50; BH cooled quality repeat next.
+   C, 0 clips. BH's frozen quality repeat **passed** (qkconv-v1: 64/64 identical
+   texts over 2,744 tokens, ARC 26/32, GSM 29/32 unchanged, peaks 88/78.16 C,
+   no throttle). 1.24 ms/token to 50; this stack is speed- and quality-validated.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -975,7 +986,9 @@ abandon) are in 92358e9. Window K runs this object.
    FP32 rows exact, hashes/cache matched, peaks 89/79.16 C. BG **confirmed** it
    at **47.084 tok/s** (reverse 47.125 on / 46.478 off; ABBA +1.05%; 12 exact
    hashes/cache; live PASS 47.05/48.52/47.44, 31,581 fused updates, peaks
-   88/78.69 C, 0 clips); cooled quality repeat next.
+   88/78.69 C, 0 clips); BH cooled quality repeat **passed** (64/64 identical
+   texts over 2,744 tokens, ARC 26/32, GSM 29/32 unchanged, peaks 88/78.16 C, no
+   throttle). This stack is speed- and quality-validated at 47.084.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -995,11 +1008,11 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** BG closed, fused qkconv confirmed +1.05% to 47.084, 1.24 ms/token
-  to 50; BH cooled quality repeat on this stack next; restore production on
+- **codex:** BH qkconv-v1 frozen quality PASS (64/64, ARC 26/32, GSM 29/32);
+  further exact work / sustained thermal follow-up; restore production on
   CLEAR.
-- **lead:** BG live recall PASS (`qwen4-context-live6`: 3 stop, 0 clips, T3
-  both topics, 2 assistant trims/0 user drops); bridge offline; no GPU claim.
-- **Production:** restored after Window BG at 19:34 UTC (1236, PROJECT=0,
-  PID 566067, voice/model healthy, timer/lock clear); bridge offline; no newer-model
+- **lead:** BH quality pass logged; current best 47.084 quality-validated; bridge
+  offline; no GPU claim.
+- **Production:** restored after Window BH at 19:43 UTC (1236, PROJECT=0,
+  PID 568609, voice/model healthy, timer/lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.
