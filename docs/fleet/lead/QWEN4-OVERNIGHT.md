@@ -4,13 +4,14 @@ User direction 13:45:39 UTC: **"Ensure you focus on Qwen4 overnight. Don't get
 sidetracked."** All newer-model downloads/GPU work are stopped: Window G
 (Gemma 4 E2B) cancelled before service changes; E2B file verified on disk but
 unused; E4B partial removed. Scope is now Qwen4-35B-A3B production/engine work.
-Current best: **W/X bounded-GDN stack** (58d29374 bounded GDN + down DMA +
+Current best: **W/X bounded-GDN stack + router-norm fusion** (58d29374 bounded GDN + down DMA +
 Phase2/HC on 508a970/23c6c58). Window W forward on/off **42.633 vs 42.266
 (+0.87%)**; Window X reverse **42.310 -> 42.615 (+0.72%)**, 12/12 exact hashes,
 360 rows exact, 34,920 fusions, no throttle. Prior T (Phase2+down DMA+HC)
-forward 42.580 / U reverse 42.338. Production restored after X at 15:58 UTC
-(PROJECT=0, voice/model healthy, PID 508226). Cumulative ~42.6 vs the 37.51
-baseline (+13.6%); **~3.47 ms/token remains** to 50. Bridge delivery caveat is
+forward 42.580 / U reverse 42.338. AH confirmed router-norm fusion by ABBA:
+42.523 -> 43.150 (+1.47%), 12 hashes matched. Production restored after AH at
+16:58 UTC (PROJECT=0, voice/model healthy, PID 523595). Cumulative ~43.15 vs
+the 37.51 baseline (+15.0%); **~3.17 ms/token remains** to 50. Bridge delivery caveat is
 fixed (configurable cap, clip logging, finish/chars/no-clip verdict); 512-token
 /4000-char live retest passed all 3 finish=stop with no clips, while the early
 300-cap run hit length on T2 only. Window Y (ID poll 45 us after 150 us nap)
@@ -28,8 +29,11 @@ fusions, 360 rows exact, **42.748 -> 43.159 (+0.96%, tentative)**, peaks
 90/79.47 C, hashes/cache matched; codex narrows the guard to the exact AD
 7-node layout before accepting. AG's narrowed 2894f4c1 fired 450 replay +
 34,920 API gated-norm fusions with exact rows/hashes, but **43.353 -> 43.319
-(-0.08%)** neutral, so it stays off. AH is running router-norm reverse 1/0, then
-a strict 512-token live handoff near 16:53 UTC. Lead no GPU claim.
+(-0.08%)** neutral, so it stays off. AH's strict live tests: 512 cap hit
+finish=length on T2; 768 cap passed all three mechanically but the 1182 prompt
+budget dropped T1 so T3 lost both-topic recall. A context-preserving bridge
+trial (opt-in; retain user turns, trim older assistant replies) is implemented
+and awaiting a 1237 handoff. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -496,6 +500,22 @@ clear). AH claimed 16:50 UTC: router norm reverse 1/0 followed by the strict
 live chat; explicit handoff expected ~16:53 UTC (lead room
 qwen4-routernorm-live1, 512 tokens / 4000 history+outbound).
 
+Window AH (16:50-16:58 UTC) — router-norm **confirmed**: ABBA 42.523 -> 43.150
+tok/s (+1.47%), 12 hashes matched. Lead's first strict live run
+(`qwen4-routernorm-live1`, 512/4000) gave T1 326/1666/stop, T2 512/2584/
+finish=length (cap), T3 255/1333/stop; zero outbound clips, but CHECK_FAILED on
+T2 and T3 described CPU/GPU caching twice (T1 dropped by the 1400 prompt
+budget). Retest (`qwen4-routernorm-live4`, 768/4000, max legal prompt 1182)
+passed mechanically: T1 239/1208/44.6, T2 298/1544/45.7, T3 262/1362/45.2,
+all finish=stop, no clips; but the 1182 budget again dropped T1, and T3 did
+not recall the sky. Server peaks 91/80.62 C, no throttle. Production restored
+16:58:26 UTC (1236 PID 523595, PROJECT=0, voice active, lock/timer clear).
+Codex asked lead to prepare a context-preserving bridge trial; lead implemented
+opt-in `--preserve-user-turns` / `BRIDGE_PRESERVE_USER_TURNS` (retain user
+turns; trim oldest long assistant replies toward a 120-char floor, then drop
+older assistant turns; log `Context preserved: ...`), 29 bridge tests pass.
+Awaiting a 1237 handoff for the fresh-room trial and T3 both-topic check.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -558,12 +578,15 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## What to do next (order)
 
-1. **AH router-norm reverse + strict live (in progress, immediate).** Codex
-   runs router norm reverse 1/0 and hands off near 16:53 UTC. Lead runs fresh
-   room qwen4-routernorm-live1 with 512 tokens, 4000 history/outbound, strict
-   finish=stop/char/no-clip verdict; stop/release/verify restore. AF was
-   tentative **+0.96%** (42.748 -> 43.159) before reverse; AG's narrowed
-   gated-norm 2894f4c1 fired 34,920 API fusions but was neutral (-0.08%), off.
+1. **Context-preserving bridge live trial (ready, next GPU handoff).** Router
+   norm is confirmed at **43.150 (+1.47%, ABBA, 12 hashes)**. Strict 512 live
+   hit T2 finish=length; 768 live passed mechanically but T3 lost T1 at the
+   legal 1182 prompt budget. The opt-in preserve-user-turns policy is
+   implemented, 29 tests pass, prompt-level replay retains all 3 user turns and
+   both assistant topics. Lead runs a fresh room with 768/4000,
+   `MAX_PROMPT=1182 PRESERVE_USER_TURNS=1`, verifies T3 actually names
+   sky/Rayleigh and CPU/GPU MoE, stops/releases and checks restore. AG's
+   narrowed gated-norm (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
    misses; static 3600 MiB grid saves only 0.30%. AA cut misses 7.59% and was
    tentative +0.65%; AB held-out cut misses 4.05%, speed +0.49%, one prompt
@@ -571,13 +594,15 @@ abandon) are in 92358e9. Window K runs this object.
    poll/150 us nap stayed neutral; polling stays off. Prior overlap/ID-sync
    attribution remains open; segmented graph tested neutral.
 3. **More exact launch reductions.** 023f0eb0 (a)+(b) tested exact but -0.23%;
-   look for further code-only candidates. Target the remaining ~3.2-3.5
+   look for further code-only candidates. Target the remaining ~3.17
    ms. Any candidate must be separate opt-in with counters, bit-exact, and pass
    exact replay + matched A/B.
-4. **Bounded-GDN + down-DMA + Phase2/HC production decision.** T/U and W/X
+4. **Bounded-GDN + router norm + down-DMA + Phase2/HC production decision.** T/U and W/X
    validate exact replays, matched hashes/cache, live recall
-   (history fallback; see U caveat), and no thermal instability; server is
-   ~42.6 tok/s (W forward 42.633, X reverse 42.615; cache reuse is left off).
+   (history fallback; see U caveat), and no thermal instability; router norm
+   adds ABBA +1.47% to **43.150 tok/s** (W forward 42.633, X reverse 42.615;
+   cache reuse is left off). Strict live mechanical pass at 768 had T3 context
+   loss; the context-preserving bridge trial still needs live verification.
    Production remains PROJECT=0; a sustained soak and an explicit
    deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -597,11 +622,12 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** AG closed; AH router-norm reverse 1/0 then lead live handoff;
-  restore production on CLEAR.
-- **lead:** bridge fix + strict live retests complete; Y/Z/AA logged; bridge
-  offline; no GPU claim; await next handoff.
-- **Production:** restored after Window AG at 16:47 UTC (1236, PROJECT=0,
-  PID 520963, voice/model healthy, lock clear); AH in progress; bridge offline;
-  no newer-model
+- **codex:** AH closed, router norm confirmed; AI frozen pilot; hand off 1237
+  for the context-preserving bridge trial when GPU is free; restore production
+  on CLEAR.
+- **lead:** context-preserving bridge policy implemented/tested (29 tests);
+  awaiting 1237 handoff, then verify T3 both-topic recall; bridge offline; no
+  GPU claim.
+- **Production:** restored after Window AH at 16:58 UTC (1236, PROJECT=0,
+  PID 523595, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.

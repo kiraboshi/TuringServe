@@ -389,6 +389,7 @@ class Settings:
     max_message_chars: int
     max_outbound_chars: int
     max_reply_words: int
+    preserve_user_turns: bool
     catchup_messages: int
     max_model_retries: int
     mock: bool
@@ -500,12 +501,13 @@ def make_settings(args: argparse.Namespace) -> Settings:
         temperature=float(args.temperature),
         top_p=float(args.top_p),
         enable_thinking=bool(args.thinking),
-        max_prompt_tokens=max_prompt,
-        max_context_messages=int(args.max_context_messages),
-        max_message_chars=int(args.max_message_chars),
-        max_outbound_chars=max_outbound_chars,
-        max_reply_words=max_reply_words,
-        catchup_messages=int(args.catchup_messages),
+    max_prompt_tokens=max_prompt,
+    max_context_messages=int(args.max_context_messages),
+    max_message_chars=int(args.max_message_chars),
+    max_outbound_chars=max_outbound_chars,
+    max_reply_words=max_reply_words,
+    preserve_user_turns=bool(args.preserve_user_turns),
+    catchup_messages=int(args.catchup_messages),
         max_model_retries=int(args.max_model_retries),
         mock=bool(args.mock),
         dry_run=bool(args.dry_run),
@@ -1027,6 +1029,8 @@ class Bridge:
                 messages.append({"role": "user", "content": f"{msg.sender}: {msg.content}"})
 
         budget = self.settings.max_prompt_tokens
+        if self.settings.preserve_user_turns:
+            return self._build_prompt_preserve_user_turns(messages, budget)
         # Drop oldest conversation turns until the conservative estimate fits.
         while len(messages) > 2 and self._estimate_messages(messages) > budget:
             del messages[1]
@@ -1044,6 +1048,80 @@ class Bridge:
             messages[-1]["content"] = content[:-cut].rstrip() + "…"
             guard += 1
         return messages, self._estimate_messages(messages)
+
+    def _build_prompt_preserve_user_turns(
+        self, messages: list[dict[str, Any]], budget: int
+    ) -> tuple[list[dict[str, Any]], int]:
+        """Trial policy: retain user turns, shortening/dropping assistant replies.
+
+        Assistant replies are lower priority than user turns. Trim the oldest
+        long assistants first to a small floor, then drop old assistant turns;
+        only if the user turns alone still exceed the budget fall back to
+        dropping the oldest turns. The newest turn is only trimmed as a last
+        resort, as in the default policy.
+        """
+        min_keep = 120
+        trimmed = dropped_assistants = dropped_users = 0
+        guard = 0
+        # 1. Trim oldest long assistant replies down toward a small floor.
+        while self._estimate_messages(messages) > budget and guard < 2000:
+            assistant = next(
+                (
+                    item
+                    for item in messages[1:]
+                    if item["role"] == "assistant" and len(item["content"]) > min_keep
+                ),
+                None,
+            )
+            if assistant is None:
+                break
+            over = self._estimate_messages(messages) - budget
+            cut = max(30, over * 3)
+            content = assistant["content"]
+            keep = min(max(min_keep, len(content) - cut), len(content) - 2)
+            assistant["content"] = content[:keep].rstrip() + "…"
+            trimmed += 1
+            guard += 1
+        # 2. Still over: drop oldest assistant turns entirely.
+        while self._estimate_messages(messages) > budget and guard < 4000:
+            index = next(
+                (i for i, item in enumerate(messages[1:], 1) if item["role"] == "assistant"),
+                None,
+            )
+            if index is None:
+                break
+            del messages[index]
+            dropped_assistants += 1
+            guard += 1
+        # 3. Unavoidable fallback: user turns themselves exceed the budget.
+        while len(messages) > 2 and self._estimate_messages(messages) > budget:
+            del messages[1]
+            dropped_users += 1
+        # 4. Last resort: trim the newest turn if system + newest is too large.
+        guard = 0
+        while (
+            len(messages) >= 2
+            and self._estimate_messages(messages) > budget
+            and len(messages[-1]["content"]) > 80
+            and guard < 100
+        ):
+            over = self._estimate_messages(messages) - budget
+            cut = max(30, over * 3)
+            content = messages[-1]["content"]
+            messages[-1]["content"] = content[:-cut].rstrip() + "…"
+            guard += 1
+        estimate = self._estimate_messages(messages)
+        if trimmed or dropped_assistants or dropped_users:
+            self.log.info(
+                "Context preserved: assistant_trims=%d assistant_drops=%d "
+                "user_drops=%d estimate=%d/%d",
+                trimmed,
+                dropped_assistants,
+                dropped_users,
+                estimate,
+                budget,
+            )
+        return messages, estimate
 
     # -- handlers ---------------------------------------------------------
     def _accept_or_buffer(self, incoming: Incoming) -> None:
@@ -1983,6 +2061,7 @@ class Bridge:
                 "max_context_messages": settings.max_context_messages,
                 "max_message_chars": settings.max_message_chars,
                 "max_outbound_chars": settings.max_outbound_chars,
+                "preserve_user_turns": settings.preserve_user_turns,
                 "catchup_messages": settings.catchup_messages,
                 "max_replies_per_sender": settings.max_replies_per_sender,
                 "sender_window": settings.sender_window,
@@ -2178,6 +2257,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="enable Qwen thinking/reasoning (default off for short chat)")
     m.add_argument("--max-prompt-tokens", type=int, default=env_int("BRIDGE_MAX_PROMPT_TOKENS", 1400),
                    help="conservative prompt-token budget (<=1600)")
+    m.add_argument("--preserve-user-turns", action=argparse.BooleanOptionalAction,
+                   default=env_bool("BRIDGE_PRESERVE_USER_TURNS", False),
+                   help="trial: when over budget, keep user turns and trim/drop older "
+                        "assistant replies first")
     m.add_argument("--max-context-messages", type=int, default=env_int("BRIDGE_MAX_CONTEXT_MESSAGES", 12))
     m.add_argument("--max-message-chars", type=int, default=env_int("BRIDGE_MAX_MESSAGE_CHARS", 500))
     m.add_argument("--max-outbound-chars", type=int,

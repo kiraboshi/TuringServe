@@ -128,8 +128,15 @@ class SettingsTests(unittest.TestCase):
         settings = bridge.make_settings(parser.parse_args(["--mock", "--dry-run"]))
         self.assertLessEqual(settings.max_prompt_tokens, 1600)
         self.assertLessEqual(settings.max_prompt_tokens + settings.max_output_tokens, 1950)
+        self.assertFalse(settings.preserve_user_turns)
         self.assertEqual(settings.rooms, ["general@conference.localhost"])
         self.assertIn("GPU_BENCH.lock", str(settings.gpu_lock))
+
+    def test_preserve_user_turns_flag(self) -> None:
+        parser = bridge.build_parser()
+        settings = bridge.make_settings(parser.parse_args(["--mock", "--dry-run",
+                                                           "--preserve-user-turns"]))
+        self.assertTrue(settings.preserve_user_turns)
 
 
 class PromptTests(BridgeTestBase):
@@ -150,6 +157,60 @@ class PromptTests(BridgeTestBase):
         # Every non-system message has one of the allowed roles.
         for m in messages[1:]:
             self.assertIn(m["role"], ("user", "assistant"))
+
+    def _three_topic_state(self, b: bridge.Bridge):
+        state = b._ensure_state("room", "bridge-selftest@conference.localhost")
+        state.add("user", "lead", "Write a detailed explanation of why the sky is blue. "
+                  "Use at least 160 words of plain text.")
+        state.add("assistant", "qwen",
+                  "The sky looks blue because of Rayleigh scattering. " + "x" * 1180)
+        state.add("user", "lead", "Explain how a CPU and a GPU can cooperate to run a "
+                  "mixture-of-experts model whose weights do not fit in GPU memory. "
+                  "Use at least 160 words of plain text.")
+        state.add("assistant", "qwen",
+                  "A CPU and GPU cooperate on a mixture-of-experts model by offloading "
+                  "experts. " + "y" * 1510)
+        state.add("user", "lead", "Building on your previous two answers, explain in at "
+                  "least 160 words what those two processes have in common.")
+        return state
+
+    def test_preserve_user_turns_trims_assistants_not_topics(self) -> None:
+        extra = ["--max-prompt-tokens", "1182", "--max-output-tokens", "768",
+                 "--max-context-messages", "20", "--max-message-chars", "4000",
+                 "--preserve-user-turns"]
+        settings = self.settings(extra)
+        b = bridge.Bridge(settings)
+        messages, estimate = b._build_prompt(self._three_topic_state(b), "room")
+        self.assertLessEqual(estimate, settings.max_prompt_tokens)
+        users = [m["content"] for m in messages if m["role"] == "user"]
+        assistants = [m["content"] for m in messages if m["role"] == "assistant"]
+        self.assertEqual(len(users), 3)
+        self.assertTrue(any("sky is blue" in u for u in users))
+        self.assertTrue(any("mixture-of-experts" in u for u in users))
+        self.assertTrue(any("in common" in u for u in users))
+        self.assertTrue(any("Rayleigh" in a for a in assistants))
+        self.assertTrue(any("mixture-of-experts" in a for a in assistants))
+        self.assertTrue(any("…" in a for a in assistants))
+
+        # The default policy drops the oldest user+assistant turn at this budget.
+        default = bridge.Bridge(self.settings([
+            "--max-prompt-tokens", "1182", "--max-output-tokens", "768",
+            "--max-context-messages", "20", "--max-message-chars", "4000",
+        ]))
+        default_messages, _ = default._build_prompt(self._three_topic_state(default), "room")
+        self.assertFalse(any("sky is blue" in m["content"] for m in default_messages))
+
+    def test_preserve_user_turns_falls_back_when_users_alone_exceed_budget(self) -> None:
+        settings = self.settings(["--max-prompt-tokens", "300", "--max-output-tokens", "64",
+                                  "--max-context-messages", "20", "--preserve-user-turns"])
+        b = bridge.Bridge(settings)
+        state = b._ensure_state("room", "bridge-selftest@conference.localhost")
+        for i in range(20):
+            state.add("user", "lead", f"topic-{i} " + "z" * 100)
+        messages, estimate = b._build_prompt(state, "room")
+        self.assertLessEqual(estimate, settings.max_prompt_tokens)
+        self.assertIn("topic-19", messages[-1]["content"])
+        self.assertLess(len(messages), 21)
 
 
 class IncomingFlowTests(BridgeTestBase):

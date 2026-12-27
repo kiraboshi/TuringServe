@@ -9,6 +9,10 @@ OUT="${OUT:-$FLEET/lead/$ROOM}"
 MAX_OUTPUT="${MAX_OUTPUT:-300}"
 MAX_OUTBOUND="${MAX_OUTBOUND:-2000}"
 MAX_HISTORY="${MAX_HISTORY:-2000}"
+MAX_PROMPT="${MAX_PROMPT:-1400}"
+PRESERVE_USER_TURNS="${PRESERVE_USER_TURNS:-0}"
+PRESERVE_ARG=""
+if [ "$PRESERVE_USER_TURNS" = "1" ]; then PRESERVE_ARG="--preserve-user-turns"; fi
 LOG="$OUT/bridge.log"
 mkdir -p "$OUT"
 : > "$OUT/long-turn.out"
@@ -35,9 +39,9 @@ cd "$FLEET/bridge" || exit 2
 python3 bridge.py --identity qwen --room "$ROOM" \
   --model-url http://127.0.0.1:1237/v1/chat/completions \
   --model Qwen4-35B-A3B --persona-model Qwen4-35B-A3B --no-thinking \
-  --temperature 0.3 --max-output-tokens "$MAX_OUTPUT" --max-prompt-tokens 1400 \
+  --temperature 0.3 --max-output-tokens "$MAX_OUTPUT" --max-prompt-tokens "$MAX_PROMPT" \
   --max-message-chars "$MAX_HISTORY" --max-outbound-chars "$MAX_OUTBOUND" \
-  --no-dm --log-level INFO >"$LOG" 2>&1 &
+  --no-dm $PRESERVE_ARG --log-level INFO >"$LOG" 2>&1 &
 PID=$!
 
 for i in $(seq 1 25); do grep -q "Bridge ready" "$LOG" && break; sleep 1; done

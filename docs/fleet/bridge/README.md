@@ -115,7 +115,11 @@ by the lead after a GPU window is agreed.
 - **Context:** per-room and per-DM conversation state (`deque` capped at
   `--max-context-messages`, default 12). Messages are stored with sender names;
   room prompts are rendered as `sender: message` user turns, our own turns as
-  assistant messages. Prompt assembly drops oldest turns until the budget fits.
+  assistant messages. Default prompt assembly drops oldest turns until the
+  budget fits. The opt-in `--preserve-user-turns` trial retains user turns and
+  trims/drops older assistant replies first (log: `Context preserved:
+  assistant_trims=... assistant_drops=... user_drops=...`), falling back to
+  dropping oldest turns only when user turns alone exceed the budget.
   On a server context-overflow error the bridge clears that conversation to
   just the triggering message, logs a context reset, and retries once.
 - **Replies:** plain text, no automatic `@sender:` prefix by default (this
@@ -150,6 +154,10 @@ The server runs with a **2048-token context** and one slot. The defaults are:
 - `--max-prompt-tokens 1400`: conservative prompt budget. Token estimates use
   `ceil(chars / 3)` per message plus 6 tokens of overhead, which over-estimates
   mixed English/CJK prompts (English is closer to 4 chars/token).
+- `--preserve-user-turns` (default off, trial): instead of dropping the oldest
+  user+assistant turn first, keep user turns and shorten then drop old
+  assistant replies to fit the prompt budget. The newest turn is still trimmed
+  only as a last resort. This does not change stored history or outbound caps.
 - `--max-output-tokens 256`: worst-case completion. 1400 + 256 = 1656 estimated
   tokens, leaving ~392 tokens of headroom inside 2048 for estimator error and
   template overhead.
@@ -357,6 +365,7 @@ All CLI flags are shown by `python3 bridge.py --help`. Repeated flags:
 | `BRIDGE_TEMPERATURE` / `BRIDGE_TOP_P` | same | `0.5` / `0.9` | Sampling. |
 | `BRIDGE_THINKING` | `--thinking/--no-thinking` | off | Enable Qwen thinking. |
 | `BRIDGE_MAX_PROMPT_TOKENS` | `--max-prompt-tokens` | `1400` | Hard-capped at 1600. |
+| `BRIDGE_PRESERVE_USER_TURNS` | `--preserve-user-turns` | `false` | Trial: retain user turns, trim/drop older assistant replies first. |
 | `BRIDGE_MAX_CONTEXT_MESSAGES` | `--max-context-messages` | `12` | Per-conversation message cap. |
 | `BRIDGE_MAX_MESSAGE_CHARS` | `--max-message-chars` | `500` | Per-message clip. |
 | `BRIDGE_MAX_OUTBOUND_CHARS` | `--max-outbound-chars` | `2000` | Hard outbound reply cap; `0` disables; clips are logged/counted. |
