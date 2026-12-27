@@ -80,9 +80,12 @@ topics, 3 assistant trims/0 user drops, 0 clips. Production restored after AU
 PID 547119. AV unpaced sustained statein-v1 stopped by the 85 C guard on
 request 8: 7 exact 384-token completions (2,688 tokens) at 45.27 decode, peaks
 CPU/GPU 92/85.16 C, no throttle delta or slowdown; **not a sustained pass**.
-Production restored after AV PID 547975. AW tests temperature-aware pacing
-(9 paced 384-token responses, pre-request CPU<85/GPU<78, unchanged hard stop),
-ETA ~18:32 UTC. Lead no GPU claim.
+Production restored after AV PID 547975. AW's 85/78 C request-start pacing was
+insufficient: CPU reached 97 C during response 6, GPU max 82.69 C, no throttle
+delta; five exact responses at 45.06 decode. Production restored after AW PID
+548735. AX tests stricter pacing (below CPU 80 / GPU 73 for two readings before
+each of nine 384-token requests, lower abort 94/83 C), ETA ~18:36 UTC. Lead no
+GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -676,6 +679,13 @@ lock/timer clear). AW tests temperature-aware pacing next: nine paced 384-token
 responses with pre-request CPU<85/GPU<78 and the unchanged hard stop, estimated
 clear ~18:32 UTC.
 
+Window AW (18:25-18:27 UTC): request-start pacing at 85/78 C was insufficient.
+CPU reached 97 C during response 6 (GPU max 82.69 C), no throttle delta; five
+exact 384-token responses at 45.06 decode. Cooling before stricter pacing.
+Production restored 18:27:17 UTC (PID 548735, PROJECT=0, voice active,
+lock/timer clear). AX tests nine 384-token requests paced below CPU 80 / GPU 73
+for two readings before each, with lower abort at 94/83 C; ETA ~18:36 UTC.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -765,8 +775,11 @@ abandon) are in 92358e9. Window K runs this object.
    pooled +0.18% neutral), so bit8 stays off. AV sustained statein-v1 without
    cooling pauses stopped at the 85 C guard after 7 exact 384-token requests
    (2,688 tokens, 45.27 decode, peaks 92/85.16 C, no throttle/slowdown); not a
-   sustained pass. AW tests temperature-aware pacing (9 responses, pre-request
-   CPU<85/GPU<78, unchanged hard stop) next; 2.02 ms/token to 50.
+   sustained pass. AW's 85/78 C request-start pacing was insufficient (CPU 97 C
+   during response 6, GPU max 82.69, no throttle delta; five exact responses at
+   45.06 decode). AX now paces below CPU 80/GPU 73 for two readings before each
+   of nine responses with lower abort at 94/83 C, ETA ~18:36 UTC; 2.02 ms/token
+   to 50.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -796,7 +809,8 @@ abandon) are in 92358e9. Window K runs this object.
    (+0.18%; 45.312 on / 45.586 off); keep bit8 off. AV's unpaced sustained run
    was stopped at the 85 C guard after 7 exact 384-token requests (2,688
    tokens, 45.27 decode, peaks 92/85.16 C, no throttle/slowdown), so sustained
-   thermal behavior is not yet passed; AW tests temperature-aware pacing.
+   thermal behavior is not yet passed; AW's 85/78 C pacing was insufficient
+   (CPU 97 C on response 6); AX tests CPU<80/GPU<73 with lower abort at 94/83.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -816,11 +830,12 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** AV unpaced sustained run stopped at 85 C after 7 exact requests;
-  AW temperature-aware pacing test running; restore production on CLEAR.
-- **lead:** AU live recall PASS and AV result logged; bridge offline; no GPU
-  claim; await AW result.
-- **Production:** restored after Window AV at 18:23 UTC (1236, PROJECT=0,
-  PID 547975, voice/model healthy, lock clear); AW has begun its swap; bridge
+- **codex:** AW 85/78 pacing insufficient (CPU 97 C on response 6); AX stricter
+  pacing (CPU<80/GPU<73 two readings, abort 94/83) running; restore production
+  on CLEAR.
+- **lead:** AV/AW thermal results logged; bridge offline; no GPU claim; await
+  AX.
+- **Production:** restored after Window AW at 18:27 UTC (1236, PROJECT=0,
+  PID 548735, voice/model healthy, lock clear); AX has begun its swap; bridge
   offline; no newer-model
   work until kirakira re-opens it.

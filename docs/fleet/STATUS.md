@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 05:29 AEDT (lead).
+Last updated: 2026-12-28 05:33 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU and AV; production 1236 is active at PROJECT=0 (PID 547975 at 05:23),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV and AW; production 1236 is active at PROJECT=0 (PID 548735 at 05:27),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -276,7 +276,11 @@ records the tradeoff.
   92/85.16 C, no throttle delta or slowdown; not a sustained pass; production
   restored PROJECT=0 PID 547975, voice active, lock/timer clear. AW temperature-
   aware paced test (9x384, pre-request CPU<85/GPU<78, unchanged hard stop, ETA
-  ~18:32 UTC) next. Lead has no GPU
+  ~18:32 UTC) next. Window AW closed 18:27 UTC: 85/78 request-start pacing
+  insufficient; CPU 97 C during response 6, GPU max 82.69 C, no throttle delta;
+  five exact 384-token responses at 45.06 decode; production restored PROJECT=0
+  PID 548735, voice active, lock/timer clear. AX stricter pacing (CPU<80/GPU<73
+  two readings, abort 94/83, 9x384, ETA ~18:36 UTC) next. Lead has no GPU
   claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
@@ -740,18 +744,21 @@ records the tradeoff.
   production restored PID 547119. Window AV closed 18:23 UTC: unpaced sustained
   statein-v1 stopped by 85 C guard on request 8; 7 exact 384-token requests
   (2,688 tokens) at 45.27 decode, peaks CPU/GPU 92/85.16 C, no throttle
-  delta/slowdown; not a sustained pass; production restored PID 547975.
+  delta/slowdown; not a sustained pass; production restored PID 547975. Window
+  AW closed 18:27 UTC: 85/78 C request-start pacing insufficient; CPU 97 C
+  during response 6, GPU max 82.69 C, no throttle delta; five exact 384-token
+  responses at 45.06 decode; production restored PID 548735.
   Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: AW temperature-aware pacing; gated norm/alpha/cache remain
-  off;
+  Window I. Next: AX stricter pacing (CPU<80/GPU<73 two readings, abort 94/83);
+  gated norm/alpha/cache remain off;
   then cache reuse
   left off, then
   bounded-GDN + router norm + shared-expert overlap + direct state stack
-  production decision after AW pacing/soak,
+  production decision after AX pacing/soak,
   then MoE ID
   reductions; A2 only if ID work stalls. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.
