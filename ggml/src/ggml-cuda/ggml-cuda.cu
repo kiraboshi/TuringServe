@@ -4402,7 +4402,9 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph 
             post->type == GGML_TYPE_F32 && x->type == GGML_TYPE_F32 &&
             post->src[1] && post->src[1]->type == GGML_TYPE_F32 &&
             cont->ne[0] == 4 && pinj->ne[0] == 4 && pinj->ne[2] == 1 && pinj->ne[3] == 1 &&
-            cont->ne[1] == x->ne[1] && pinj->nb[0] == sizeof(float) && pinj->nb[1] % sizeof(float) == 0 &&
+            cont->ne[1] == x->ne[1] && x->ne[1] <= 65535 &&
+            x->nb[0] == sizeof(float) && post->src[1]->nb[0] == sizeof(float) &&
+            pinj->nb[0] == sizeof(float) && pinj->nb[1] % sizeof(float) == 0 &&
             post->src[1]->ne[1] == 4 && post->src[1]->ne[3] == 1 &&
             ggml_get_op_params_f32(s1, 0) == 0.25f && ggml_get_op_params_f32(s1, 1) == 0.0f &&
             ggml_get_op_params_f32(s2, 0) == 2.0f && ggml_get_op_params_f32(s2, 1) == 0.0f &&
@@ -4476,6 +4478,7 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph 
                 (mul->src[0] == node || mul->src[1] == node) &&
                 mul->src[0]->type == GGML_TYPE_F32 && mul->src[1]->type == GGML_TYPE_F32 &&
                 mul->type == GGML_TYPE_F32 && node->type == GGML_TYPE_F32 &&
+                node->src[0] && node->src[0]->type == GGML_TYPE_F32 && node->src[0]->nb[0] == sizeof(float) &&
                 !(mul->src[1] == node && !ggml_are_same_shape(mul->src[0], node)) &&
                 ggml_is_contiguous(mul) &&
                 ggml_is_contiguous_rows(mul->src[0]) && ggml_is_contiguous_rows(mul->src[1]) &&
