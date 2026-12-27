@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 06:24 AEDT (lead).
+Last updated: 2026-12-28 06:30 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ, BA, BB, BC, BD and BE; production 1236 is active at PROJECT=0 (PID 561646 at 06:19),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ, BA, BB, BC, BD, BE and BF; production 1236 is active at PROJECT=0 (PID 563936 at 06:26),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -325,6 +325,11 @@ records the tradeoff.
   hashes/cache, no throttle; 100 us uses slightly more CPU; production restored
   PROJECT=0 PID 561646, voice active, lock/timer clear; further exact
   improvements being tested on this configuration.
+  Window BF closed 19:26 UTC: fused history/conv/SiLU/QK norm fired 435
+  replay / 33,756 API dispatches, 360 FP32 rows exact, hashes/cache matched;
+  46.717 -> 47.044 tok/s (+0.70% provisional), peaks 89/79.16 C; production
+  restored PROJECT=0 PID 563936, voice active, no lock/timer. BG reverse +
+  preserve-user-turns live recall next, ETA ~19:32 UTC.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -820,13 +825,16 @@ records the tradeoff.
   restored PID 560455. Window BE closed 19:19 UTC: nap100 confirmed; reverse
   100 us 46.570 vs 150 us 46.130, ABBA 46.109 -> 46.585 (+1.03%), wall 43.03 ->
   43.43 s, exact hashes/cache, no throttle; 100 us uses slightly more CPU;
-  production restored PID 561646.
+  production restored PID 561646. Window BF closed 19:26 UTC: fused
+  history/conv/SiLU/QK norm 435 replay/33,756 API, 360 FP32 rows exact,
+  hashes/cache matched; 46.717 -> 47.044 (+0.70% provisional), peaks 89/79.16 C;
+  production restored PID 563936.
   Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: further exact improvements on the 46.585 configuration; gated
+  Window I. Next: BG reverse + live recall of BF fused qkconv; gated
   norm/alpha/cache remain off;
   then cache reuse
   left off, then
