@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 02:08 AEDT (lead).
+Last updated: 2026-12-28 02:18 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -55,9 +55,11 @@ records the tradeoff.
   fixed-cache benchmark after it; a desktop phase-6 session is also active.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
-  production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P and Q;
-  production 1236 is active at PROJECT=0 (PID 494396 at 02:06), voice active,
-  lock clear. Kimi's profiler build passed at 00:54
+  production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q and R;
+  production 1236 is active at PROJECT=0 (PID 496538 at 02:16), voice verified,
+  lock clear. Window S is claimed for 15:17 UTC (reverse DOWN_DMA on 1237), with
+  lead live chat around 15:20; production stops and restores on CLEAR. Kimi's
+  profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
   UTC: profile off 37.67 vs on 35.95 tok/s, 90.4% hit, 8805/8820 slots,
   min-free 731/729 MiB. Window J completed 14:08 UTC: 4,608 tokens at 8,730
@@ -103,8 +105,14 @@ records the tradeoff.
   qwen4-hcfuse3 returned 40.9/42.7/40.9 tok/s with 222/263/209 completion tokens
   (no cap hit, turn 3 recalled both); bridge stopped; production restored
   PROJECT=0, voice healthy, timer/lock clear; live server 40.85/42.70/40.85,
-  peaks 86/78.78 C, 390,848 ops saved; remaining gap 5.03 ms/token. Lead has no
-  GPU claim.
+  peaks 86/78.78 C, 390,848 ops saved; remaining gap 5.03 ms/token. Window R
+  closed 15:15 UTC: down DMA 38b075a9 on 23c6c58 PROJECT=2 HC=1, 360 rows exact,
+  off/on 40.078 -> 41.737 server tok/s (+4.14%; stream 39.975 -> 41.630),
+  20,480+ async batches, hashes/cache equal, peaks 84/79.41 C; production
+  restored PROJECT=0 (PID 496538); ~4.0 ms/token remains. Window S claimed 15:17
+  UTC: reverse DOWN_DMA, then lead live 3-turn in room qwen4-s-live3 around
+  15:20; hold GPU until CLEAR. Kimi Phase 2 code has two static-review blockers
+  to fix (T vs experts, view0 src) and holds compile. Lead has no GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -387,8 +395,8 @@ records the tradeoff.
   overnight. Don't get sidetracked."):** all newer-model work PAUSED. Window G
   (Gemma 4 E2B) cancelled before service changes; E2B verified file remains on
   disk but unused; E4B partial removed; Qwen4 production was restored after
-  Window Q on 1236 (PROJECT=0, PID 494396), voice healthy, lock clear; bridge
-  offline. Window D
+  Window R on 1236 (PROJECT=0, PID 496538), voice verified, lock clear; Window
+  S claimed 15:17 UTC, bridge offline except planned S live chat. Window D
   matched ordinary is 37.23
   tok/s 3x384 at 8805 slots (seggraphs ON 36.29, keep off); group-verify
   neutral. Window I profile-off control is 37.67 tok/s (profile-on 35.95), 3/3
@@ -439,15 +447,23 @@ records the tradeoff.
   tok/s, 222/263/209 completion tokens (no cap hit, turn 3 recalled both);
   bridge stopped; production restored PROJECT=0, voice healthy, lock clear;
   live server 40.85/42.70/40.85, peaks 86/78.78 C, 390,848 ops saved; remaining
-  gap 5.03 ms/token. A2 stays
+  gap 5.03 ms/token. Window R closed 15:15 UTC: down DMA 38b075a9 on 23c6c58
+  PROJECT=2 HC=1, 360 rows exact vs A04; off/on 40.078 -> 41.737 server tok/s
+  (+4.14%; stream 39.975 -> 41.630), 20,480+ async batches, hashes/cache equal,
+  peaks 84/79.41 C, no throttle; production restored PROJECT=0 (PID 496538);
+  ~4.0 ms/token remains. Window S claimed 15:17 UTC for reverse DOWN_DMA, lead
+  live 3-turn 512-cap around 15:20 in room qwen4-s-live3; hold GPU. Kimi Phase 2
+  exact MoE fusion (218f5c82) has two static-review blockers to fix before a
+  CPU TU build (ne[2] for expert count; ADD src0 must be nodes[i+1]/view0).
+  A2 stays
   secondary (post-ID flow 2.25 ms). Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: Phase 2 exact PLE fusion, overlap/ID-sync attribution, paired+HC
-  production decision after soak, then MoE ID reductions; A2 only if ID work
-  stalls. See
+  Window I. Next: Window S reverse/live, Phase 2 fix/build+down-DMA combination,
+  overlap/ID-sync attribution, paired+HC+down-DMA production decision after soak,
+  then MoE ID reductions; A2 only if ID work stalls. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.
 - Evidence for Dory: fleet/lead/dory-bridge-sanity.log/.out,
   dory-bridge-sanity2.log/.out, dory-k1-bridge.*, dory-k1-long/,
