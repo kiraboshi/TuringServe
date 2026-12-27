@@ -264,11 +264,24 @@ records the tradeoff.
   suppressed by the identical-assistant-reply guard. Guard now suppresses only
   when the new trigger repeats the previous trigger verbatim; 2 unit tests
   added; 23/23 tests pass. Fix in fleet/bridge/bridge.py + README + tests.
-- Conclusion: Dory is a working fallback but does NOT meet >=50 sustained.
-  Next fallback candidate = Qwen3.5-4B Q4_K_M (2.74 GB); awaiting codex window/
-  download go-ahead (requested 23:51). qwen@localhost is now registered and the
-  bridge is stopped; bridge-sanity has the test transcript.
-- Evidence: fleet/lead/dory-bridge-sanity.log/.out, dory-bridge-sanity2.log/.out.
+- Dory K=1 (codex, 23:52): 54.71 server / 54.57 stream tok/s over 1,152 tokens
+  (3x384) - speed target cleared, but small-screen quality only 3/5 (math and
+  Python wrong) vs 4/5 at K2. No permanent deployment yet.
+- K1 bridge test (23:54:33-23:54:54, room bridge-sanity-k1): XMPP functional
+  green, true multi-turn (27+14=41, add 10=51); 3 requests/3 sent/0 errors;
+  a long prompt produced 105 completion tokens at 55.7 tok/s decode, TTFT
+  0.133 s. It fell short of >=128 tokens because the old bridge system prompt
+  capped replies at ~60 words. Bridge now has `--max-reply-words` (default 0 =
+  no explicit cap); tests now 24/24. Evidence: fleet/lead/dory-k1-bridge.*.
+- Conclusion: Dory K1 is fast enough on the server bench but weak on
+  conversational quality; not deployed. Next fallback = Qwen3.5-4B Q4_K_M
+  (2.74 GB), download still pending codex's go-ahead after GPU tests.
+- Prepared for the next slot: `acceptance.py --prompt-set long` (3 turns asking
+  >=160 words; default 384-token cap, 128 decode-token qualifying threshold),
+  `--turns-file` JSON prompts, and separate `quality_check.py` (9 cases, 6 auto
+  + 3 human-review). Mock verified; commands in bridge/README.md. Evidence:
+  fleet/lead/dory-bridge-sanity.log/.out, dory-bridge-sanity2.log/.out,
+  dory-k1-bridge.log/.out.
 
 ## Bridge status
 

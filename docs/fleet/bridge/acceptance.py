@@ -52,15 +52,20 @@ DEFAULT_GPU_LOCK = FLEET_DIR / "GPU_BENCH.lock"
 DEFAULT_MODEL_URL = "http://127.0.0.1:1236/v1/chat/completions"
 DEFAULT_MODEL = "Qwen4-35B-A3B"
 
-def make_system_prompt(persona_model: str, persona: str = "") -> str:
+def make_system_prompt(persona_model: str, persona: str = "", concise: bool = True) -> str:
     persona = (persona or "").strip()
     if persona:
         who = f"You are qwen, {persona.rstrip('.')}."
     else:
         who = f"You are qwen, a local {persona_model or 'local model'} model owned by the fleet."
+    if concise:
+        return (
+            f"{who} Answer the user's request directly, completely, and concisely in "
+            "plain text."
+        )
     return (
-        f"{who} Answer the user's request directly, completely, and concisely in "
-        "plain text."
+        f"{who} Answer the user's request directly and completely in plain text. "
+        "Follow any requested length or format."
     )
 
 # Scripted conversation: long-enough replies exercise sustained decode; the
@@ -75,6 +80,30 @@ SCRIPTED_TURNS = [
     "用两句话介绍你自己，并说明你正在通过 XMPP 聊天。",
     "Reply with exactly the token ACCEPTANCE-OK and nothing else.",
 ]
+
+# Long-turn profile: deliberately asks for replies of >=128 tokens so a
+# sustained decode measurement is not dominated by short answers.
+LONG_TURNS = [
+    "Write a detailed explanation of why the sky is blue. Use at least 160 words of plain text.",
+    "Explain how a CPU and a GPU can cooperate to run a mixture-of-experts model whose weights do not fit in GPU memory. Use at least 160 words of plain text.",
+    "Building on your previous two answers, explain in at least 160 words what those two processes have in common.",
+]
+
+
+def load_prompts(args: argparse.Namespace) -> list[str]:
+    path = (getattr(args, "turns_file", "") or "").strip()
+    if path:
+        data = json.loads(Path(path).expanduser().read_text())
+        if isinstance(data, dict):
+            data = data.get("prompts")
+        if not isinstance(data, list) or not data or not all(
+            isinstance(p, str) and p.strip() for p in data
+        ):
+            raise ValueError("turns-file must be a non-empty JSON array of prompt strings")
+        return [p.strip() for p in data]
+    if args.prompt_set == "long":
+        return list(LONG_TURNS)
+    return list(SCRIPTED_TURNS)
 
 
 def iso_now() -> str:
@@ -131,7 +160,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--api-key", default=env_str("BRIDGE_API_KEY", ""))
     p.add_argument("--timeout", type=float, default=env_float("ACCEPTANCE_TIMEOUT", 180.0),
                    help="per-request timeout in seconds")
-    p.add_argument("--max-output-tokens", type=int, default=env_int("ACCEPTANCE_MAX_OUTPUT_TOKENS", 128))
+    p.add_argument("--max-output-tokens", type=int, default=env_int("ACCEPTANCE_MAX_OUTPUT_TOKENS", None),
+                   help="completion cap (default: 128 standard, 384 for long turns)")
     p.add_argument("--max-prompt-tokens", type=int, default=env_int("ACCEPTANCE_MAX_PROMPT_TOKENS", 1500),
                    help="conservative prompt-token budget; oldest turns are trimmed above it")
     p.add_argument("--temperature", type=float, default=env_float("ACCEPTANCE_TEMPERATURE", 0.0))
@@ -142,10 +172,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     p.add_argument("--threshold", type=float, default=env_float("ACCEPTANCE_THRESHOLD", 50.0),
                    help="target decode tok/s")
-    p.add_argument("--min-decode-tokens", type=int, default=env_int("ACCEPTANCE_MIN_DECODE_TOKENS", 16),
-                   help="turns with fewer decode tokens than this do not count toward sustained rate")
+    p.add_argument("--min-decode-tokens", type=int, default=env_int("ACCEPTANCE_MIN_DECODE_TOKENS", None),
+                   help="turns with fewer decode tokens than this do not count toward sustained rate (default: 16 standard, 128 long)")
     p.add_argument("--min-qualifying-turns", type=int,
                    default=env_int("ACCEPTANCE_MIN_QUALIFYING_TURNS", 3))
+    p.add_argument("--prompt-set", choices=("standard", "long"),
+                   default=env_str("ACCEPTANCE_PROMPT_SET", "standard"),
+                   help="built-in scripted prompt set; 'long' asks for >=160-word replies")
+    p.add_argument("--turns-file", default=env_str("ACCEPTANCE_TURNS_FILE", ""),
+                   help="JSON array of prompt strings; overrides --prompt-set")
     p.add_argument("--require-50", action="store_true",
                    help="exit non-zero when sustained >= threshold is not achieved")
 
@@ -267,7 +302,9 @@ async def run_acceptance(args: argparse.Namespace, lock: LockOwnership) -> dict[
     started_at = iso_now()
     start_wall = time.time()
     persona_model = (args.persona_model or "").strip() or args.model
-    system_prompt = make_system_prompt(persona_model, args.persona)
+    prompts = load_prompts(args)
+    long_mode = args.prompt_set == "long" or bool((args.turns_file or "").strip())
+    system_prompt = make_system_prompt(persona_model, args.persona, concise=not long_mode)
     if mock:
         client: Any = MockChatClient(
             ttft_s=args.mock_ttft,
@@ -290,7 +327,7 @@ async def run_acceptance(args: argparse.Namespace, lock: LockOwnership) -> dict[
     turns: list[dict[str, Any]] = []
     errors: list[str] = []
 
-    for index, prompt in enumerate(SCRIPTED_TURNS, start=1):
+    for index, prompt in enumerate(prompts, start=1):
         if not mock:
             lock.check_ours()
         messages = [system] + history + [{"role": "user", "content": prompt}]
@@ -375,7 +412,7 @@ async def run_acceptance(args: argparse.Namespace, lock: LockOwnership) -> dict[
         )
 
     summary = {
-        "turns_requested": len(SCRIPTED_TURNS),
+        "turns_requested": len(prompts),
         "turns_completed": len(successful),
         "prompt_tokens_total": sum(int(t.get("prompt_tokens", 0)) for t in successful),
         "completion_tokens_total": sum(int(t.get("completion_tokens", 0)) for t in successful),
@@ -410,6 +447,9 @@ async def run_acceptance(args: argparse.Namespace, lock: LockOwnership) -> dict[
         "settings": {
             "max_output_tokens": args.max_output_tokens,
             "max_prompt_tokens_estimate_budget": args.max_prompt_tokens,
+            "prompt_set": args.prompt_set,
+            "turns_file": args.turns_file,
+            "long_mode": long_mode,
             "temperature": args.temperature,
             "top_p": args.top_p,
             "thinking": args.thinking,
@@ -469,6 +509,16 @@ def print_table(result: dict[str, Any]) -> None:
 
 def main(argv: Optional[list[str]] = None) -> int:
     args = build_parser().parse_args(argv)
+    long_mode = args.prompt_set == "long" or bool((args.turns_file or "").strip())
+    if args.max_output_tokens is None:
+        args.max_output_tokens = 384 if long_mode else 128
+    if args.min_decode_tokens is None:
+        args.min_decode_tokens = 128 if long_mode else 16
+    try:
+        load_prompts(args)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(f"ERROR: cannot load prompts: {exc}", file=sys.stderr)
+        return 2
     lock = LockOwnership(
         Path(args.gpu_lock).expanduser(),
         mock=bool(args.mock),

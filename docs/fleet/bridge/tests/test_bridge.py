@@ -398,6 +398,15 @@ class PersonaTests(BridgeTestBase):
         self.assertNotIn("language-model participant", prompt)
         self.assertIn("1:1 XMPP chat", prompt)
 
+    def test_reply_word_cap_is_optional(self) -> None:
+        default = bridge.Bridge(self.settings())._system_prompt("room", "#test")
+        self.assertNotIn("about 60 words", default)
+        self.assertIn("unless the user asks for detail", default)
+
+        capped = bridge.Bridge(self.settings(["--max-reply-words", "120"]))
+        prompt = capped._system_prompt("room", "#test")
+        self.assertIn("about 120 words", prompt)
+
 
 if __name__ == "__main__":
     unittest.main()

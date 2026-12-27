@@ -387,6 +387,7 @@ class Settings:
     max_prompt_tokens: int
     max_context_messages: int
     max_message_chars: int
+    max_reply_words: int
     catchup_messages: int
     max_model_retries: int
     mock: bool
@@ -450,6 +451,9 @@ def make_settings(args: argparse.Namespace) -> Settings:
         raise ValueError("max-prompt-tokens must be >= 256")
     if max_output < 1 or max_output > 1024:
         raise ValueError("max-output-tokens must be in 1..1024")
+    max_reply_words = int(args.max_reply_words)
+    if max_reply_words < 0 or max_reply_words > 2000:
+        raise ValueError("max-reply-words must be in 0..2000 (0 = no explicit cap)")
     if max_prompt + max_output > 1950:
         raise ValueError(
             "max-prompt-tokens + max-output-tokens must be <= 1950, leaving headroom "
@@ -495,6 +499,7 @@ def make_settings(args: argparse.Namespace) -> Settings:
         max_prompt_tokens=max_prompt,
         max_context_messages=int(args.max_context_messages),
         max_message_chars=int(args.max_message_chars),
+        max_reply_words=max_reply_words,
         catchup_messages=int(args.catchup_messages),
         max_model_retries=int(args.max_model_retries),
         mock=bool(args.mock),
@@ -985,11 +990,17 @@ class Bridge:
                 f"You are {self.identity}, a local {self.settings.persona_model} "
                 "language-model participant owned by the fleet."
             )
+        style_cap = ""
+        if self.settings.max_reply_words > 0:
+            style_cap = (
+                f" Prefer at most about {self.settings.max_reply_words} words unless the "
+                "user explicitly asks for a longer or more detailed answer."
+            )
         return (
             f"{identity_line} You are chatting in {where}. You know you are on XMPP. "
-            "Be a concise, friendly peer: answer in one or two short sentences (at most "
-            "about 60 words) of plain text. Do not use markdown headings, tables, or long "
-            "lists. Do not claim to have run tools or accessed files. Do not sign your "
+            "Be a concise, friendly peer: answer directly in plain text, and keep replies "
+            "brief unless the user asks for detail." + style_cap + " Do not use markdown "
+            "headings, tables, or long lists. Do not claim to have run tools or accessed files. Do not sign your "
             "name and do not add @mentions. In the history, messages are shown as "
             "'sender: message'; write only your own reply, without a name prefix."
         )
@@ -2141,6 +2152,8 @@ def build_parser() -> argparse.ArgumentParser:
     m.add_argument("--api-key", default=env_str("BRIDGE_API_KEY", ""))
     m.add_argument("--model-timeout", type=float, default=env_float("BRIDGE_MODEL_TIMEOUT", 120.0))
     m.add_argument("--max-output-tokens", type=int, default=env_int("BRIDGE_MAX_OUTPUT_TOKENS", 256))
+    m.add_argument("--max-reply-words", type=int, default=env_int("BRIDGE_MAX_REPLY_WORDS", 0),
+                   help="soft word cap mentioned in the system prompt; 0 = no explicit cap")
     m.add_argument("--temperature", type=float, default=env_float("BRIDGE_TEMPERATURE", 0.5))
     m.add_argument("--top-p", type=float, default=env_float("BRIDGE_TOP_P", 0.9))
     m.add_argument("--thinking", action=argparse.BooleanOptionalAction,

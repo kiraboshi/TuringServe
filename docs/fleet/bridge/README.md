@@ -16,6 +16,7 @@ by the lead after a GPU window is agreed.
 | `bridge.py` | Main bridge: slixmpp XMPP client, MAM catch-up, triggers, bounded context, single model worker, GPU-lock checks, status/health, reconnect loop. |
 | `model_api.py` | Streaming OpenAI-compatible chat client (TTFT/decode tok/s) and deterministic mock client, shared by bridge and acceptance. |
 | `acceptance.py` | Multi-turn scripted chat acceptance test; supports `--mock` (no GPU) and real streaming runs. |
+| `quality_check.py` | Separate conversational-quality screen (math, format, knowledge, abstention, memory, code, explanation); auto/manual verdicts. |
 | `qwen-xmpp-bridge.service` | systemd **user** unit template (not installed). |
 | `qwen-bridge.env.example` | Environment file example for the unit/manual runs. |
 | `tests/test_bridge.py` | Offline unit tests (no XMPP, no GPU). |
@@ -192,7 +193,7 @@ The server runs with a **2048-token context** and one slot. The defaults are:
 
 ```bash
 cd /home/kirakira/Documents/deepseek-harness/default-workspace/fleet/bridge
-python3 -m py_compile bridge.py model_api.py acceptance.py
+python3 -m py_compile bridge.py model_api.py acceptance.py quality_check.py
 python3 -m unittest discover -s tests -v
 ```
 
@@ -213,7 +214,19 @@ TTFT, decode tok/s, and `Sustained >= 50 tok/s: YES/NO`. It never opens
 ```bash
 # Only when the lead has a GPU window and the bridge is quiet.
 python3 acceptance.py --require-50 --out state/acceptance-real.json
+
+# Configurable long-turn acceptance (>=128-token replies) and quality screen:
+python3 acceptance.py --prompt-set long --require-50 --out state/acceptance-long-real.json
+python3 acceptance.py --turns-file my-prompts.json --require-50 --out state/acceptance-custom.json
+python3 quality_check.py --out state/quality-real.json
 ```
+
+`--prompt-set long` uses three requests that ask for >=160-word replies; it
+defaults to a 384-token completion cap and a 128-decode-token qualifying
+threshold. `--turns-file` accepts a JSON array of prompt strings. The
+`quality_check.py` screen is deliberately separate from throughput acceptance:
+math/format/knowledge/abstention/memory checks are auto-graded, while identity,
+memory-set and one-sentence-explanation answers are marked for human review.
 
 Real-mode lock handling: the script refuses to start if `../GPU_BENCH.lock`
 exists; otherwise it creates the lock itself for its run, checks it before each
@@ -335,6 +348,7 @@ All CLI flags are shown by `python3 bridge.py --help`. Repeated flags:
 | `BRIDGE_API_KEY` | `--api-key` | empty | Optional Bearer token. |
 | `BRIDGE_MODEL_TIMEOUT` | `--model-timeout` | `120` | Per-request timeout (seconds). |
 | `BRIDGE_MAX_OUTPUT_TOKENS` | `--max-output-tokens` | `256` | Completion cap. |
+| `BRIDGE_MAX_REPLY_WORDS` | `--max-reply-words` | `0` | Soft word cap in the system prompt; `0` = no explicit cap (replies stay brief unless asked for detail). |
 | `BRIDGE_TEMPERATURE` / `BRIDGE_TOP_P` | same | `0.5` / `0.9` | Sampling. |
 | `BRIDGE_THINKING` | `--thinking/--no-thinking` | off | Enable Qwen thinking. |
 | `BRIDGE_MAX_PROMPT_TOKENS` | `--max-prompt-tokens` | `1400` | Hard-capped at 1600. |
