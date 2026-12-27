@@ -314,6 +314,20 @@ records the tradeoff.
   suite. Qwen3.5-4B is now the leading capable >=50 chat candidate if its
   frozen suite is materially stronger than Dory K1. No lead GPU use since
   release.
+- **Qwen3.5-4B full saved suite (codex 13:28 UTC):** ARC 29/32 vs Qwen4 26/32,
+  GSM8K 29/32 both, strict IFEval 7/8 vs 5/8, HumanEval+ 8/8 both; Qwen3.5 had
+  zero invalid/truncated pilot answers and correct budget/hobby recall. Longer
+  quality run peaked CPU 97C/GPU 85.12C despite cooling pauses (no throttle);
+  codex recommends a reversible on-demand trial + stricter thermal pacing
+  before sustained deployment. Codex restored Qwen4/voice at 13:28 UTC; lock
+  clear, 1237 stopped.
+- **On-demand chat profile prepared for user review:** fleet/profile/qwen35-chat/
+  README.md + qwen35_chat_profile.sh + start-qwen35-4b.sh. It switches the
+  single GPU Qwen4 (1236) <-> Qwen3.5-4B (1237) + qwen XMPP bridge, with status,
+  `start --yes`, `stop` (restores Qwen4), thermal pacer targets 92C/84C, CUDA
+  blocking, lock guards and rollback. **HOLD: nothing installed/enabled/started;**
+  only syntax and read-only status tested. Needs user review, paced thermal
+  re-measurement and a controlled start/stop validation with codex before use.
 - Evidence for Dory: fleet/lead/dory-bridge-sanity.log/.out,
   dory-bridge-sanity2.log/.out, dory-k1-bridge.*, dory-k1-long/,
   bridge_long_turn.sh, dory_k1_suite.sh; codex's frozen suite files under
