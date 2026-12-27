@@ -4074,10 +4074,18 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph 
                             }
                         }
                         if (ok) {
-                            for (int x = 0; ok && x < cgraph->n_nodes; ++x) {
-                                if (x >= i + 1 && x <= j) {
-                                    continue;
+                            int node_refs_inside = 0;
+                            for (int r = i + 1; r <= j; ++r) {
+                                for (int s = 0; s < GGML_MAX_SRC; ++s) {
+                                    if (cgraph->nodes[r]->src[s] == node) {
+                                        ++node_refs_inside;
+                                    }
                                 }
+                            }
+                            const int outside_refs = ggml_node_get_use_count(cgraph, i) - node_refs_inside;
+                            int outside_found = 0;
+                            const int x_end = cgraph->n_nodes < j + 65 ? cgraph->n_nodes : j + 65;
+                            for (int x = j + 1; ok && x < x_end; ++x) {
                                 const ggml_tensor * ref = cgraph->nodes[x];
                                 bool refs_node = false;
                                 for (int s = 0; s < GGML_MAX_SRC; ++s) {
@@ -4092,8 +4100,13 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph 
                                         ref->view_offs > attn_bytes || end_off > attn_bytes ||
                                         end_off < ref->view_offs) {
                                         ok = false;
+                                        break;
                                     }
+                                    ++outside_found;
                                 }
+                            }
+                            if (outside_found != outside_refs) {
+                                ok = false;
                             }
                         }
                         for (int k = i + 1; ok && k < j; ++k) {
