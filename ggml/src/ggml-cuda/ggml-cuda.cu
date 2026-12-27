@@ -4393,11 +4393,11 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph 
         const ggml_tensor * e_in = mulw->src[0];
         const ggml_tensor * w    = mulw->src[1];
         const int64_t D = mulw->ne[0];
-        const int64_t T = mulw->ne[1];
+        const int64_t T = mulw->ne[2];
         if (e_in && w &&
             mulw->type == GGML_TYPE_F32 && e_in->type == GGML_TYPE_F32 && w->type == GGML_TYPE_F32 &&
             D > 0 && T > 0 && T <= 65535 &&
-            mulw->ne[2] == T && mulw->ne[3] == 1 &&
+            mulw->ne[1] == 8 && mulw->ne[3] == 1 &&
             e_in->ne[0] == D && e_in->ne[1] == 8 && e_in->ne[2] == T && e_in->ne[3] == 1 &&
             w->ne[0] == 1 && w->ne[1] == 8 && w->ne[2] == T && w->ne[3] == 1 &&
             e_in->nb[0] % sizeof(float) == 0 && e_in->nb[1] % sizeof(float) == 0 && e_in->nb[2] % sizeof(float) == 0 &&
@@ -4419,7 +4419,8 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph 
                 const ggml_tensor * ad = cgraph->nodes[i + 8 + k];
                 if (ad->op != GGML_OP_ADD || ad->type != GGML_TYPE_F32 ||
                     ad->ne[0] != D || ad->ne[1] != T || ad->ne[2] != 1 || ad->ne[3] != 1 ||
-                    ad->src[0] != cgraph->nodes[i + 7 + k] || ad->src[1] != cgraph->nodes[i + 1 + k]) {
+                    ad->src[0] != (k == 1 ? cgraph->nodes[i + 1] : cgraph->nodes[i + 7 + k]) ||
+                    ad->src[1] != cgraph->nodes[i + 1 + k]) {
                     adds_ok = false;
                 }
             }
