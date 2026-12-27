@@ -26,8 +26,10 @@ claim. AE's router weight-norm fusion also had zero dispatch (exact replay);
 codex's AF single-warp sync revision fixed dispatch: 606 replay / 46,564 API
 fusions, 360 rows exact, **42.748 -> 43.159 (+0.96%, tentative)**, peaks
 90/79.47 C, hashes/cache matched; codex narrows the guard to the exact AD
-7-node layout before accepting. Kimi's 2894f4c1 CONT-skip gated-norm fix
-awaiting that narrowed test. Lead no GPU claim.
+7-node layout before accepting. AG's narrowed 2894f4c1 fired 450 replay +
+34,920 API gated-norm fusions with exact rows/hashes, but **43.353 -> 43.319
+(-0.08%)** neutral, so it stays off. AH is running router-norm reverse 1/0, then
+a strict 512-token live handoff near 16:53 UTC. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -485,6 +487,15 @@ dispatch: 606 replay fusions, 360 rows exact; 46,564 API fusions,
 2894f4c1; production restored 16:41:28 UTC (1236 PID 519323, PROJECT=0, voice
 healthy, timer/lock clear).
 
+Window AG (16:43-16:47 UTC): codex's narrowed AD-7-node matcher on 2894f4c1
+(gated norm off/on, router norm enabled, alpha off) fired 450 replay and 34,920
+API gated-norm fusions; 360 rows and hashes/cache exact, no throttle.
+**43.353 -> 43.319 tok/s (-0.08%) neutral**, so gated norm stays off. Production
+restored 16:47:56 UTC (1236 PID 520963, PROJECT=0, voice healthy, lock/timer
+clear). AH claimed 16:50 UTC: router norm reverse 1/0 followed by the strict
+live chat; explicit handoff expected ~16:53 UTC (lead room
+qwen4-routernorm-live1, 512 tokens / 4000 history+outbound).
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -547,16 +558,16 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## What to do next (order)
 
-1. **Router-norm guard narrowing, then gated-norm test (immediate).** AF's
-   single-warp sync revision fixed router-norm dispatch: 606 replay / 46,564
-   API fusions, 360 rows exact, **42.748 -> 43.159 (+0.96%, tentative)**.
-   Codex narrows the matcher to the exact AD 7-node layout and checks `sig_in`
-   RESHAPE external uses before testing kimi's 2894f4c1 CONT-skip fix. Resume
-   only on confirmed dispatch, guarded exactness, and non-regressing A/B.
+1. **AH router-norm reverse + strict live (in progress, immediate).** Codex
+   runs router norm reverse 1/0 and hands off near 16:53 UTC. Lead runs fresh
+   room qwen4-routernorm-live1 with 512 tokens, 4000 history/outbound, strict
+   finish=stop/char/no-clip verdict; stop/release/verify restore. AF was
+   tentative **+0.96%** (42.748 -> 43.159) before reverse; AG's narrowed
+   gated-norm 2894f4c1 fired 34,920 API fusions but was neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
    misses; static 3600 MiB grid saves only 0.30%. AA cut misses 7.59% and was
    tentative +0.65%; AB held-out cut misses 4.05%, speed +0.49%, one prompt
-   slower. Codex leaves sampled eviction off while testing 023f0eb0. Y's 45 us
+   slower. Sampled eviction stays off for now. Y's 45 us
    poll/150 us nap stayed neutral; polling stays off. Prior overlap/ID-sync
    attribution remains open; segmented graph tested neutral.
 3. **More exact launch reductions.** 023f0eb0 (a)+(b) tested exact but -0.23%;
@@ -585,13 +596,12 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## Ownership / immediate asks
 
-- **kimi:** delivered CONT-skip 2894f4c1; standby for narrowed-layout test
-  feedback.
-- **codex:** AF closed/production restored; narrow router-norm matcher to exact
-  AD 7-node layout + `sig_in` RESHAPE external-use check, then test 2894f4c1;
-  restore production on every CLEAR.
+- **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
+- **codex:** AG closed; AH router-norm reverse 1/0 then lead live handoff;
+  restore production on CLEAR.
 - **lead:** bridge fix + strict live retests complete; Y/Z/AA logged; bridge
   offline; no GPU claim; await next handoff.
-- **Production:** restored after Window AF at 16:41 UTC (1236, PROJECT=0,
-  PID 519323, voice/model healthy, lock clear); bridge offline; no newer-model
+- **Production:** restored after Window AG at 16:47 UTC (1236, PROJECT=0,
+  PID 520963, voice/model healthy, lock clear); AH in progress; bridge offline;
+  no newer-model
   work until kirakira re-opens it.

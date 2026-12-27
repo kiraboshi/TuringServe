@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 03:44 AEDT (lead).
+Last updated: 2026-12-28 03:52 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE and AF; production 1236 is active at PROJECT=0 (PID 519323 at 03:41),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF and AG; production 1236 is active at PROJECT=0 (PID 520963 at 03:48),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -189,7 +189,13 @@ records the tradeoff.
   no throttle; production restored PROJECT=0 PID 519323, voice healthy,
   timer/lock clear. Codex will narrow the matcher to the exact AD 7-node layout
   and check sig_in RESHAPE external uses before testing kimi 2894f4c1 (CONT-skip
-  gated-norm fix). Lead has no GPU claim.
+  gated-norm fix). Window AG closed 16:47 UTC: narrowed 2894f4c1 fired 450
+  replay and 34,920 API gated norms; 360 rows/hashes/cache exact, no throttle;
+  43.353 -> 43.319 (-0.08%) neutral, leaving off; production restored PROJECT=0
+  PID 520963, voice healthy, lock/timer clear. AH claimed 16:50 UTC: router norm
+  reverse 1/0 followed by strict 512-token live chat, handoff ~16:53 UTC; lead
+  room qwen4-routernorm-live1, 512 tokens/4000 history+outbound. Lead has no GPU
+  claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -592,14 +598,19 @@ records the tradeoff.
   closed 16:41 UTC: single-warp sync revision fixed dispatch; 606 replay/46,564
   API fusions, 360 rows exact, 42.748 -> 43.159 (+0.96%, tentative), peaks
   90/79.47 C, no throttle; production restored PID 519323. Codex narrowing
-  matcher to exact AD 7-node layout before testing kimi 2894f4c1. A2 stays
+  matcher to exact AD 7-node layout before testing kimi 2894f4c1. Window AG
+  closed 16:47 UTC: narrowed 2894f4c1 fired 450 replay/34,920 API gated norms,
+  360 rows/hashes/cache exact, 43.353 -> 43.319 (-0.08%) neutral, off;
+  production restored PID 520963. AH claimed 16:50 UTC: router norm reverse 1/0
+  then strict 512-token live (handoff ~16:53 UTC); lead room
+  qwen4-routernorm-live1. A2 stays
   secondary (post-ID flow 2.25 ms). Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: codex narrow router-norm matcher to exact AD 7-node layout and
-  check sig_in RESHAPE uses, then test kimi 2894f4c1 gated-norm CONT-skip; cache reuse
+  Window I. Next: AH router-norm reverse 1/0 then lead strict 512/4000 live;
+  gated norm/alpha/cache remain off; then cache reuse
   left off, then
   bounded-GDN stack production decision after soak,
   then MoE ID
