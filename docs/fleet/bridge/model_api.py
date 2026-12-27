@@ -415,6 +415,13 @@ def mock_reply_for(
 
     if "acceptance-ok" in text:
         reply = "ACCEPTANCE-OK"
+    elif "words" in text and "at least" in text:
+        # Long-turn acceptance profile: return enough text to exercise a
+        # sustained decode sample (the caller truncates it to max_tokens).
+        reply = (
+            "This is a long mock reply used only to exercise the acceptance "
+            "harness, so the measured stream is long enough to be meaningful. "
+        ) * 40
     elif "introduce yourself" in text or "who are you" in text or "what model" in text:
         reply = (
             f"Hello, I am qwen, a local {model_description} participant owned by the fleet. "
