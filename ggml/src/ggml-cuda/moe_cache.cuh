@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <mutex>
 #include <unordered_map>
 #include <vector>
@@ -314,12 +315,17 @@ public:
         }
     }
 
+    struct tensor_map {
+        std::vector<int32_t> slot; // GLOBAL slots_ indices, -1 = absent
+    };
+
     struct slot_node {
         uint8_t heat = 0;
         turing_expert_key key  = { nullptr, -1 };
         int32_t           prev = -1;
         int32_t           next = -1;
         bool              used = false;
+        tensor_map      * map  = nullptr;
     };
 
     ~turing_moe_gpu_cache() {
@@ -386,7 +392,12 @@ public:
         CUDA_CHECK(cudaStreamSynchronize(stream));
         auto resident = [&](int e) {
             for (const auto base : matrices) {
-                if (!key_to_slot_.count({base, e})) {
+                const tensor_map * tm = find_tensor_map(base);
+                const bool present = tm && uint32_t(e) < tm->slot.size() && tm->slot[e] >= 0;
+                if (map_verify_enabled()) {
+                    GGML_ASSERT(present == (ref_key_to_slot_.find({ base, e }) != ref_key_to_slot_.end()));
+                }
+                if (!present) {
                     return false;
                 }
             }
@@ -454,7 +465,7 @@ public:
     void mul_mat_id_host_src0(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
         // Locking scheme: cache mutex_ and ring mutex_ are separate non-recursive mutexes with strict
         // lock order cache -> ring (ring never touches cache). Holding cache mutex_ for the whole op
-        // protects LRU slots/key_to_slot_ and keeps staging_dev_/ids_pinned_ and the pointers returned
+        // protects LRU slots/tensor maps and keeps staging_dev_/ids_pinned_ and the pointers returned
         // by ensure_* alive and unmodified by other threads until all enqueued host accesses finish.
         std::lock_guard<std::mutex> lock(mutex_);
         project_locked(ctx, dst, nullptr, nullptr);
@@ -615,17 +626,23 @@ private:
             void * destinations[8];
             const void * sources[8];
             // Pass 1: touch all existing cache hits first so none of them can be evicted by misses in this same op
+            tensor_map * tm = find_tensor_map(src0->data);
             for (int64_t k = 0; k < ne_ids; ++k) {
                 const int32_t e = ids_host[k];
-                auto it = key_to_slot_.find(turing_expert_key{ src0->data, e });
-                if (it != key_to_slot_.end()) {
-                    auto & slot = slots_[it->second];
+                const int32_t s = (tm && uint32_t(e) < tm->slot.size()) ? tm->slot[e] : -1;
+                if (map_verify_enabled()) {
+                    auto it = ref_key_to_slot_.find(turing_expert_key{ src0->data, e });
+                    const int32_t ref_s = it != ref_key_to_slot_.end() ? it->second : -1;
+                    GGML_ASSERT(s == ref_s && (s >= 0) == (it != ref_key_to_slot_.end()));
+                }
+                if (s >= 0) {
+                    auto & slot = slots_[s];
                     if (slot.heat < 7) {
                         ++slot.heat;
                     }
-                    move_to_head(pool, it->second);
+                    move_to_head(pool, s);
                     if (hist) { hist->touch(e, window_); }
-                    remapped_host[k] = it->second - pool.first;
+                    remapped_host[k] = s - pool.first;
                     ++local_hits;
                 } else {
                     remapped_host[k] = -1;
@@ -634,6 +651,7 @@ private:
 
             const int prefix = can_overlap_ && overlap_ == 2 ? q4_overlap::resident_prefix(remapped_host) : 0;
             // Pass 2: insert misses and enqueue pinned H2D DMA into their LRU slots
+            tensor_map * tm_insert = get_or_create_tensor_map(src0->data, (int32_t) n_experts);
             for (int64_t k = 0; k < ne_ids; ++k) {
                 if (remapped_host[k] >= 0) {
                     continue;
@@ -642,7 +660,7 @@ private:
                 bool hit = false;
                 const bool cold = hist && !hist->touch(e, window_) && slots_[pool.tail].used;
                 const int32_t slot = cold ? pool.count - scratch_ + int(k) :
-                    touch_or_insert_locked(pool, src0->data, e, hit) - pool.first;
+                    touch_or_insert_locked(*tm_insert, pool, src0->data, e, hit) - pool.first;
                 bypass += cold;
                 remapped_host[k] = slot;
                 if (!hit) {
@@ -726,6 +744,9 @@ private:
             decode_hits_   += local_hits;
             decode_misses_ += local_misses;
             ++decode_calls_;
+            if (map_verify_enabled() && (++verify_op_count_ % 4096) == 0) {
+                verify_tables_locked();
+            }
             if (turing_moe_cache_stats_enabled() && (decode_calls_ % 600 == 0)) {
                 const uint64_t tot = decode_hits_ + decode_misses_;
                 std::fprintf(stderr, "turing_moe_cache: decode calls=%llu hits=%llu misses=%llu (hit_rate=%.1f%%)\n",
@@ -940,7 +961,9 @@ private:
         }
 
         slots_.resize(n_slots);
-        key_to_slot_.reserve(n_slots * 2);
+        if (map_verify_enabled()) {
+            ref_key_to_slot_.reserve(n_slots * 2);
+        }
         for (const auto & pool : pools_) {
             if (!pool.count) { continue; }
             for (int i = pool.head; i <= pool.tail; ++i) {
@@ -993,13 +1016,105 @@ private:
         return ids_pinned_;
     }
 
-    int32_t touch_or_insert_locked(q4_pools::pool & pool, const void * base, int32_t expert, bool & hit) {
-        const turing_expert_key key{ base, expert };
-        auto it = key_to_slot_.find(key);
-        if (it != key_to_slot_.end()) {
-            const int32_t s = it->second;
+    static constexpr size_t kBaseBuckets = 1024;
+    struct base_bucket {
+        const void * base = nullptr;
+        tensor_map * map  = nullptr;
+    };
+
+    static size_t base_hash(const void * p) {
+        const uint64_t x = (uint64_t)(uintptr_t) p >> 6;
+        return (size_t)((x * 0x9E3779B97F4A7C15ULL) >> 54) & (kBaseBuckets - 1);
+    }
+
+    tensor_map * find_tensor_map(const void * base) const {
+        const size_t h0 = base_hash(base);
+        for (size_t i = 0; i < 32; ++i) {
+            const base_bucket & b = base_table_[(h0 + i) & (kBaseBuckets - 1)];
+            if (!b.base) { return nullptr; }
+            if (b.base == base) { return b.map; }
+        }
+        auto it = base_overflow_.find(base);
+        return it != base_overflow_.end() ? it->second : nullptr;
+    }
+
+    tensor_map * get_or_create_tensor_map(const void * base, int32_t n_experts) {
+        const size_t h0 = base_hash(base);
+        for (size_t i = 0; i < 32; ++i) {
+            base_bucket & b = base_table_[(h0 + i) & (kBaseBuckets - 1)];
+            if (b.base == base) {
+                if (b.map->slot.size() < (size_t) n_experts) {
+                    b.map->slot.resize((size_t) n_experts, -1);
+                }
+                return b.map;
+            }
+            if (!b.base) {
+                auto tm = std::make_unique<tensor_map>();
+                tm->slot.assign((size_t) std::max(n_experts, 1), -1);
+                tensor_maps_.push_back(std::move(tm));
+                b.base = base;
+                b.map  = tensor_maps_.back().get();
+                return b.map;
+            }
+        }
+        auto it = base_overflow_.find(base);
+        if (it != base_overflow_.end()) {
+            if (it->second->slot.size() < (size_t) n_experts) {
+                it->second->slot.resize((size_t) n_experts, -1);
+            }
+            return it->second;
+        }
+        auto tm = std::make_unique<tensor_map>();
+        tm->slot.assign((size_t) std::max(n_experts, 1), -1);
+        tensor_maps_.push_back(std::move(tm));
+        return base_overflow_.emplace(base, tensor_maps_.back().get()).first->second;
+    }
+
+    static bool map_verify_enabled() {
+        static const bool enabled = [] {
+            const char * v = std::getenv("TURINGSERVE_MOE_MAP_VERIFY");
+            return v && std::strcmp(v, "1") == 0;
+        }();
+        return enabled;
+    }
+
+    void verify_tables_locked() const {
+        size_t cells = 0;
+        for (const auto & m : tensor_maps_) {
+            for (const int32_t s : m->slot) {
+                if (s >= 0) { ++cells; }
+            }
+        }
+        GGML_ASSERT(cells == ref_key_to_slot_.size());
+        for (size_t i = 0; i < slots_.size(); ++i) {
+            const slot_node & sn = slots_[i];
+            if (sn.used) {
+                auto it = ref_key_to_slot_.find(sn.key);
+                GGML_ASSERT(it != ref_key_to_slot_.end() && it->second == (int32_t) i);
+                GGML_ASSERT(sn.map && uint32_t(sn.key.expert) < sn.map->slot.size() &&
+                            sn.map->slot[sn.key.expert] == (int32_t) i);
+            }
+        }
+    }
+
+    int32_t touch_or_insert_locked(tensor_map & tm, q4_pools::pool & pool,
+                                   const void * base, int32_t expert, bool & hit) {
+        GGML_ASSERT(expert >= 0);
+        if (uint32_t(expert) >= tm.slot.size()) {
+            tm.slot.resize(size_t(expert) + 1, -1);
+        }
+        if (map_verify_enabled()) {
+            auto it = ref_key_to_slot_.find(turing_expert_key{ base, expert });
+            const int32_t ref_s = it != ref_key_to_slot_.end() ? it->second : -1;
+            GGML_ASSERT(tm.slot[expert] == ref_s);
+        }
+        if (tm.slot[expert] >= 0) {
+            const int32_t s = tm.slot[expert];
             move_to_head(pool, s);
             hit = true;
+            if (map_verify_enabled()) {
+                GGML_ASSERT(hit && ref_key_to_slot_.find({ base, expert })->second == s);
+            }
             return s;
         }
 
@@ -1022,13 +1137,22 @@ private:
         }
         slots_[s].heat = 0;
         if (slots_[s].used) {
-            key_to_slot_.erase(slots_[s].key);
+            if (slots_[s].map && uint32_t(slots_[s].key.expert) < slots_[s].map->slot.size()) {
+                slots_[s].map->slot[slots_[s].key.expert] = -1;
+            }
+            if (map_verify_enabled()) {
+                ref_key_to_slot_.erase(slots_[s].key);
+            }
         }
-        slots_[s].key  = key;
+        slots_[s].key  = { base, expert };
         slots_[s].used = true;
-        key_to_slot_.emplace(key, s);
+        slots_[s].map  = &tm;
+        tm.slot[expert] = s;
         move_to_head(pool, s);
         hit = false;
+        if (map_verify_enabled()) {
+            ref_key_to_slot_[{ base, expert }] = s;
+        }
         return s;
     }
 
@@ -1069,7 +1193,11 @@ private:
     int    device_        = 0;
     void * cache_dev_     = nullptr;
     std::vector<slot_node> slots_;
-    std::unordered_map<turing_expert_key, int32_t, turing_expert_key_hash> key_to_slot_;
+    base_bucket base_table_[kBaseBuckets] = {};
+    std::vector<std::unique_ptr<tensor_map>> tensor_maps_;
+    std::unordered_map<const void *, tensor_map *> base_overflow_;
+    std::unordered_map<turing_expert_key, int32_t, turing_expert_key_hash> ref_key_to_slot_;
+    uint64_t verify_op_count_ = 0;
 
     void * staging_dev_   = nullptr;
     size_t staging_bytes_ = 0;
