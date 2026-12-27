@@ -4,8 +4,11 @@ User direction 13:45:39 UTC: **"Ensure you focus on Qwen4 overnight. Don't get
 sidetracked."** All newer-model downloads/GPU work are stopped: Window G
 (Gemma 4 E2B) cancelled before service changes; E2B file verified on disk but
 unused; E4B partial removed. Scope is now Qwen4-35B-A3B production/engine work.
-Current best: **W/X bounded-GDN stack + router-norm fusion + shared-expert overlap + direct one-row state input** (58d29374 bounded GDN + down DMA +
-Phase2/HC on 508a970/23c6c58). Window W forward on/off **42.633 vs 42.266
+Current best: **47.361 tok/s short-run (BP paired gate/up DMA, all exact; quality
+pending)**; **47.084 tok/s last quality-validated (BG qkconv)**. Production 1236
+remains stock 2048/one slot; candidate not deployed. The stack began with
+**W/X bounded-GDN + router-norm fusion + shared-expert overlap + direct one-row
+state input** (58d29374 bounded GDN + down DMA + Phase2/HC on 508a970/23c6c58). Window W forward on/off **42.633 vs 42.266
 (+0.87%)**; Window X reverse **42.310 -> 42.615 (+0.72%)**, 12/12 exact hashes,
 360 rows exact, 34,920 fusions, no throttle. Prior T (Phase2+down DMA+HC)
 forward 42.580 / U reverse 42.338. AH confirmed router-norm fusion by ABBA:
@@ -15,8 +18,9 @@ ABBA: 43.200 -> 44.844 (+3.81%), all 12 hashes/cache matched, live recall
 PASS. AR confirmed direct one-row recurrent state input by reverse and ABBA:
 44.563 -> 45.423 (+1.93%), exact hashes/cache; live PASS at 45.61/48.01/47.08
 server tokens/s, 24,360 direct state reads. Production restored after AR at
-17:58 UTC (PROJECT=0, voice/model healthy, PID 540847). Cumulative ~45.42 vs
-the 37.51 baseline (+21.1%); **~2.02 ms/token remains** to 50. Bridge delivery caveat is
+17:58 UTC (PROJECT=0, voice/model healthy, PID 540847). Cumulative at that point
+~45.42 vs the 37.51 baseline (+21.1%); later windows reached 47.361 short-run;
+**~1.11 ms/token remains** to 50. Bridge delivery caveat is
 fixed (configurable cap, clip logging, finish/chars/no-clip verdict); 512-token
 /4000-char live retest passed all 3 finish=stop with no clips, while the early
 300-cap run hit length on T2 only. Window Y (ID poll 45 us after 150 us nap)
@@ -1047,6 +1051,15 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## What to do next (order)
 
+0. **Immediate after overnight:** (a) **full 62k recall is still unproven** —
+   needs a dedicated port, a cooler/lower-CPU-load window, and progress past
+   16,384 through 62,000 without the 94 C guard, then marker A/B/C and
+   TTFT/decode/VRAM capture; (b) repeat frozen quality and spaced cadence on
+   pairdma-v1 (47.361, still short-run); (c) fresh live recall on
+   `qwen4-context-live7` after explicit HANDOFF; (d) sustained soak and only
+   then the deployment decision. Pi integration has a **single read-tool smoke
+   PASS**; a representative multi-turn trace needs a bigger profile and a clean
+   window. Production 1236 remains stock (2048/one slot).
 1. **Inter-layer work next (codex's 11.35 ms target).** AJ's context-preserving
    live trial passed (all 3 stop, 0 clips, T3 covers Rayleigh + MoE; one
    assistant trim, zero user drops). Router norm is confirmed at **43.150
