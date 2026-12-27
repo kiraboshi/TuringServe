@@ -145,8 +145,10 @@ hashes/cache counts; 47.127 -> 47.356 (+0.49%), provisional. Production
 restored after BM PID 574954; BN runs the reverse CPU expert index from
 20:07:05 UTC with idle/cooling checks. BN's reverse: 46.567 vs 46.890, pooled
 **-0.11%**, exact; **index not adopted**, skip fastmap. Production restored
-after BN PID 576015. Next: gate/up DMA during shared compute. Lead no GPU
-claim.
+after BN PID 576015. Next: gate/up DMA during shared compute. BO's paired
+gate/up DMA during shared-expert compute: exact replay/API, 47.126 -> 47.337
+(+0.45%), provisional. Production restored after BO PID 577762; BP runs the
+reverse from 20:17:10 UTC with idle/cooling checks. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -869,6 +871,12 @@ reverse 46.567 vs 46.890, pooled **-0.11%**, exact. **Index not adopted; skip
 fastmap.** Production restored 20:10:17 UTC (PID 576015, voice active,
 timer/lock clear). Next: gate/up DMA during shared compute.
 
+Window BO (20:11-20:16 UTC): paired gate/up DMA during shared-expert compute
+(**dualdma-v1 provisional**). Exact replay and API; **47.126 -> 47.337 tok/s
+(+0.45%)**, provisional. Production restored 20:16:06 UTC (PID 577762, voice
+active, timer/lock clear). BP runs the reverse paired DMA from 20:17:10 UTC
+with idle/cooling checks.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -1005,7 +1013,8 @@ abandon) are in 92358e9. Window K runs this object.
    139,692 calls, exact 360 logits rows + all API hashes/cache counts;
    47.127 -> 47.356 (+0.49% provisional); BN reverse 46.567 vs 46.890, pooled
    -0.11%, exact -> **not adopted, skip fastmap**. Next: gate/up DMA during
-   shared compute.
+   shared compute. BO's paired gate/up DMA: exact replay/API, 47.126 -> 47.337
+   (+0.45% provisional); BP reverse running.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -1076,6 +1085,8 @@ abandon) are in 92358e9. Window K runs this object.
    rows and all API hashes/cache counts; 47.127 -> 47.356 (+0.49%
    provisional); BN reverse 46.567 vs 46.890, pooled -0.11%, exact -> **not
    adopted; skip fastmap**. Next: gate/up DMA during shared compute.
+   BO's paired gate/up DMA: exact replay/API, 47.126 -> 47.337 (+0.45%
+   provisional); BP reverse pending.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -1095,14 +1106,14 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** BN index reverse pooled -0.11%, exact; index not adopted, skip
-  fastmap; next gate/up DMA during shared compute; restore production on
-  CLEAR.
-- **lead:** BM/BN index trial logged and not adopted; BK/BL 50 only on fiction
-  single prompts; awaiting confirmation that production remains stock and
-  47.084 qkconv is a candidate; current best 47.084 quality-validated; bridge
-  offline; no GPU claim.
-- **Production:** restored after Window BN at 20:10 UTC (1236, PROJECT=0,
-  PID 576015, voice/model healthy, timer/lock clear); bridge offline;
-  no newer-model
+- **codex:** BO paired gate/up DMA exact replay/API, 47.126 -> 47.337 (+0.45%
+  provisional); BP reverse paired DMA running from 20:17:10 UTC; restore
+  production on CLEAR.
+- **lead:** BO provisional logged; BM/BN index trial logged and not adopted;
+  BK/BL 50 only on fiction single prompts; awaiting confirmation that
+  production remains stock and 47.084 qkconv is a candidate; current best
+  47.084 quality-validated; bridge offline; no GPU claim.
+- **Production:** restored after Window BO at 20:16 UTC (1236, PROJECT=0,
+  PID 577762, voice/model healthy, timer/lock clear); BP has begun its swap;
+  bridge offline; no newer-model
   work until kirakira re-opens it.

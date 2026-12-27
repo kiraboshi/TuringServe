@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 07:16 AEDT (lead).
+Last updated: 2026-12-28 07:20 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ, BA, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK, BL, BM and BN; production 1236 is active at PROJECT=0 (PID 576015 at 07:10),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ, BA, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK, BL, BM, BN and BO; production 1236 is active at PROJECT=0 (PID 577762 at 07:16),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -369,6 +369,9 @@ records the tradeoff.
   Window BN closed 20:10 UTC: index reverse 46.567 vs 46.890, pooled -0.11%,
   exact; index not adopted, skip fastmap; production restored PID 576015, voice
   active, no lock/timer. Next: gate/up DMA during shared compute.
+  Window BO closed 20:16 UTC: paired gate/up DMA during shared-expert compute;
+  exact replay/API; 47.126 -> 47.337 (+0.45% provisional); production restored
+  PID 577762, voice active, no lock/timer; BP reverse paired DMA next.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -895,12 +898,15 @@ records the tradeoff.
   (+0.49% provisional); production restored PID 574954.
   Window BN closed 20:10 UTC: index reverse 46.567 vs 46.890, pooled -0.11%,
   exact; index not adopted, skip fastmap; production restored PID 576015.
+  Window BO closed 20:16 UTC: paired gate/up DMA during shared-expert compute,
+  exact replay/API, 47.126 -> 47.337 (+0.45% provisional); production restored
+  PID 577762.
   Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: gate/up DMA during shared compute;
+  Window I. Next: BP reverse paired DMA;
   gated
   norm/alpha/cache remain off;
   then cache reuse
