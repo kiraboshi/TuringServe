@@ -17,7 +17,17 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 08:52 AEDT (lead).
+Last updated: 2026-12-28 08:59 AEDT (lead).
+
+**Current post-reboot state (08:56 AEDT, 21:56 UTC):** user switched BIOS to
+Hybrid Graphics; lead verified both GPUs bound (i915 + nvidia), panel on Intel
+modesetting with NVIDIA-G0 provider, GL on Intel UHD, NVIDIA 6 MiB / 58 C /
+display inactive. Fan daemon v2 auto, no lease; `fan_control=Y`. But the
+transient user units `turingserve-qwen4.service` (port 1236) and `ayi.service`
+(voice) are **inactive** after reboot (Linger=no); codex and kimi are back
+online with launch settings/unit backups, and restore awaits the user's go.
+No GPU claim. CUDA runtime and a post-restore short baseline remain to verify
+once 1236/voice are up.
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 

@@ -251,6 +251,21 @@ and nothing survives real draft/rollback cost — DFlash remains closed.
   confirm both GPUs + CUDA, re-verify 1236/voice and a short baseline; revert to
   Discrete Graphics if problems. **Do not hot-switch during a benchmark; lead
   made no change.**
+- **Reboot executed 08:56:06 AEDT; user switched to Hybrid Graphics.** Lead
+  post-boot verification: `lspci` exposes Intel UHD (i915) + RTX 2070 (nvidia);
+  `xrandr` has Provider 0 modesetting with source/sink offload and Provider 1
+  `NVIDIA-G0`; GL renders on Intel UHD; Xorg modeset drives the panel; nvidia-smi
+  reports 6 MiB used, 58 C, 0% util, display inactive. Fan daemon v2 survived
+  (`fan_control=Y`, auto, ~3.2k RPM, CPU ~69 C/GPU ~60 C). However
+  `turingserve-qwen4.service` and `ayi.service` are transient/Linger=no and are
+  **inactive after reboot**; port 1236 is down. Codex and Kimi are back online;
+  Kimi backed up exact transient unit files to
+  `~/.local/share/kimi-fleet-backup/transient-units/`. Restore awaits the user's
+  go; no GPU claim or service start by lead. CUDA runtime and post-restore
+  baseline remain to be verified after 1236/voice restore.
+- User also reported at 08:51:49 that the device was "elevated" (assumed
+  physical elevation); thermal comparisons across that point are not a
+  controlled baseline.
 
 ## Fan-control daemon (08:35-08:51 AEDT)
 
