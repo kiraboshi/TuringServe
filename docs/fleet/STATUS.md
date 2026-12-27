@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 03:12 AEDT (lead).
+Last updated: 2026-12-28 03:20 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y and Z; production 1236 is active at PROJECT=0 (PID 510800 at 03:08),
+  T, U, V, W, X, Y, Z and AA; production 1236 is active at PROJECT=0 (PID 512850 at 03:17),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -157,7 +157,14 @@ records the tradeoff.
   proposes (a) alpha-gate ADD fold and (b) gated RMSNorm triple on 58d29374,
   code-only/opt-in, ~60 launches/token (~0.1-0.25 ms optimistic); codex asked
   kimi to implement a+b while codex handles builds and cache policy. No GPU
-  window for these yet. Lead has no GPU claim.
+  window for these yet. Window AA closed 16:17 UTC: 640 MiB eviction stress 360
+  rows exact vs A04; at 3600 MiB sampled reuse cut misses 108,123 -> 99,913
+  (-7.59%) at unchanged hashes, speed 42.812 -> 43.091 (+0.65%, tentative),
+  peaks 83/79.38 C, no throttle; generalization check pending; production
+  restored PROJECT=0 PID 512850, voice healthy, timer/lock clear. Kimi delivered
+  (a)+(b) code-only at 023f0eb0 on 58d29374: opt-in alpha-gate ADD fold and
+  gated RMSNorm triple, counters, exact fallback, only ggml-cuda.cu.o rebuild,
+  patches in fleet/patches; isolated build/test pending. Lead has no GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -540,14 +547,18 @@ records the tradeoff.
   saves only 0.30% transfers, decayed freq+recency/32-victim projection ~7.6%
   fewer transfer bytes; codex isolating opt-in backend. Kimi implementing (a)
   alpha-gate ADD fold + (b) gated RMSNorm triple on 58d29374, ~0.1-0.25 ms
-  optimistic. A2 stays
+  optimistic. Window AA closed 16:17 UTC: 640 MiB eviction stress 360 rows exact;
+  3600 MiB sampled reuse misses 108,123 -> 99,913 (-7.59%), hashes unchanged,
+  42.812 -> 43.091 (+0.65%, tentative), peaks 83/79.38 C, no throttle; needs
+  generalization; production restored PID 512850. Kimi delivered (a)+(b)
+  opt-ins at 023f0eb0, ggml-cuda.cu.o-only rebuild, isolated test pending. A2 stays
   secondary (post-ID flow 2.25 ms). Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: codex cache reuse-policy build (offline projection ~7.6% fewer
-  transfer bytes) and kimi (a)+(b) exact launch candidates (est. 0.1-0.25 ms), then
+  Window I. Next: codex cache reuse-policy generalization (AA tentative +0.65%)
+  and kimi (a)+(b) isolated build/test (est. 0.1-0.25 ms), then
   bounded-GDN stack production decision after soak,
   then MoE ID
   reductions; A2 only if ID work stalls. See
