@@ -458,7 +458,8 @@ public:
     void prof_graph_begin(cudaStream_t stream, bool capturing) {
         if (!prof_on_ || capturing) { prof_g_armed_ = false; return; }
         prof_collect();
-        if (prof_g_pending_) { prof_g_armed_ = false; return; }
+        if (prof_g_pending_) { prof_skipped_total_++; prof_g_armed_ = false; return; }
+        prof_begun_total_++;
         prof_ensure_init();
         prof_g_width_ = prof_cur_width_;
         prof_g_host_t0_ = ggml_time_us();
@@ -585,6 +586,7 @@ private:
             const int64_t prof_sync_t0 = prof_on_ ? ggml_time_us() : 0;
             CUDA_CHECK(cudaStreamSynchronize(stream));
             if (prof_on_) {
+                prof_id_sync_cnt_[prof_width_bucket(n_tokens)]++;
                 prof_id_wait_ms_sum_[prof_width_bucket(n_tokens)] += (double)(ggml_time_us() - prof_sync_t0) * 1e-3;
                 prof_cur_width_ = prof_width_bucket(n_tokens);
                 prof_collect();
@@ -987,7 +989,8 @@ private:
     int64_t prof_g_host_t0_ = 0, prof_g_host_wall_us_ = 0;
     double prof_gpu_sum_[9][5] = {};    // kinds: 0 gate, 1 up, 2 down, 3 moe_other, 4 dma
     double prof_graph_ms_sum_[9] = {}, prof_host_ms_sum_[9] = {}, prof_id_wait_ms_sum_[9] = {};
-    uint64_t prof_graph_done_[9] = {};
+    uint64_t prof_graph_done_[9] = {}, prof_id_sync_cnt_[9] = {};
+    uint64_t prof_begun_total_ = 0, prof_skipped_total_ = 0;
 
     static int prof_width_bucket(int64_t w) {
         if (w <= 1) return 1;
@@ -1059,12 +1062,14 @@ private:
         const uint64_t n = prof_graph_done_[wb];
         if (!n) { return; }
         std::fprintf(stderr,
-            "q4-prof width=%d graphs=%llu wall_ms=%.3f graph_gpu_span_ms=%.3f gate_ms=%.3f up_ms=%.3f down_ms=%.3f moe_other_ms=%.3f dma_ms=%.3f id_wait_host_ms=%.3f (cumulative means per graph; id_wait sums ID sync host waits incl upstream GPU; dma may overlap compute)\n",
+            "q4-prof width=%d graphs=%llu wall_ms=%.3f graph_gpu_span_ms=%.3f gate_ms=%.3f up_ms=%.3f down_ms=%.3f moe_other_ms=%.3f dma_ms=%.3f id_wait_host_ms=%.3f begun_total=%llu skipped_pending=%llu id_syncs=%llu (cumulative means per collected graph; id_wait sums ID sync host waits incl upstream GPU; dma may overlap compute)\n",
             wb, (unsigned long long) n,
             prof_host_ms_sum_[wb] / n, prof_graph_ms_sum_[wb] / n,
             prof_gpu_sum_[wb][0] / n, prof_gpu_sum_[wb][1] / n, prof_gpu_sum_[wb][2] / n,
             prof_gpu_sum_[wb][3] / n, prof_gpu_sum_[wb][4] / n,
-            prof_id_wait_ms_sum_[wb] / n);
+            prof_id_wait_ms_sum_[wb] / n,
+            (unsigned long long) prof_begun_total_, (unsigned long long) prof_skipped_total_,
+            (unsigned long long) prof_id_sync_cnt_[wb]);
         std::fflush(stderr);
     }
 
