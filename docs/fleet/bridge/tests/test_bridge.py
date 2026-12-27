@@ -379,6 +379,26 @@ class CleaningTests(BridgeTestBase):
         self.assertEqual(b._clean_reply("qwen：你好"), "你好")
         self.assertEqual(b._clean_reply("hello"), "hello")
 
+    def test_outbound_cap_is_configurable_and_logged(self) -> None:
+        b = bridge.Bridge(self.settings(["--max-outbound-chars", "12"]))
+        with self.assertLogs("qwen_bridge", level="WARNING") as logs:
+            clipped = b._clean_reply("x" * 30)
+        self.assertEqual(clipped, "x" * 11 + "…")
+        self.assertEqual(b.counters["outbound_clips"], 1)
+        self.assertIn("Outbound reply clipped", logs.output[0])
+
+        unlimited = bridge.Bridge(self.settings(["--max-outbound-chars", "0"]))
+        long_text = "y" * 2500
+        self.assertEqual(unlimited._clean_reply(long_text), long_text)
+
+        default = bridge.Bridge(self.settings())
+        self.assertEqual(len(default._clean_reply("z" * 2100)), 2000)
+        self.assertEqual(default._clean_reply("z" * 2100)[-1], "…")
+
+    def test_negative_outbound_cap_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            self.settings(["--max-outbound-chars", "-1"])
+
 
 class PersonaTests(BridgeTestBase):
     def test_persona_model_defaults_to_model_alias(self) -> None:

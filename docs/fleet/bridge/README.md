@@ -158,6 +158,11 @@ The server runs with a **2048-token context** and one slot. The defaults are:
   fetches 20 archived messages, but context retains at most 12 and prompt
   assembly trims to the token budget. Oldest turns go first; system prompt and
   newest message are always kept.
+- `--max-outbound-chars 2000`: hard cap on a reply before sending (`0` disables).
+  A clip is logged as `Outbound reply clipped: <original> -> <new> chars`, counted
+  in `outbound_clips`, and reflected in the reply log's `chars=` field. This is
+  a delivery limit, not a model stop: verify `finish=stop` and `chars` to
+  distinguish complete replies from clipped or length-capped ones.
 - Hard validation: `max-prompt-tokens <= 1600` and
   `max-prompt-tokens + max-output-tokens <= 1950`, so configuration cannot
   silently exceed "prompt under ~1600". Keep the server context at 2048.
@@ -354,6 +359,7 @@ All CLI flags are shown by `python3 bridge.py --help`. Repeated flags:
 | `BRIDGE_MAX_PROMPT_TOKENS` | `--max-prompt-tokens` | `1400` | Hard-capped at 1600. |
 | `BRIDGE_MAX_CONTEXT_MESSAGES` | `--max-context-messages` | `12` | Per-conversation message cap. |
 | `BRIDGE_MAX_MESSAGE_CHARS` | `--max-message-chars` | `500` | Per-message clip. |
+| `BRIDGE_MAX_OUTBOUND_CHARS` | `--max-outbound-chars` | `2000` | Hard outbound reply cap; `0` disables; clips are logged/counted. |
 | `BRIDGE_CATCHUP_MESSAGES` | `--catchup-messages` | `20` | MAM tail fetched at start. |
 | `BRIDGE_MAX_MODEL_RETRIES` | `--max-model-retries` | `1` | Retryable HTTP/connection retries. |
 | `BRIDGE_MOCK` | `--mock` | false | Use mock model; no GPU socket. |

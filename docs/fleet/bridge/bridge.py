@@ -387,6 +387,7 @@ class Settings:
     max_prompt_tokens: int
     max_context_messages: int
     max_message_chars: int
+    max_outbound_chars: int
     max_reply_words: int
     catchup_messages: int
     max_model_retries: int
@@ -454,6 +455,9 @@ def make_settings(args: argparse.Namespace) -> Settings:
     max_reply_words = int(args.max_reply_words)
     if max_reply_words < 0 or max_reply_words > 2000:
         raise ValueError("max-reply-words must be in 0..2000 (0 = no explicit cap)")
+    max_outbound_chars = int(args.max_outbound_chars)
+    if max_outbound_chars < 0:
+        raise ValueError("max-outbound-chars must be >= 0 (0 = no hard clip)")
     if max_prompt + max_output > 1950:
         raise ValueError(
             "max-prompt-tokens + max-output-tokens must be <= 1950, leaving headroom "
@@ -499,6 +503,7 @@ def make_settings(args: argparse.Namespace) -> Settings:
         max_prompt_tokens=max_prompt,
         max_context_messages=int(args.max_context_messages),
         max_message_chars=int(args.max_message_chars),
+        max_outbound_chars=max_outbound_chars,
         max_reply_words=max_reply_words,
         catchup_messages=int(args.catchup_messages),
         max_model_retries=int(args.max_model_retries),
@@ -838,6 +843,7 @@ class Bridge:
             "triggers_queued": 0,
             "replies_sent": 0,
             "replies_simulated": 0,
+            "outbound_clips": 0,
             "ignored_not_addressed": 0,
             "ignored_ack": 0,
             "ignored_duplicate": 0,
@@ -1793,7 +1799,7 @@ class Bridge:
         self._record_reply(incoming)
         self.log.info(
             "Replied to %s in %s: prompt=%d completion=%d ttft=%.3fs decode=%.3fs "
-            "decode_tps=%.1f finish=%s trigger=%s%s",
+            "decode_tps=%.1f chars=%d finish=%s trigger=%s%s",
             incoming.sender,
             incoming.conversation,
             result.prompt_tokens,
@@ -1801,6 +1807,7 @@ class Bridge:
             result.ttft_s,
             result.decode_s,
             result.decode_tps,
+            len(outgoing),
             result.finish_reason,
             incoming.trigger_reason,
             " (dry-run)" if settings.dry_run else "",
@@ -1830,8 +1837,17 @@ class Bridge:
         text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", text)
         text = re.sub(r"\n{3,}", "\n\n", text)
         text = text.strip()
-        if len(text) > 2000:
-            text = text[:1999].rstrip() + "…"
+        cap = int(self.settings.max_outbound_chars)
+        if cap > 0 and len(text) > cap:
+            original = len(text)
+            text = text[: cap - 1].rstrip() + "…"
+            self.counters["outbound_clips"] += 1
+            self.log.warning(
+                "Outbound reply clipped: %d -> %d chars (max-outbound-chars=%d)",
+                original,
+                len(text),
+                cap,
+            )
         return text
 
     @staticmethod
@@ -1966,6 +1982,7 @@ class Bridge:
                 "max_output_tokens": settings.max_output_tokens,
                 "max_context_messages": settings.max_context_messages,
                 "max_message_chars": settings.max_message_chars,
+                "max_outbound_chars": settings.max_outbound_chars,
                 "catchup_messages": settings.catchup_messages,
                 "max_replies_per_sender": settings.max_replies_per_sender,
                 "sender_window": settings.sender_window,
@@ -2163,6 +2180,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="conservative prompt-token budget (<=1600)")
     m.add_argument("--max-context-messages", type=int, default=env_int("BRIDGE_MAX_CONTEXT_MESSAGES", 12))
     m.add_argument("--max-message-chars", type=int, default=env_int("BRIDGE_MAX_MESSAGE_CHARS", 500))
+    m.add_argument("--max-outbound-chars", type=int,
+                   default=env_int("BRIDGE_MAX_OUTBOUND_CHARS", 2000),
+                   help="hard character cap on a reply before sending (0 = no hard clip; "
+                        "clips are logged and counted)")
     m.add_argument("--catchup-messages", type=int, default=env_int("BRIDGE_CATCHUP_MESSAGES", 20))
     m.add_argument("--max-model-retries", type=int, default=env_int("BRIDGE_MAX_MODEL_RETRIES", 1),
                    help="retries for retryable HTTP errors (429/502/503/504)")
