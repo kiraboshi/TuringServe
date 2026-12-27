@@ -1,4 +1,5 @@
-/build*/
+/build/
+.idea/
 /models/
 /model.local.txt
 *.gguf

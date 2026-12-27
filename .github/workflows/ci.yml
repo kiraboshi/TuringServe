@@ -1,0 +1,65 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  cpu:
+    name: Windows CPU build and tests
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Configure (cpu-release)
+        run: cmake --preset cpu-release -DGGML_CUDA=OFF
+
+      - name: Build targets
+        run: cmake --build --preset cpu-release --target turing-serve llama-bench llama-completion test-backend-ops test-neuron-lab test-server-lab -j 4
+
+      - name: Run CTest (excluding cuda label)
+        run: ctest --test-dir build/cpu --output-on-failure -LE cuda
+
+      - name: Run Python unit tests
+        run: python -m unittest discover -s tools/neuron_lab -v
+
+  # Example job for a self-hosted runner with an NVIDIA Turing GPU (sm_75),
+  # CUDA Toolkit 12.x, Ninja, Python 3, and a local GGUF model on the runner:
+  #
+  # cuda-turing:
+  #   name: Self-hosted CUDA build and smoke test
+  #   runs-on: [self-hosted, windows, cuda-turing]
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - uses: ilammy/msvc-dev-cmd@v1
+  #       with:
+  #         arch: x64
+  #     - name: Configure (cuda-turing)
+  #       run: cmake --preset cuda-turing
+  #     - name: Build
+  #       run: cmake --build --preset cuda-turing -j 4
+  #     - name: CTest (including cuda label)
+  #       run: ctest --preset cuda-turing
+  #     - name: Smoke test against a running server
+  #       shell: pwsh
+  #       run: |
+  #         $proc = Start-Process -FilePath ".\build\cuda\bin\turing-serve.exe" `
+  #           -ArgumentList '-m', $env:MODEL_GGUF_PATH, '--port', '1235', '-ngl', '999' -PassThru
+  #         try {
+  #           # Wait for /health to return 200, then run tests/smoke.py
+  #           python tests/smoke.py --port 1235
+  #         } finally {
+  #           Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+  #         }
