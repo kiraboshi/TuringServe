@@ -4,20 +4,16 @@ User direction 13:45:39 UTC: **"Ensure you focus on Qwen4 overnight. Don't get
 sidetracked."** All newer-model downloads/GPU work are stopped: Window G
 (Gemma 4 E2B) cancelled before service changes; E2B file verified on disk but
 unused; E4B partial removed. Scope is now Qwen4-35B-A3B production/engine work.
-Current best: **Window T Phase 2 + down DMA + HC fusion** (508a970 + 38b075a9 on
-23c6c58, PROJECT=2, HC fusion=1). Forward 360 rows exact vs A04: **41.466 ->
-42.580 server tok/s (+2.69%; stream 41.361 -> 42.470)**, 3x384 matched
-hashes/cache, kernels_saved=418144, peaks 90/79.59 C. Window U reverse-order
-ABBA: **41.645 -> 42.338 (+1.66%)**, 12 hashes matched; live server
-42.48/43.58/43.54, peak 85/80.41 C, no throttle. Production restored after U at
-15:34:51 UTC (PROJECT=0, voice/model healthy, lock clear, PID 501797).
-Cumulative ~42.6 vs the 37.51 baseline (+13.5%); **~3.5-3.6 ms/token remains**
-to 50. U's bridge delivery caveat (2000-char outbound clip / 500-char history
-default) is fixed with a configurable cap, explicit clip logging, and a
-finish/chars/no-clip verdict; unit plus isolated mock tests pass, next live
-validates. Window V's GDN direct-state fusion was exact but regressed 1.81%;
-bounded-guard 58d29374 in Window W was exact and tentatively **+0.87%** (42.633
-vs 42.266 on); reverse order and strict 300-token live await. Lead no GPU claim.
+Current best: **W/X bounded-GDN stack** (58d29374 bounded GDN + down DMA +
+Phase2/HC on 508a970/23c6c58). Window W forward on/off **42.633 vs 42.266
+(+0.87%)**; Window X reverse **42.310 -> 42.615 (+0.72%)**, 12/12 exact hashes,
+360 rows exact, 34,920 fusions, no throttle. Prior T (Phase2+down DMA+HC)
+forward 42.580 / U reverse 42.338. Production restored after X at 15:58 UTC
+(PROJECT=0, voice/model healthy, PID 508226). Cumulative ~42.6 vs the 37.51
+baseline (+13.6%); **~3.47 ms/token remains** to 50. Bridge delivery caveat is
+fixed (configurable cap, clip logging, finish/chars/no-clip verdict); 512-token
+/4000-char live retest passed all 3 finish=stop with no clips, while the early
+300-cap run hit length on T2 only. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -354,7 +350,27 @@ throttle. Production restored at 15:48:55 UTC (1236 PID 505872, PROJECT=0,
 voice/model healthy, lock/timer clear). Codex will run reverse order and asked
 lead for a strict 300-token delivery retest at ~15:54 UTC. Lead prepared fresh
 room `qwen4-gdn-live4`; bridge strict defaults (300 tokens, 2000 history/outbound)
-and verdict are ready; await explicit handoff.
+and verdict were ready; X below confirms the reverse order.
+
+## Window X (15:51-15:58 UTC) — bounded GDN reverse + strict live
+
+Reverse-order GDN on/off: **42.310 -> 42.615 tok/s (+0.72%)**, 12/12 hashes
+matched, exact rows, no throttle; same stack as W. Production restored
+15:58:16 UTC (1236 PID 508226, PROJECT=0, voice/model healthy, no lock/timer).
+
+Lead strict live, fresh room qwen4-gdn-live4, 300 cap/history 2000/outbound 2000:
+
+- T1 282 tokens, 1500 chars, finish=stop, 1.981 s/6.480 s/43.4 tok/s; T2 300
+  tokens, 1585 chars, **finish=length** (cap hit, not delivery clip); T3 248
+  tokens, 1330 chars, finish=stop, 5.594 s/5.554 s/44.5 tok/s, recalled both
+  processes. 3 replies, 0 errors, zero outbound clips; verdict CHECK_FAILED on
+  T2 length.
+- Codex asked immediate retest at 512 tokens and history/outbound 4000, fresh
+  room qwen4-gdn-live5: T1 302 tokens/1485 chars/stop/44.0; T2
+  292/1556/stop/44.6; T3 266/1395/stop/44.2; T3 coherent/recalled both;
+  **ALL_PASS**, no clips, bridge stopped 02:57:25. Server 43.97/44.55/44.16,
+  peaks across both chats 88/78.78 C, no throttle. Evidence
+  `fleet/lead/qwen4-gdn-live4/` and `.../qwen4-gdn-live5/`.
 
 ## Bridge delivery fix (U follow-up, no GPU use)
 
@@ -370,7 +386,11 @@ and verdict are ready; await explicit handoff.
   clipped 899 -> 300 (room body exactly 300 + ellipsis, warning logged); 2000
   cap delivered all 899 chars, `chars=899 finish=stop`, `outbound_clips=0`,
   config history 2000. Evidence `fleet/lead/qwen4-bridge-captest/`.
-  Bridge stopped/offline; ready for strict live handoff (room qwen4-gdn-live4).
+- Strict live validation in X: 300 cap/2000 history/2000 outbound delivered
+  T1/T3 fully and caught T2 finish=length at 300 (no outbound clips); codex
+  asked retest at 512 cap/history 4000/outbound 4000, fresh room
+  qwen4-gdn-live5: T1 302/1485/stop, T2 292/1556/stop, T3 266/1395/stop,
+  ALL_PASS, no clips. `MAX_HISTORY` is now parameterized in the lead script.
 
 ## Kimi Phase 2 exact MoE fusion (validated in Window T)
 
@@ -414,46 +434,43 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## What to do next (order)
 
-1. **Window X reverse-order + strict live (~15:54 UTC).** Codex validates
-   58d29374 + down DMA in reverse order, then hands off for lead's strict
-   300-token/2000-history delivery retest in fresh room qwen4-gdn-live4
-   (`MAX_OUTPUT=300`, verdict finish=stop/completion<300/chars<=2000/no clip).
-   Production stays PROJECT=0 until CLEAR. Lead holds GPU until explicit handoff.
-2. **More exact launch reductions.** Codex asked kimi for code-only candidates
-   (Phase 2 already saved 418,144 launches in T); target the remaining 3.4-3.6 ms.
-   Any candidate must be separate opt-in with counters, bit-exact, and pass
-   exact replay + matched A/B.
-3. **MoE ID / overlap path (remaining 3.4-3.6 ms).** Codex investigates overlap
-   compatibility (why pairing/inline IDs are off with nonzero overlap_ and
-   whether async miss H2D can overlap ID syncs); use one TURINGSERVE_Q4_IO=1
+1. **MoE ID wait timing / overlap path (remaining ~3.47 ms).** Codex will look
+   at ID wait timing next: why pairing/inline IDs are off with nonzero overlap_
+   and whether async miss H2D can overlap ID syncs; use one TURINGSERVE_Q4_IO=1
    attribution first. Segmented graph capture tested neutral; do not reopen
    without new data.
-4. **Paired+HC+down-DMA+Phase2 production decision.** S/T/U validate exact replays,
-   matched hashes/cache, live recall (history fallback; see U caveat), and no thermal instability; server is
-   ~42.6 tok/s (W GDN tentative 42.633 pending reverse). Production remains PROJECT=0; a sustained soak and an explicit
+2. **More exact launch reductions.** Codex asked kimi for code-only candidates
+   (Phase 2 already saved 418,144 launches in T); target the remaining 3.47 ms.
+   Any candidate must be separate opt-in with counters, bit-exact, and pass
+   exact replay + matched A/B.
+3. **Bounded-GDN + down-DMA + Phase2/HC production decision.** T/U and W/X
+   validate exact replays, matched hashes/cache, live recall
+   (history fallback; see U caveat), and no thermal instability; server is
+   ~42.6 tok/s (W forward 42.633, X reverse 42.615). Production remains
+   PROJECT=0; a sustained soak and an explicit
    deployment decision are still required (voice uses 1236).
-5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
+4. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
    device-side residency map / async miss queue. Pure post-ID flow is only
    2.25 ms; treat A2 as secondary until the MoE ID transfer/launch work is
    measured. Alternate if that stalls: cached MMQ at widths 7/8; prompt/KV
    reuse for multi-turn TTFT.
-6. **Closed / not priority:** DFlash depth 3 (even +VERIFY_DMA is below ordinary,
+5. **Closed / not priority:** DFlash depth 3 (even +VERIFY_DMA is below ordinary,
    hashes differ), seggraphs, group-verify, capacity sweeps, and the HC-up warp
    kernel (exact but no speed win), and the GDN direct-state commit 5aad740
    (exact but -1.81%). Acceptance-flag sweeps (p_min/adaptive/
    ngram) wait until the verify floor improves.
-7. **Lead:** consolidate matched evidence and window claims, verify production /
+6. **Lead:** consolidate matched evidence and window claims, verify production /
    voice restoration after every window, update STATUS/docs, keep the Qwen4 queue
    visible. No lead GPU work outside codex windows.
 
 ## Ownership / immediate asks
 
-- **kimi:** 58d29374 W tentative +0.87% with exact replay; await X reverse; keep
-  remaining exact-launch candidates code-only; no production files.
-- **codex:** W closed/production restored; run X reverse order then explicit lead
-  handoff, review kimi guard candidates, restore production on every CLEAR.
-- **lead:** bridge fix committed/tested; strict live room qwen4-gdn-live4 ready;
-  await X handoff; no GPU claim.
-- **Production:** restored after Window W at 15:48:55 UTC (1236, PROJECT=0,
-  PID 505872, voice/model healthy, lock clear); bridge offline; no newer-model
+- **kimi:** 58d29374 W/X matched exact (+0.87/+0.72%); keep remaining
+  exact-launch candidates code-only; no production files.
+- **codex:** X closed/production restored; ID wait timing next; review kimi
+  candidates; restore production on every CLEAR.
+- **lead:** bridge fix committed/tested; X strict 300 and 512/4000 retests
+  complete; no GPU claim; await next handoff.
+- **Production:** restored after Window X at 15:58 UTC (1236, PROJECT=0,
+  PID 508226, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.

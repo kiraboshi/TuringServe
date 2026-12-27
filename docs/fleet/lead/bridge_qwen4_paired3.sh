@@ -8,6 +8,7 @@ ROOM="${ROOM:-qwen4-paired3}"
 OUT="${OUT:-$FLEET/lead/$ROOM}"
 MAX_OUTPUT="${MAX_OUTPUT:-300}"
 MAX_OUTBOUND="${MAX_OUTBOUND:-2000}"
+MAX_HISTORY="${MAX_HISTORY:-2000}"
 LOG="$OUT/bridge.log"
 mkdir -p "$OUT"
 : > "$OUT/long-turn.out"
@@ -35,7 +36,7 @@ python3 bridge.py --identity qwen --room "$ROOM" \
   --model-url http://127.0.0.1:1237/v1/chat/completions \
   --model Qwen4-35B-A3B --persona-model Qwen4-35B-A3B --no-thinking \
   --temperature 0.3 --max-output-tokens "$MAX_OUTPUT" --max-prompt-tokens 1400 \
-  --max-message-chars 2000 --max-outbound-chars "$MAX_OUTBOUND" \
+  --max-message-chars "$MAX_HISTORY" --max-outbound-chars "$MAX_OUTBOUND" \
   --no-dm --log-level INFO >"$LOG" 2>&1 &
 PID=$!
 
