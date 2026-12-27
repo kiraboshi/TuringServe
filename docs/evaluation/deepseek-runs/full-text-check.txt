@@ -1,0 +1,22 @@
+{"revision": "d84dcdef7b153330554f89c54070152486b12b8f", "rows_checked": 48, "norms": [98.7641, 0.392021, 0.297691], "component_test": "passed"}
+layer=0 relative_l2=0.0157237
+layer=20 relative_l2=0.0142565
+decode checks passed
+PASS chat formatting
+PASS literal role marker
+PASS literal '東京とParis'
+PASS literal 'π ≈ 3.14'
+PASS literal '🧠'
+PASS literal ' space\n'
+PASS raw prompt
+disk=16893575168 position=6 top=11111 logit=19.3991 offloaded=0 requests=0 hits=0 admissions=0 cache_bytes=0 failed=0 staged=0 streamed=0 step_s=28.3257 elapsed_s=28.3257
+disk=17524752384 position=7 top=16 logit=20.3125 offloaded=0 requests=0 hits=0 admissions=0 cache_bytes=0 failed=0 staged=0 streamed=0 step_s=1.00151 elapsed_s=29.3302
+disk=407707648 position=6 top=11111 logit=19.3991 offloaded=0 requests=0 hits=0 admissions=0 cache_bytes=0 failed=0 staged=0 streamed=0 step_s=4.69495 elapsed_s=4.69495
+disk=407707648 position=7 top=16 logit=20.3125 offloaded=0 requests=0 hits=0 admissions=0 cache_bytes=0 failed=0 staged=0 streamed=0 step_s=0.753451 elapsed_s=5.44852
+greedy IDs [11111, 16] text ' Paris.'
+PASS serial and chunked prefill plus cached decode
+PASS geography completion
+disk=9527046144 position=8 top=22 logit=23.2191 offloaded=0 requests=0 hits=0 admissions=0 cache_bytes=0 failed=0 staged=0 streamed=0 step_s=10.3343 elapsed_s=10.3343
+disk=10004447232 position=9 top=1 logit=23.0911 offloaded=0 requests=0 hits=0 admissions=0 cache_bytes=0 failed=0 staged=0 streamed=0 step_s=1.00139 elapsed_s=11.3358
+chat IDs [22, 1] text '4'
+PASS chat answer begins with 4
