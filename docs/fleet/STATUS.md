@@ -17,25 +17,35 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 09:13 AEDT (lead).
+Last updated: 2026-12-28 09:52 AEDT (lead).
 
-**Current post-reboot state (09:13 AEDT, 22:13 UTC):** user switched BIOS to
-Hybrid Graphics; both GPUs bound (i915 + nvidia), panel on Intel modesetting
-with NVIDIA-G0 provider, GL on Intel UHD, display off the dGPU. Fan daemon v2
-auto, no lease; `fan_control=Y`. Codex restored **Qwen4 1236 PID 8508** and
-**ayi voice PID 8889** at ~09:02 after the user's direct go; both active and
-lead health-checked at 09:12. They are transient user units again and will not
-auto-start after another reboot. New **Hybrid stock baseline: 34.876 decode /
-32.652 wall**, 3/3 exact reference hashes, voice in standby, auto fan, peaks
-74/72.7 C, no throttle. Earlier 34.715 was provisional; pre-reboot Discrete
-was 39.340/37.018, so Hybrid is **-11.35%** in decode, with auto-cache
-9,375 vs 8,820 slots and other conditions differing, so the cause is not
-isolated. Post-baseline memory: Qwen4 6,328 MiB + voice 776 MiB (~1 GiB free).
-Hybrid exposed a kitty-quake bug (wrapper forced NVIDIA GLX); Kimi fixed
-`kittyHostGlEnv` in `~/nix-config/home/kirakira.nix` to select Mesa/i915 when
-card0 is i915 and NVIDIA GLX only in Discrete; Super+grave verified by Kimi
-and lead. No GPU claim; decision pending between testing candidates under
-Hybrid or returning to Discrete for throughput.
+**Current post-reboot state (09:52 AEDT, 22:52 UTC):** BIOS Hybrid Graphics
+(panel on Intel modesetting, dGPU display off); kitty-quake fixed and verified.
+Fan auto, no lease. After the Pi8 pilot Codex restored stock **Qwen4 1236 PID
+28548** (2,048 ctx, one slot) and **ayi voice** at 09:50; both active. Hybrid
+stock baseline **34.876 decode / 32.652 wall**, 3/3 reference hashes, voice
+standby, auto fan, peaks 74/72.72 C, no throttle; user accepted it as the
+baseline. Balanced+max fan 35.450/33.064 (+1.65%, one pass); Performance+max fan
+35.360/32.983 (−0.25%, one pass; no gain). Hybrid is **−11.35%** vs pre-reboot
+Discrete 39.340; auto-cache 9,375 vs 8,820 slots and other conditions differ, so
+the cause is not isolated. Reports: `fleet/codex/hybrid-quiet.md`,
+`fleet/codex/hybrid-power.md`; Kimi's independent high-fan test (different
+prompts): `fleet/kimi/powerfan-REPORT.md`. No thermal throttle; GPU cap 90 W; no
+OC writes (no Coolbits; offsets read 0). Qwen4 and voice are transient user
+units (Linger=no), so another reboot loses them.
+
+**Pi long-session direction (user 09:29):** 8k 15-minute read-only pilot PASS —
+one saved session, 18/18 turns, 17 reopens, 29 requests, 11 reads, peak context
+2,444/8,192, 4.90 s median turn, 26.68 tok/s server decode, 10.07 tok/s active
+end-to-end, peaks 75/62.78 C, min free VRAM 634 MiB, no throttle/truncation; all
+seven incident facts recalled on turn 18 without a file read. Full 8k is
+untested; the pilot ran on performance. `fleet/codex/pi8-report.md`; 16k
+isolated Pi profile ready offline at `fleet/kimi/pi-16k/` (compaction reserve
+3,072). Next: a 16k dedicated 1237 window with 1236 stopped and voice standby,
+which needs the user's direct go to Codex. **platform_profile still reads
+performance**; user has been asked to restore balanced (sudo). Pre-reboot 47.x
+and the "return to Discrete" decision are history; user accepted ~35 and pivoted
+to Pi.
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 

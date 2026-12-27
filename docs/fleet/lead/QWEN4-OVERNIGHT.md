@@ -1,5 +1,55 @@
 # Qwen4-only overnight plan (from 00:46 AEDT)
 
+## Current: post-reboot Hybrid (2026-12-28 09:52 AEDT / 22:52 UTC)
+
+The machine is now on Hybrid Graphics; the table below is the current accepted
+baseline. All 47.x figures further down are pre-reboot Discrete history.
+
+| Stock Qwen4 2,048-token server | Decode tok/s | Incl. prompt/client | Notes |
+|---|---:|---:|---|
+| Balanced, auto fan | **34.876** | 32.652 | 3/3 reference hashes; accepted baseline; peaks 74/72.72 C |
+| Balanced, max fan | 35.450 | 33.064 | +1.65% vs auto, one pass; 6,928–7,009 RPM |
+| Performance, max fan | 35.360 | 32.983 | −0.25% vs balanced max fan, one pass; no gain |
+
+- Same stock 1236, 3×384-token held-out prompts, voice standby, auto cache 9,375
+  slots, project 0, exact reference hashes. No thermal throttle in any arm.
+- Hybrid decode is **−11.35%** vs pre-reboot Discrete 39.340/37.018; auto-cache
+  9,375 vs 8,820 slots and other conditions differ, so the cause is not isolated.
+- Codex reports: `fleet/codex/hybrid-quiet.md` and `fleet/codex/hybrid-power.md`.
+  Kimi's independent high-power/high-fan test (different prompts, not directly
+  comparable; `fleet/kimi/powerfan-REPORT.md`): sustained 3×1,024 tokens auto
+  35.53 vs max 35.29 (tie); GPU always ~85.8–87.6 W against a 90 W VBIOS cap;
+  auto fan ramps to ~6,850–6,960 RPM when hot; max fan cuts sustained peaks
+  ~6 °C CPU / ~3.5 °C GPU; no throttle.
+- GPU overclocking remains **read-only/paused**: no clock writes or locks; no
+  Coolbits; graphics/memory offsets read 0; power maximum 90 W.
+- Production 1236 is stock **2,048/one slot, PID 28548**, voice active, fan auto
+  with no lease, verified 09:51. Qwen4 and voice are transient user units and do
+  not auto-start after a reboot. `platform_profile` still reads **performance**;
+  the user must restore balanced (sudo required).
+
+## Current: Pi long sessions (user 09:29 AEDT)
+
+- 8k 15-minute read-only pilot (Codex, 22:35:16–22:50:16 UTC) PASS: 18/18 turns,
+  one saved session and 17 reopens, 29 requests, 11 reads, peak context
+  2,444/8,192, all seven facts recalled on turn 18 without a file read; median
+  4.90 s/turn; server decode 26.68 tok/s (paced short turns) and active
+  end-to-end 10.07 tok/s; peaks 75/62.78 C; min free VRAM 634 MiB; no throttle or
+  truncation. Codex report: `fleet/codex/pi8-report.md`. It ran under
+  performance, and **full 8k capacity is untested**.
+- 16k Pi profile is ready offline under `fleet/kimi/pi-16k/` (default 4 tools,
+  thinking off, persistent sessions; compaction override reserve 3,072 because
+  Pi 1.12's stock 16k reserve would compact every turn). It requires a dedicated
+  16k server on 1237; the next window would stop 1236 and keep voice in standby.
+  Next step: user direct go to Codex for that window.
+
+---
+
+## Pre-reboot Discrete campaign — historical (from 00:46 AEDT)
+
+The following is the original plan and Discrete results (47.x); its PIDs and
+claims are superseded by the current state above.
+
 User direction 13:45:39 UTC: **"Ensure you focus on Qwen4 overnight. Don't get
 sidetracked."** All newer-model downloads/GPU work are stopped: Window G
 (Gemma 4 E2B) cancelled before service changes; E2B file verified on disk but
