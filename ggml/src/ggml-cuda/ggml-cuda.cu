@@ -4653,7 +4653,10 @@ static enum ggml_status ggml_backend_cuda_graph_compute(ggml_backend_t backend, 
         CUDA_CHECK(cudaStreamBeginCapture(cuda_ctx->stream(), cudaStreamCaptureModeRelaxed));
     }
 
+    auto & prof_cache = turing_global_moe_cache();
+    prof_cache.prof_graph_begin(cuda_ctx->stream(), use_cuda_graph);
     ggml_cuda_graph_evaluate_and_capture(cuda_ctx, cgraph, use_cuda_graph, cuda_graph_update_required, graph_key);
+    prof_cache.prof_graph_end(cuda_ctx->stream(), use_cuda_graph);
 
     return GGML_STATUS_SUCCESS;
 }

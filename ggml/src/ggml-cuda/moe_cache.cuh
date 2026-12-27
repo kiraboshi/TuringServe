@@ -451,6 +451,31 @@ public:
         return true;
     }
 
+    // Non-intrusive per-width stage profiler (TURINGSERVE_PROFILE_STAGES=1).
+    // Never synchronizes on its own events; drains completed pairs via non-blocking queries.
+    bool prof_on() const { return prof_on_; }
+
+    void prof_graph_begin(cudaStream_t stream, bool capturing) {
+        if (!prof_on_ || capturing) { prof_g_armed_ = false; return; }
+        prof_collect();
+        if (prof_g_pending_) { prof_g_armed_ = false; return; }
+        prof_ensure_init();
+        prof_g_width_ = prof_cur_width_;
+        prof_g_host_t0_ = ggml_time_us();
+        CUDA_CHECK(cudaEventRecord(prof_g_a_, stream));
+        prof_g_armed_ = true;
+    }
+
+    void prof_graph_end(cudaStream_t stream, bool capturing) {
+        if (!prof_on_ || !prof_g_armed_ || capturing) { prof_g_armed_ = false; return; }
+        prof_g_armed_ = false;
+        prof_g_width_ = prof_cur_width_;
+        CUDA_CHECK(cudaEventRecord(prof_g_b_, stream));
+        prof_g_host_wall_us_ = ggml_time_us() - prof_g_host_t0_;
+        prof_g_pending_ = true;
+        prof_collect();
+    }
+
     void mul_mat_id_host_src0(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
         // Locking scheme: cache mutex_ and ring mutex_ are separate non-recursive mutexes with strict
         // lock order cache -> ring (ring never touches cache). Holding cache mutex_ for the whole op
@@ -477,6 +502,7 @@ private:
         const int64_t n_exp_used  = ids->ne[0];
         const int64_t n_tokens    = ids->ne[1];
         const int64_t ne_ids      = n_exp_used * n_tokens;
+        if (prof_on_) { prof_cur_width_ = prof_width_bucket(n_tokens); }
 
         static const bool wide = [] {
             const char * opt = std::getenv("TURINGSERVE_Q4_WIDE");
@@ -486,6 +512,11 @@ private:
             const char * opt = std::getenv("TURINGSERVE_Q4_VERIFY_DMA");
             return opt && std::strcmp(opt, "1") == 0;
         }();
+        if (prof_on_) {
+            prof_moe_kind_ = std::strstr(src0->name, ".ffn_gate_exps.") ? 0 :
+                             std::strstr(src0->name, ".ffn_up_exps.")   ? 1 :
+                             std::strstr(src0->name, ".ffn_down_exps.") ? 2 : 3;
+        }
         const bool wide_type = src0->type == GGML_TYPE_IQ3_S || src0->type == GGML_TYPE_IQ3_XXS ||
                                src0->type == GGML_TYPE_Q2_K;
         const int mmvq_mmid_max = wide && wide_type && turing_q4_cache_layers() == 40 && cc == GGML_CUDA_CC_TURING ?
@@ -551,7 +582,13 @@ private:
                 std::this_thread::sleep_for(std::chrono::microseconds(nap_us));
                 if (trace) { ++trace_naps_; }
             }
+            const int64_t prof_sync_t0 = prof_on_ ? ggml_time_us() : 0;
             CUDA_CHECK(cudaStreamSynchronize(stream));
+            if (prof_on_) {
+                prof_id_wait_ms_sum_[prof_width_bucket(n_tokens)] += (double)(ggml_time_us() - prof_sync_t0) * 1e-3;
+                prof_cur_width_ = prof_width_bucket(n_tokens);
+                prof_collect();
+            }
             if (trace) { collect_overlap(); }
             consumer_ = stream;
             can_overlap_ = split_ && slabs_ && !window_ && device == device_ && route_bonus() == 0 &&
@@ -718,6 +755,14 @@ private:
                 // current layer's slots are protected by the MRU window.
                 cudaStream_t dma = async_copy ? transfer_ : stream;
                 const auto stage_start = trace ? ggml_time_us() : 0;
+                int prof_dma_slot = -1;
+                if (prof_on_ && local_misses > 0) {
+                    prof_dma_slot = prof_alloc_slot(4, prof_cur_width_);
+                    if (prof_dma_slot >= 0) {
+                        prof_slots_[prof_dma_slot].wb = prof_cur_width_;
+                        CUDA_CHECK(cudaEventRecord(prof_slots_[prof_dma_slot].a, dma));
+                    }
+                }
                 if (q4_is_pinned(src0->data, size_t(n_experts) * expert_bytes)) {
                     if (measure) { CUDA_CHECK(cudaEventRecord(copy.begin, dma)); }
                     for (size_t i = 0; i < local_misses; ++i) {
@@ -729,6 +774,9 @@ private:
                         expert_bytes, dma, measure ? copy.begin : nullptr);
                 }
                 if (trace) { trace_stage_us_ += ggml_time_us() - stage_start; }
+                if (prof_dma_slot >= 0) {
+                    CUDA_CHECK(cudaEventRecord(prof_slots_[prof_dma_slot].b, dma));
+                }
                 if (measure) { CUDA_CHECK(cudaEventRecord(copy.end, dma)); }
                 if (async_copy) { CUDA_CHECK(cudaEventRecord(ready_, dma)); }
             }
@@ -768,7 +816,18 @@ private:
                 float * output = static_cast<float *>(dst->data);
                 if (first_output) { routes.second = output; }
                 if (measure) { CUDA_CHECK(cudaEventRecord(late.begin, stream)); }
+                int prof_moe_slot = -1;
+                if (prof_on_) {
+                    prof_moe_slot = prof_alloc_slot(prof_moe_kind_, prof_cur_width_);
+                    if (prof_moe_slot >= 0) {
+                        prof_slots_[prof_moe_slot].wb = prof_cur_width_;
+                        CUDA_CHECK(cudaEventRecord(prof_slots_[prof_moe_slot].a, stream));
+                    }
+                }
                 ggml_cuda_q4_project(ctx, src0_view, *src1, first_output ? first_output : output, routes);
+                if (prof_moe_slot >= 0) {
+                    CUDA_CHECK(cudaEventRecord(prof_slots_[prof_moe_slot].b, stream));
+                }
                 if (measure) {
                     CUDA_CHECK(cudaEventRecord(late.end, stream));
                     late.active = true;
@@ -799,7 +858,18 @@ private:
                     y.ne[1] = count;
                 }
                 if (measure) { CUDA_CHECK(cudaEventRecord(work.begin, stream)); }
+                int prof_moe_slot = -1;
+                if (prof_on_) {
+                    prof_moe_slot = prof_alloc_slot(prof_moe_kind_, prof_cur_width_);
+                    if (prof_moe_slot >= 0) {
+                        prof_slots_[prof_moe_slot].wb = prof_cur_width_;
+                        CUDA_CHECK(cudaEventRecord(prof_slots_[prof_moe_slot].a, stream));
+                    }
+                }
                 ggml_cuda_mul_mat_vec_q(ctx, &src0_view, &x, &routes, &y);
+                if (prof_moe_slot >= 0) {
+                    CUDA_CHECK(cudaEventRecord(prof_slots_[prof_moe_slot].b, stream));
+                }
                 if (measure) {
                     CUDA_CHECK(cudaEventRecord(work.end, stream));
                     work.active = true;
@@ -885,14 +955,119 @@ private:
             ids_for_mmq    = &ids_view;
         }
 
+        int prof_st_slot = -1;
+        if (prof_on_) {
+            prof_st_slot = prof_alloc_slot(3, prof_cur_width_);
+            if (prof_st_slot >= 0) {
+                prof_slots_[prof_st_slot].wb = prof_cur_width_;
+                CUDA_CHECK(cudaEventRecord(prof_slots_[prof_st_slot].a, stream));
+            }
+        }
         if (dst->ne[2] <= mmvq_mmid_max && ggml_is_quantized(src0->type) && (src0->ne[0] % QK8_1 == 0)) {
             ggml_cuda_mul_mat_vec_q(ctx, &src0_staged, src1, ids_for_mmq, dst);
         } else {
             ggml_cuda_mul_mat_q(ctx, &src0_staged, src1, ids_for_mmq, dst);
         }
+        if (prof_st_slot >= 0) {
+            CUDA_CHECK(cudaEventRecord(prof_slots_[prof_st_slot].b, stream));
+        }
     }
 
 private:
+    struct prof_slot { cudaEvent_t a = nullptr, b = nullptr; int kind = -1; int wb = 1; };
+    bool prof_on_ = [] { const char * v = std::getenv("TURINGSERVE_PROFILE_STAGES"); return v && std::strcmp(v, "1") == 0; }();
+    static constexpr int PROF_CAP = 4096;
+    prof_slot prof_slots_[PROF_CAP] = {};
+    bool prof_init_ = false;
+    int prof_head_ = 0, prof_tail_ = 0, prof_used_ = 0;
+    int prof_cur_width_ = 1, prof_moe_kind_ = 0;
+    cudaEvent_t prof_g_a_ = nullptr, prof_g_b_ = nullptr;
+    bool prof_g_armed_ = false, prof_g_pending_ = false;
+    int prof_g_width_ = 1;
+    int64_t prof_g_host_t0_ = 0, prof_g_host_wall_us_ = 0;
+    double prof_gpu_sum_[9][5] = {};    // kinds: 0 gate, 1 up, 2 down, 3 moe_other, 4 dma
+    double prof_graph_ms_sum_[9] = {}, prof_host_ms_sum_[9] = {}, prof_id_wait_ms_sum_[9] = {};
+    uint64_t prof_graph_done_[9] = {};
+
+    static int prof_width_bucket(int64_t w) {
+        if (w <= 1) return 1;
+        if (w == 2) return 2;
+        if (w == 3) return 3;
+        if (w <= 4) return 4;
+        if (w <= 6) return 6;
+        return 8;
+    }
+    void prof_ensure_init() {
+        if (prof_init_) { return; }
+        for (int i = 0; i < PROF_CAP; ++i) {
+            CUDA_CHECK(cudaEventCreateWithFlags(&prof_slots_[i].a, cudaEventDefault));
+            CUDA_CHECK(cudaEventCreateWithFlags(&prof_slots_[i].b, cudaEventDefault));
+        }
+        CUDA_CHECK(cudaEventCreateWithFlags(&prof_g_a_, cudaEventDefault));
+        CUDA_CHECK(cudaEventCreateWithFlags(&prof_g_b_, cudaEventDefault));
+        prof_init_ = true;
+    }
+    int prof_alloc_slot(int kind, int wb) {
+        prof_ensure_init();
+        prof_collect();
+        if (prof_used_ >= PROF_CAP) { return -1; }
+        int idx = prof_head_;
+        prof_head_ = (prof_head_ + 1) % PROF_CAP;
+        prof_used_++;
+        prof_slots_[idx].kind = kind;
+        prof_slots_[idx].wb = wb;
+        return idx;
+    }
+    void prof_collect() {
+        if (!prof_init_) { return; }
+        if (prof_g_pending_) {
+            cudaError_t gst = cudaEventQuery(prof_g_b_);
+            if (gst == cudaSuccess) {
+                float gms = 0.f;
+                if (cudaEventElapsedTime(&gms, prof_g_a_, prof_g_b_) == cudaSuccess && gms >= 0.f) {
+                    int wb = prof_width_bucket(prof_g_width_);
+                    prof_graph_ms_sum_[wb] += (double) gms;
+                    prof_host_ms_sum_[wb] += (double) prof_g_host_wall_us_ * 1e-3;
+                    prof_graph_done_[wb]++;
+                    if ((prof_graph_done_[wb] % 120) == 0) { prof_print_width(wb); }
+                }
+                prof_g_pending_ = false;
+            } else if (gst != cudaErrorNotReady) {
+                (void) cudaGetLastError();
+                prof_g_pending_ = false;
+            }
+        }
+        while (prof_used_ > 0) {
+            int idx = prof_tail_;
+            cudaError_t st = cudaEventQuery(prof_slots_[idx].b);
+            if (st == cudaErrorNotReady) { break; }
+            if (st != cudaSuccess) { (void) cudaGetLastError(); }
+            else {
+                float ms = 0.f;
+                if (cudaEventElapsedTime(&ms, prof_slots_[idx].a, prof_slots_[idx].b) == cudaSuccess && ms >= 0.f) {
+                    int k = prof_slots_[idx].kind;
+                    int wb = prof_width_bucket(prof_slots_[idx].wb);
+                    if (k >= 0 && k < 5) { prof_gpu_sum_[wb][k] += (double) ms; }
+                }
+            }
+            prof_slots_[idx].kind = -1;
+            prof_tail_ = (prof_tail_ + 1) % PROF_CAP;
+            prof_used_--;
+        }
+    }
+    void prof_print_width(int wb) {
+        const uint64_t n = prof_graph_done_[wb];
+        if (!n) { return; }
+        std::fprintf(stderr,
+            "q4-prof width=%d graphs=%llu wall_ms=%.3f graph_gpu_span_ms=%.3f gate_ms=%.3f up_ms=%.3f down_ms=%.3f moe_other_ms=%.3f dma_ms=%.3f id_wait_host_ms=%.3f (cumulative means per graph; id_wait sums ID sync host waits incl upstream GPU; dma may overlap compute)\n",
+            wb, (unsigned long long) n,
+            prof_host_ms_sum_[wb] / n, prof_graph_ms_sum_[wb] / n,
+            prof_gpu_sum_[wb][0] / n, prof_gpu_sum_[wb][1] / n, prof_gpu_sum_[wb][2] / n,
+            prof_gpu_sum_[wb][3] / n, prof_gpu_sum_[wb][4] / n,
+            prof_id_wait_ms_sum_[wb] / n);
+        std::fflush(stderr);
+    }
+
     // One summary per Qwen4 evaluation. The ID wait includes upstream
     // CUDA work on the same stream and is not pure PCIe transfer time.
     int64_t trace_inline_ = 0, trace_pairs_ = 0;
