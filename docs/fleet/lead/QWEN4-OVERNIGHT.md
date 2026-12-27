@@ -36,7 +36,11 @@ trial (opt-in; retain user turns, trim older assistant replies) is implemented
 and awaiting a 1237 handoff. AI quality check on the router stack: 64/64
 response texts identical to the frozen reference, unchanged predictions on
 2,744 completion tokens; ARC 26/32 (6 invalid, 2 truncated), GSM 29/32 (2
-invalid), 107,264 fusions, peaks 91/80.34 C, no throttle. Lead no GPU claim.
+invalid), 107,264 fusions, peaks 91/80.34 C, no throttle. AJ's context-preserving
+live trial passed: all 3 replies finish=stop, 0 clips, T3 recalled both Rayleigh
+scattering and MoE expert loading; profile off/on 42.897/42.698, 3,492 samples
+map the 291 us/layer down->next-ID gap. Production restored after AJ PID 528447.
+Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -527,6 +531,19 @@ the frozen reference, unchanged predictions on 2,744 completion tokens; ARC
 PROJECT=0, voice active, lock/timer clear). Codex building AJ CPU-only, then
 the lead live trial around 17:10-17:13 UTC.
 
+Window AJ (17:06-17:13 UTC): sampled timing profile plus live recall. Profile
+off/on 42.897/42.698 with all hashes/cache matched. 3,492 samples: down→next
+routing IDs 291 µs/layer, ID→gate 46 µs, gate/up staging 68 µs, paired
+projection 60 µs, activation/down wait 18 µs, down projection 54 µs; codex's
+next focus is **11.35 ms inter-layer work**. Lead's context-preserving live
+trial (`qwen4-context-live1`, 768/4000, prompt 1182,
+`PRESERVE_USER_TURNS=1`) passed: T1 219/1141/42.9, T2 284/1460/43.8, T3
+259/1374/44.0, all finish=stop, zero clips; server 42.83/43.73/44.01, peaks
+90/78.84 C, no throttle. T3 covered both Rayleigh scattering and MoE expert
+loading under limited GPU memory; context log `assistant_trims=1
+assistant_drops=0 user_drops=0 estimate=1182/1182`, T3 prompt=764. Production
+restored 17:13:30 UTC (PID 528447, PROJECT=0, voice active, lock/timer clear).
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -589,17 +606,15 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## What to do next (order)
 
-1. **Context-preserving bridge live trial (ready, next GPU handoff).** Router
-   norm is confirmed at **43.150 (+1.47%, ABBA, 12 hashes)**. Strict 512 live
-   hit T2 finish=length; 768 live passed mechanically but T3 lost T1 at the
-   legal 1182 prompt budget. The opt-in preserve-user-turns policy is
-   implemented, 29 tests pass, prompt-level replay retains all 3 user turns and
-   both assistant topics. Lead runs a fresh room with 768/4000,
-   `MAX_PROMPT=1182 PRESERVE_USER_TURNS=1`, verifies T3 actually names
-   sky/Rayleigh and CPU/GPU MoE, stops/releases and checks restore. AG's
-   narrowed gated-norm (2894f4c1) was exact but neutral (-0.08%), off. AI
-   quality check passed: 64/64 identical texts, ARC 26/32, GSM 29/32, no
-   throttle. Await explicit handoff after AJ.
+1. **Inter-layer work next (codex's 11.35 ms target).** AJ's context-preserving
+   live trial passed (all 3 stop, 0 clips, T3 covers Rayleigh + MoE; one
+   assistant trim, zero user drops). Router norm is confirmed at **43.150
+   (+1.47%, ABBA, 12 hashes)** and AI showed 64/64 identical texts, ARC 26/32,
+   GSM 29/32. AJ profile points at the 291 µs/layer down→next-routing-ID gap
+   (plus ID→gate 46, gate/up staging 68, paired projection 60, activation/down
+   wait 18, down projection 54); 11.35 ms inter-layer work. Lead holds for
+   handoffs / CPU analysis; no GPU. AG's narrowed gated-norm (2894f4c1) was
+   exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
    misses; static 3600 MiB grid saves only 0.30%. AA cut misses 7.59% and was
    tentative +0.65%; AB held-out cut misses 4.05%, speed +0.49%, one prompt
@@ -635,12 +650,10 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** AI quality check closed, router norm quality-validated; AJ CPU
-  profiling; hand off 1237 for the context-preserving bridge trial; restore
-  production on CLEAR.
-- **lead:** context-preserving bridge policy implemented/tested (29 tests);
-  awaiting 1237 handoff, then verify T3 both-topic recall; bridge offline; no
-  GPU claim.
-- **Production:** restored after Window AI at 17:05 UTC (1236, PROJECT=0,
-  PID 526160, voice/model healthy, lock clear); bridge offline; no newer-model
+- **codex:** AJ closed, router stack profiled; next inter-layer work (11.35 ms
+  target: down→next routing IDs 291 µs/layer etc.); restore production on CLEAR.
+- **lead:** context-preserving bridge policy live-validated (T3 both-topic
+  recall; opt-in default off); bridge offline; no GPU claim; await handoff.
+- **Production:** restored after Window AJ at 17:13 UTC (1236, PROJECT=0,
+  PID 528447, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.

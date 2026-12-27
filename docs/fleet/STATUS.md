@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 04:09 AEDT (lead).
+Last updated: 2026-12-28 04:18 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH and AI; production 1236 is active at PROJECT=0 (PID 526160 at 04:05),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI and AJ; production 1236 is active at PROJECT=0 (PID 528447 at 04:13),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -208,8 +208,15 @@ records the tradeoff.
   predictions on 2,744 completion tokens; ARC 26/32 (6 invalid, 2 truncated),
   GSM 29/32 (2 invalid), 107,264 fusions, peaks 91/80.34 C, no throttle;
   production restored PROJECT=0 PID 526160, voice active, lock/timer clear.
-  Codex building AJ CPU-only; lead trial next around 17:10-17:13 UTC. Lead has
-  no GPU claim.
+  Window AJ closed 17:13 UTC: profile off/on 42.897/42.698 all hashes/cache
+  matched; 3,492 samples (down→next routing IDs 291 us/layer, ID→gate 46,
+  gate/up staging 68, paired projection 60, activation/down wait 18, down
+  projection 54); next focus 11.35 ms inter-layer work. Lead context-preserving
+  live trial PASS: 3 replies stop, 0 clips, T3 covers Rayleigh + MoE; T1
+  219/1141/42.9, T2 284/1460/43.8, T3 259/1374/44.0 (server
+  42.83/43.73/44.01), peaks 90/78.84 C, no throttle; context log
+  assistant_trims=1 drops=0 user_drops=0, T3 prompt=764. Production restored
+  PROJECT=0 PID 528447, voice active, lock/timer clear. Lead has no GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -624,15 +631,20 @@ records the tradeoff.
   Window AI closed 17:05 UTC: 64-prompt frozen quality check, 64/64 identical
   response texts vs reference, ARC 26/32 (6 invalid, 2 truncated), GSM 29/32
   (2 invalid), 107,264 fusions, peaks 91/80.34 C, no throttle; production
-  restored PID 526160. A2 stays
+  restored PID 526160. Window AJ closed 17:13 UTC: profile off/on 42.897/42.698
+  all hashes/cache matched, 3,492 samples (down→next IDs 291 us/layer, ID→gate
+  46, gate/up staging 68, paired projection 60, activation/down wait 18, down
+  projection 54), next focus 11.35 ms inter-layer work; context-preserving live
+  PASS: 3 replies stop/0 clips, T3 covers Rayleigh + MoE, T1 219/1141/42.9,
+  T2 284/1460/43.8, T3 259/1374/44.0, server 42.83/43.73/44.01, peaks
+  90/78.84 C, no throttle; production restored PID 528447. A2 stays
   secondary (post-ID flow 2.25 ms). Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: lead fresh-room context-preserving bridge trial (768/4000,
-  prompt 1182, preserve-user-turns) after AJ around 17:10-17:13 UTC and T3
-  both-topic verification; gated norm/alpha/cache remain off; then cache reuse
+  Window I. Next: codex inter-layer work (11.35 ms target; 291 us/layer
+  down→next routing IDs); gated norm/alpha/cache remain off; then cache reuse
   left off, then
   bounded-GDN stack production decision after soak,
   then MoE ID
