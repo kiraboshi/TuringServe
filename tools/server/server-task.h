@@ -3,6 +3,8 @@
 #include "common.h"
 #include "llama.h"
 
+#include <exception>
+#include <functional>
 #include <string>
 #include <unordered_set>
 #include <list>
@@ -26,9 +28,11 @@ enum server_task_type {
     SERVER_TASK_TYPE_SLOT_ERASE,
     SERVER_TASK_TYPE_GET_LORA,
     SERVER_TASK_TYPE_SET_LORA,
+    SERVER_TASK_TYPE_IDLE_CALLBACK,
     SERVER_TASK_TYPE_SET_RESIDUAL_PROJ,
     SERVER_TASK_TYPE_ENSURE_MMPROJ,
     SERVER_TASK_TYPE_SET_IMAGE_TOKEN_LIMITS,
+    SERVER_TASK_TYPE_LAB_OP,
 };
 
 // TODO: change this to more generic "response_format" to replace the "format_response_*" in server-common
@@ -190,6 +194,9 @@ struct server_task {
     // used by SERVER_TASK_TYPE_SET_LORA
     std::map<int, float> set_lora; // mapping adapter ID -> scale
 
+    // In-process only. Never accepted from an HTTP request.
+    std::function<void(llama_context *)> idle_callback;
+
     // used by SERVER_TASK_TYPE_SET_RESIDUAL_PROJ
     struct residual_proj_action {
         std::string path;
@@ -203,6 +210,13 @@ struct server_task {
         int max_tokens = -1;
     };
     image_token_limits_action image_token_limits;
+
+    // used by SERVER_TASK_TYPE_LAB_OP
+    struct lab_action {
+        int32_t op = 0; // server_lab_op
+        json    payload;
+    };
+    lab_action lab;
 
     server_task() = default;
 
@@ -600,6 +614,12 @@ struct server_task_result_apply_lora : server_task_result {
     virtual json to_json() override;
 };
 
+struct server_task_result_idle_callback : server_task_result {
+    bool ran = false;
+    std::exception_ptr error;
+    json to_json() override { return json::object(); }
+};
+
 struct server_task_result_set_residual_proj : server_task_result {
     bool ok            = false;
     bool state_changed = false;
@@ -619,6 +639,15 @@ struct server_task_result_ensure_mmproj : server_task_result {
 struct server_task_result_set_image_token_limits : server_task_result {
     bool ok           = false;
     bool applied_live = false;
+
+    virtual json to_json() override;
+};
+
+struct server_task_result_lab : server_task_result {
+    bool        ok          = false;
+    int         http_status = 200;
+    std::string error_msg;
+    json        body;
 
     virtual json to_json() override;
 };

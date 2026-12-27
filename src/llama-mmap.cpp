@@ -755,6 +755,30 @@ bool llama_mmap::prefetch_range(void * data, size_t bytes) {
     return false;
 #endif
 }
+
+bool llama_mmap::prefetch_ranges(const uintptr_t * addrs, const size_t * sizes, size_t count) {
+#if _WIN32_WINNT >= 0x0602
+    if (!addrs || !sizes || count == 0) {
+        return true;
+    }
+    using fn = BOOL (WINAPI *)(HANDLE, ULONG_PTR, PWIN32_MEMORY_RANGE_ENTRY, ULONG);
+    static const auto prefetch = reinterpret_cast<fn>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "PrefetchVirtualMemory"));
+    if (!prefetch) {
+        return false;
+    }
+    std::vector<WIN32_MEMORY_RANGE_ENTRY> entries(count);
+    for (size_t i = 0; i < count; ++i) {
+        entries[i].VirtualAddress = reinterpret_cast<PVOID>(addrs[i]);
+        entries[i].NumberOfBytes  = sizes[i];
+    }
+    return prefetch(GetCurrentProcess(), (ULONG_PTR) count, entries.data(), 0) != FALSE;
+#else
+    GGML_UNUSED(addrs);
+    GGML_UNUSED(sizes);
+    GGML_UNUSED(count);
+    return false;
+#endif
+}
 #endif
 
 #if defined(_POSIX_MEMLOCK_RANGE) || defined(_WIN32)

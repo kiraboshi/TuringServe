@@ -58,6 +58,8 @@ add_library(llama
             llama-model-loader.cpp
             llama-model-saver.cpp
             llama-model.cpp
+            llama-neuron-lab.cpp
+            llama-neuron-lab.h
             llama-quant.cpp
             llama-qwen4-kv-streamer.cpp
             llama-qwen4-kv-streamer.h

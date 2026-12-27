@@ -14,23 +14,33 @@ The launcher also accepts `TURINGSERVE_MODEL` or a single absolute path in the i
 
 The defaults are port 1235, one inference slot, a 4096-token context, Flash Attention, full GPU offload, and reasoning off. Use `-Context`, `-Port`, `-GpuLayers`, `-Alias`, or `-Reasoning on` to override them. Reduce context or GPU layers if your model exceeds VRAM. The default model ID is its filename without the final extension.
 
-The listener accepts local IPv4 clients only. Other applications on this computer can access it without a key by default. The native executable supports `--api-key-file`. No model management UI, upstream proxy, or network listener for other devices is provided.
+The listener accepts local IPv4 clients only. When `webui/` is present, the
+server also serves the built-in TuringServe Web UI at `http://127.0.0.1:1235/`
+with streaming chat, Markdown/code rendering, live GPU VRAM and host RAM
+telemetry, sampling controls, and a `/tokenize` inspector (pass `-NoUi` or
+`--no-ui` to run headless). Other applications on this computer can access the
+API without a key by default; the native executable supports `--api-key-file`.
+No upstream proxy or network listener for other devices is provided.
 
 ### Qwen4 on an 8 GB Turing GPU
 
-For the two-shard Qwen4-35B-A3B UD-Q4_K_M quantization, put both original
-GGUF files in `models/Qwen4-35B-A3B-UD-Q4_K_M/` and run
-`.\scripts\serve-qwen4.ps1` from the project root. The model ID is
-`Qwen4-35B-A3B`. This launcher leaves the default model setting alone.
+For the two-shard Qwen4-35B-A3B `UD-Q2_K_XL` or `UD-Q4_K_M` quantizations, put
+both GGUF files in `models/Qwen4-35B-A3B-<QUANT>/` and run
+`.\scripts\serve-qwen4.ps1` from the project root (pass `-Quant UD-Q2_K_XL` or
+`-Quant UD-Q4_K_M` to pick explicitly). The model ID is `Qwen4-35B-A3B`. This
+launcher leaves the default model setting alone.
 
-The profile uses a 2,048-token context, six CPU threads and a 256-token
-microbatch. It places the first eight blocks' routed experts on the GPU and
-memory-maps the others on the CPU. This placement is specific to the tensor
-sizes in this quantization. Close GPU-heavy applications if VRAM is tight, or
-use `-CpuExpertLayers 35` to keep the first 35 blocks' experts on the CPU
-instead. The profile also accepts `-Port` and `-Context`. Longer contexts
-require additional memory. The first prompt can take longer while Windows
-reads expert weights from disk.
+The profile uses a 2,048-token context, `q8_0` KV cache, up to 12 CPU threads,
+and a 512-token microbatch, keeping `token_embd.weight` on CPU to stay cleanly
+inside 8 GB WDDM VRAM. On `UD-Q2_K_XL`, it pins 13 expert blocks (`blk.0..12`)
+on CUDA with pinned PCIe op-offload streaming enabled by default. On `UD-Q4_K_M`,
+it pins 8 expert blocks (`blk.0..7`) with `--no-op-offload` by default (pass
+`-LongPrefill` to enable pinned PCIe streaming for 512–1024+ token prompts).
+Pass `-Mtp` to enable inline Qwen4 `blk.40.nextn` speculative decoding on GPU,
+or `-CpuExpertLayers` if VRAM is tight. The profile also accepts `-Port`,
+`-Context`, `-Threads`, `-Quant`, and `-ExpertCacheMB`. Longer contexts require
+additional memory. The first prompt can take longer while Windows reads expert
+weights from disk.
 
 ## Connect a client
 

@@ -6,6 +6,7 @@ add_executable(turing-serve
     ${http}/server-common.cpp
     ${http}/server-context.cpp
     ${http}/server-http.cpp
+    ${http}/server-lab.cpp
     ${http}/server-queue.cpp
     ${http}/server-task.cpp
     ${http}/server-tools.cpp

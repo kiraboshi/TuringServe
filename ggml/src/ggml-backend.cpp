@@ -1175,6 +1175,21 @@ static void ggml_backend_sched_print_assignments(ggml_backend_sched_t sched, str
     }
 }
 
+static bool ggml_sched_direct_host_mmid(
+        const struct ggml_tensor * node, int src_idx, const struct ggml_tensor * src, ggml_backend_t dst_backend) {
+    if (node->op != GGML_OP_MUL_MAT_ID || src_idx != 0 || src == NULL || src->buffer == NULL) {
+        return false;
+    }
+    if (src->buffer->usage != GGML_BACKEND_BUFFER_USAGE_WEIGHTS || !ggml_backend_buffer_is_host(src->buffer)) {
+        return false;
+    }
+    const char * env = getenv("TURINGSERVE_EXPERT_CACHE_MB");
+    if (env == NULL || env[0] == '\0' || (env[0] == '0' && env[1] == '\0')) {
+        return false;
+    }
+    return dst_backend != NULL && strncmp(ggml_backend_name(dst_backend), "CUDA", 4) == 0;
+}
+
 static bool ggml_backend_sched_buffer_supported(ggml_backend_sched_t sched, struct ggml_tensor * t, int backend_id) {
     ggml_backend_buffer_t buf = t->view_src ? t->view_src->buffer : t->buffer;
     ggml_backend_buffer_type_t buft = NULL;
@@ -1473,6 +1488,9 @@ void ggml_backend_sched_split_graph(ggml_backend_sched_t sched, struct ggml_cgra
                     // check if a weight is on a different and incompatible backend
                     // by starting a new split, the memory of the previously offloaded weights can be reused
                     if (src->buffer != NULL && src->buffer->usage == GGML_BACKEND_BUFFER_USAGE_WEIGHTS) {
+                        if (ggml_sched_direct_host_mmid(node, j, src, sched->backends[cur_backend_id])) {
+                            continue;
+                        }
                         int src_backend_id = tensor_backend_id(src);
                         if (src_backend_id != cur_backend_id && !ggml_backend_sched_buffer_supported(sched, src, cur_backend_id)) {
                             need_new_split = true;
@@ -1542,7 +1560,9 @@ void ggml_backend_sched_split_graph(ggml_backend_sched_t sched, struct ggml_cgra
                     }
                 }
 
-                if (src_backend_id != cur_backend_id && !ggml_backend_sched_buffer_supported(sched, src, cur_backend_id)) {
+                if (src_backend_id != cur_backend_id &&
+                    !ggml_backend_sched_buffer_supported(sched, src, cur_backend_id) &&
+                    !ggml_sched_direct_host_mmid(node, j, src, sched->backends[cur_backend_id])) {
                     // create a copy of the input in the split's backend
                     if (tensor_id_copy(src_id, cur_backend_id, 0) == NULL) {
                         ggml_backend_t backend = sched->backends[cur_backend_id];
@@ -1900,29 +1920,41 @@ static enum ggml_status ggml_backend_sched_compute_splits(ggml_backend_sched_t s
                             expert_size_copy + padding_end);
                     };
 
-                    int id = 0;
-                    while (!ggml_bitset_get(used_ids.data(), id)) {
-                        id++;
-                    }
-                    int32_t first_id = id;
-                    int32_t last_id = first_id;
-
-                    for (++id; id < n_expert; ++id) {
-                        if (!ggml_bitset_get(used_ids.data(), id)) {
-                            continue;
+                    // Coalesce into one contiguous transfer when >= 75% of experts are used to avoid
+                    // fragmented WDDM copy overhead; otherwise group consecutive used experts.
+                    int32_t n_used_experts = 0;
+                    for (int32_t e = 0; e < n_expert; ++e) {
+                        if (ggml_bitset_get(used_ids.data(), e)) {
+                            ++n_used_experts;
                         }
+                    }
+                    if (n_used_experts * 4 >= n_expert * 3) {
+                        ggml_backend_tensor_set_async(split_backend, input_cpy, input->data, 0, (size_t) n_expert * expert_size);
+                    } else {
+                        int id = 0;
+                        while (!ggml_bitset_get(used_ids.data(), id)) {
+                            id++;
+                        }
+                        int32_t first_id = id;
+                        int32_t last_id = first_id;
 
-                        if (id == last_id + 1) {
+                        for (++id; id < n_expert; ++id) {
+                            if (!ggml_bitset_get(used_ids.data(), id)) {
+                                continue;
+                            }
+
+                            if (id == last_id + 1) {
+                                last_id = id;
+                                continue;
+                            }
+
+                            copy_experts(first_id, last_id);
+
+                            first_id = id;
                             last_id = id;
-                            continue;
                         }
-
                         copy_experts(first_id, last_id);
-
-                        first_id = id;
-                        last_id = id;
                     }
-                    copy_experts(first_id, last_id);
                 } else {
                     // try async copy, but if not possible, we can still use a sync copy without synchronizing the dst backend, since we handle the synchronization here with multiple copies and events
                     // TODO: add public function to facilitate this, since applications do not have direct access to the backend interface

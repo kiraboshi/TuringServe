@@ -53,7 +53,11 @@ inline FILE * ggml_q4_split_timing_file() {
         }
         FILE * f = std::fopen(ggml_q4_split_timing_path(), "w");
         if (f != nullptr) {
+#if defined(_WIN32)
+            std::setvbuf(f, nullptr, _IONBF, 0);
+#else
             std::setvbuf(f, nullptr, _IOLBF, 0);
+#endif
         }
         return f;
     }();

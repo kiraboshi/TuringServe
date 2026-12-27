@@ -2,6 +2,7 @@
 
 #include "ggml.h"
 #include "ggml-backend.h"
+#include "llama.h"
 
 #include <atomic>
 #include <cstddef>
@@ -25,14 +26,32 @@ struct llama_residual_proj_layer {
     bool                      ffn_shared = false; // true when ffn_moe & ffn_shexp share identical (B, strength)
 };
 
+// In-memory specification for live directional ablation / steering via Neuron Lab HTTP API.
+struct llama_residual_proj_spec_entry {
+    int32_t            layer          = 0;
+    int32_t            sublayer       = 2;    // 0 = attn, 1 = ffn, 2 = both
+    float              strength       = 1.0f;
+    int32_t            rank           = 0;
+    std::vector<float> basis_row_major;       // [rank, n_embd] (rank vectors of length n_embd)
+    bool               orthonormalize = true; // modified Gram-Schmidt to enforce B^T B = I
+};
+
+struct llama_residual_proj_layer_info {
+    int32_t layer         = 0;
+    int32_t attn_rank     = 0;
+    float   attn_strength = 0.0f;
+    int32_t ffn_rank      = 0;
+    float   ffn_strength  = 0.0f;
+};
+
 // Runtime low-rank residual projection:
 //   y' = y - (strength * scale) * B @ (B^T @ y)
 // Equivalent to offline output-dimension weight edit W' = (I - s B B^T) W
 // without modifying quantized weights or touching MoE slot banks.
 class llama_residual_proj {
 public:
-    llama_residual_proj();
-    ~llama_residual_proj();
+    LLAMA_API llama_residual_proj();
+    LLAMA_API ~llama_residual_proj();
 
     llama_residual_proj(const llama_residual_proj &) = delete;
     llama_residual_proj & operator=(const llama_residual_proj &) = delete;
@@ -43,11 +62,20 @@ public:
     //   <prefix>.layers.<L>.<sublayer>.s  (shape [1] or [], F32/F16/BF16; defaults to 1.0 if omitted)
     // where <sublayer> matches attention output projection or FFN down projection.
     // Throws std::runtime_error on I/O, format, or shape mismatch errors.
-    bool load_safetensors(
+    LLAMA_API bool load_safetensors(
             const std::string & path,
             int32_t             n_layer,
             int32_t             n_embd,
             float               scale,
+            const std::function<ggml_backend_buffer_type_t(int32_t)> & select_buft);
+
+    // Load per-layer projection bases directly from in-memory direction vectors
+    // (enables live directional ablation & steering over HTTP without disk I/O).
+    LLAMA_API bool load_from_specs(
+            const std::vector<llama_residual_proj_spec_entry> & entries,
+            int32_t                                             n_layer,
+            int32_t                                             n_embd,
+            float                                               scale,
             const std::function<ggml_backend_buffer_type_t(int32_t)> & select_buft);
 
     bool  is_active() const { return active_ && scale_.load(std::memory_order_acquire) != 0.0f; }
@@ -58,8 +86,9 @@ public:
     int32_t max_rank() const        { return max_rank_; }
     int32_t n_unique_pairs() const  { return n_unique_pairs_; }
     size_t  total_bytes() const     { return total_bytes_; }
+    LLAMA_API std::vector<llama_residual_proj_layer_info> layer_summary() const;
 
-    const llama_residual_proj_layer * layer(int32_t il) const;
+    LLAMA_API const llama_residual_proj_layer * layer(int32_t il) const;
 
     // Apply projection to a [n_embd, T] F32 activation tensor using pure ggml ops:
     //   proj  = ggml_mul_mat(ctx0, entry.B, cur)             -> [k, T]
@@ -67,9 +96,9 @@ public:
     //   delta = ggml_mul_mat(ctx0, entry.B_t, proj)          -> [n_embd, T]
     //   cur   = ggml_add(ctx0, cur, delta)                   -> [n_embd, T]
     // Returns cur unchanged when inactive, scale == 0.0, or layer/sublayer has no entry.
-    struct ggml_tensor * apply_attn(struct ggml_context * ctx0, struct ggml_tensor * cur, int32_t il, float scale) const;
-    struct ggml_tensor * apply_ffn(struct ggml_context * ctx0, struct ggml_tensor * cur, int32_t il, float scale) const;
-    struct ggml_tensor * apply_entry(
+    LLAMA_API struct ggml_tensor * apply_attn(struct ggml_context * ctx0, struct ggml_tensor * cur, int32_t il, float scale) const;
+    LLAMA_API struct ggml_tensor * apply_ffn(struct ggml_context * ctx0, struct ggml_tensor * cur, int32_t il, float scale) const;
+    LLAMA_API struct ggml_tensor * apply_entry(
             struct ggml_context * ctx0,
             struct ggml_tensor * cur,
             const llama_residual_proj_entry & entry,

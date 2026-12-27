@@ -6,6 +6,9 @@
 #include "q4-rs-dump.h"
 #include "q4-rs-ring.h"
 #include "qwen4-ple-prefetch.h"
+#if defined(_WIN32)
+#include "llama-mmap.h"
+#endif
 
 #include <algorithm>
 #include <array>
@@ -139,8 +142,11 @@ void llama_model_qwen4exp::load_arch_tensors(llama_model_loader & ml) {
     const int n_main = n_layer - hparams.nextn_predict_layers;
     const bool mtp_only = (hparams.nextn_predict_layers > 0) &&
         !ml.get_tensor_meta(tn(LLM_TENSOR_HC_ATTN_NORM, "weight", 0).str().c_str());
+    const char * load_mtp_env = std::getenv("LLAMA_QWEN4_LOAD_MTP");
+    const bool load_mtp = mtp_only || (hparams.nextn_predict_layers > 0 &&
+        load_mtp_env != nullptr && load_mtp_env[0] != '\0' && load_mtp_env[0] != '0');
     const int trunk_flags = mtp_only ? TENSOR_NOT_REQUIRED : 0;
-    const int mtp_flags   = mtp_only ? 0 : TENSOR_SKIP;
+    const int mtp_flags   = load_mtp ? 0 : TENSOR_SKIP;
 
     tok_embd = create_tensor(tn(LLM_TENSOR_TOKEN_EMBD, "weight"), { n_embd, n_vocab }, 0);
 
@@ -510,6 +516,15 @@ llama_model_qwen4exp::graph::graph(const llama_model & model, const llm_graph_pa
         } else {
             cur = build_layer_attn(inp->get_attn(), mctx_hyb, cur, inp_pos, sections, il);
         }
+        if (neuron_lab) {
+            cur = neuron_lab->apply_site(ctx0, cur, il, LLAMA_LAB_SITE_ATTN_OUT);
+        }
+        if (neuron_probe && neuron_probe->enabled && neuron_probe->capture_attn_out &&
+            neuron_probe->wants_layer(il, (int32_t) n_main) &&
+            (size_t) il < res->t_lab_attn_out.size()) {
+            res->t_lab_attn_out[(size_t) il] = cur;
+            ggml_build_forward_expand(gf, cur);
+        }
         if (params.residual_proj && params.residual_proj_scale != 0.0f) {
             cur = params.residual_proj->apply_attn(ctx0, cur, il, params.residual_proj_scale);
         }
@@ -527,6 +542,10 @@ llama_model_qwen4exp::graph::graph(const llama_model & model, const llm_graph_pa
 
         res_hc = build_hc_combine(res_hc, cur, inject, il);
 
+        if (neuron_lab) {
+            res_hc = neuron_lab->apply_site(ctx0, res_hc, il, LLAMA_LAB_SITE_RESIDUAL_POST_ATTN);
+        }
+
         cur = build_hc_mix(res_hc,
                 model.layers[il].hc_ffn_norm,
                 model.layers[il].hc_ffn_down,
@@ -542,6 +561,17 @@ llama_model_qwen4exp::graph::graph(const llama_model & model, const llm_graph_pa
         cb(cur, "ffn_out", il);
 
         res_hc = build_hc_combine(res_hc, cur, inject, il);
+
+        if (neuron_lab) {
+            res_hc = neuron_lab->apply_site(ctx0, res_hc, il, LLAMA_LAB_SITE_RESIDUAL_POST_FFN);
+        }
+        if (neuron_probe && neuron_probe->enabled &&
+            (neuron_probe->capture_residual || neuron_probe->logit_lens_top_k > 0) &&
+            neuron_probe->wants_layer(il, (int32_t) n_main) &&
+            (size_t) il < res->t_lab_residual.size()) {
+            res->t_lab_residual[(size_t) il] = hc_stream_mean(ctx0, res_hc);
+            ggml_build_forward_expand(gf, res->t_lab_residual[(size_t) il]);
+        }
 
         // "l_last" is the layer output name that build_cvec and imatrix look for
         cb(res_hc, "l_last", il);
@@ -2445,6 +2475,9 @@ ggml_tensor * llama_model_qwen4exp::graph::build_layer_attn_linear(
 
     gate = ggml_reshape_4d(ctx0, gate, 1, num_v_heads, n_seq_tokens, n_seqs);
 
+    if (!ggml_is_contiguous(beta)) {
+        beta = ggml_cont(ctx0, beta);
+    }
     beta = ggml_sigmoid(ctx0, beta);
     cb(beta, "beta_sigmoid", il);
 
@@ -2727,6 +2760,41 @@ static void ple_prefetch_rows(
                 __func__, calls, idx.size(), plan.n_pages, plan.n_spans,
                 total_rows, total_pages, total_advice);
     }
+}
+#elif defined(_WIN32)
+static void ple_prefetch_rows(
+        const ggml_tensor * table,
+        const std::vector<int32_t> & idx,
+        q4_ple_madvise_pool * = nullptr,
+        bool = false,
+        bool enabled = true) {
+    if (!enabled || table == nullptr || table->data == nullptr || idx.empty()) {
+        return;
+    }
+    const size_t row_bytes   = ggml_row_size(table->type, table->ne[0]);
+    const size_t row_stride  = table->nb[1] != 0 ? table->nb[1] : row_bytes;
+    const size_t table_bytes = ggml_nbytes(table);
+    if (row_bytes == 0 || row_stride == 0 || table_bytes == 0) {
+        return;
+    }
+    const size_t page = 4096;
+    const size_t cap = std::min<size_t>(idx.size() * 2 + 16, 65536);
+    std::vector<uintptr_t> pages(cap);
+    std::vector<q4_ple_prefetch_span> spans(cap);
+    const q4_ple_prefetch_plan plan = q4_ple_prefetch_compute(
+            reinterpret_cast<uintptr_t>(table->data), table_bytes,
+            row_bytes, row_stride, idx.data(), idx.size(), page,
+            pages.data(), pages.size(), spans.data(), spans.size());
+    if (plan.n_spans == 0) {
+        return;
+    }
+    std::vector<uintptr_t> addrs(plan.n_spans);
+    std::vector<size_t>    sizes(plan.n_spans);
+    for (size_t i = 0; i < plan.n_spans; ++i) {
+        addrs[i] = spans[i].begin;
+        sizes[i] = spans[i].bytes;
+    }
+    (void) llama_mmap::prefetch_ranges(addrs.data(), sizes.data(), plan.n_spans);
 }
 #else
 static void ple_prefetch_rows(const ggml_tensor *, const std::vector<int32_t> &, q4_ple_madvise_pool * = nullptr, bool = false, bool = true) {}

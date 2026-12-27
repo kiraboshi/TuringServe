@@ -4011,6 +4011,51 @@ struct test_delta_product : public test_gated_delta_net {
     }
 };
 
+// GGML_OP_DSV4_HC_PRE
+struct test_dsv4_hc_pre : public test_case {
+    const int64_t D;
+    const int64_t T;
+    const float   scale;
+    const bool    gated;
+
+    std::string vars() override {
+        return VARS_TO_STR4(D, T, scale, gated);
+    }
+
+    test_dsv4_hc_pre(int64_t D = 64, int64_t T = 1, float scale = 1.0f, bool gated = false)
+        : D(D), T(T), scale(scale), gated(gated) {}
+
+    ggml_tensor * build_graph(ggml_context * ctx) override {
+        ggml_tensor * x = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, D, 4, T);
+        ggml_tensor * w = gated
+            ? ggml_new_tensor_3d(ctx, GGML_TYPE_F32, D, 4, T)
+            : ggml_new_tensor_2d(ctx, GGML_TYPE_F32, 4, T);
+        return ggml_dsv4_hc_pre(ctx, x, w, scale, gated);
+    }
+};
+
+// GGML_OP_DSV4_HC_POST
+struct test_dsv4_hc_post : public test_case {
+    const int64_t D;
+    const int64_t T;
+    const bool    has_comb;
+
+    std::string vars() override {
+        return VARS_TO_STR3(D, T, has_comb);
+    }
+
+    test_dsv4_hc_post(int64_t D = 64, int64_t T = 1, bool has_comb = false)
+        : D(D), T(T), has_comb(has_comb) {}
+
+    ggml_tensor * build_graph(ggml_context * ctx) override {
+        ggml_tensor * x = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, D, T);
+        ggml_tensor * r = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, D, 4, T);
+        ggml_tensor * p = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, 4, T);
+        ggml_tensor * c = has_comb ? ggml_new_tensor_3d(ctx, GGML_TYPE_F32, 4, 4, T) : nullptr;
+        return ggml_dsv4_hc_post(ctx, x, r, p, c);
+    }
+};
+
 // GGML_OP_GATED_LINEAR_ATTN
 struct test_gla : public test_case {
     const ggml_type type;
@@ -9395,6 +9440,16 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
     // overflow: n_tokens > K — only the last K snapshots kept.
     test_cases.emplace_back(new test_gated_delta_net(GGML_TYPE_F32, 4, 32,   8, 1, 1, false, false, /*K=*/3));
     test_cases.emplace_back(new test_gated_delta_net(GGML_TYPE_F32, 4, 64,  16, 2, 1, false, false, /*K=*/4));
+
+    // DSV4_HC_PRE & DSV4_HC_POST (Qwen4 hyper-connections)
+    for (int64_t D : { 64, 131, 2048 }) {
+        for (int64_t T : { 1, 4, 17 }) {
+            test_cases.emplace_back(new test_dsv4_hc_pre(D, T, 0.5f, false));
+            test_cases.emplace_back(new test_dsv4_hc_pre(D, T, 0.5f, true));
+            test_cases.emplace_back(new test_dsv4_hc_post(D, T, false));
+            test_cases.emplace_back(new test_dsv4_hc_post(D, T, true));
+        }
+    }
 
 #if 0
     // these tests are disabled to save execution time, sbut they can be handy for debugging

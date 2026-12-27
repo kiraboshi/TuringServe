@@ -5,7 +5,8 @@ param(
     [ValidateRange(128,262144)][int]$Context = 4096,
     [ValidateRange(0,999)][int]$GpuLayers = 999,
     [ValidateSet('on','off','auto')][string]$Reasoning = 'off',
-    [string]$Alias
+    [string]$Alias,
+    [switch]$NoUi
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -21,5 +22,12 @@ if (!$Model -or !(Test-Path -LiteralPath $Model -PathType Leaf)) {
 $Model = (Resolve-Path -LiteralPath $Model).Path
 if (!$Alias) { $Alias = [IO.Path]::GetFileNameWithoutExtension($Model) }
 $env:Path = "$bin;$env:ProgramFiles\NVIDIA GPU Computing Toolkit\CUDA\v12.4\bin;$env:Path"
-& $exe -m $Model --host 127.0.0.1 --port $Port --alias $Alias -c $Context -ngl $GpuLayers -fa on --jinja --reasoning $Reasoning --metrics
+$uiArgs = @()
+$webui = Join-Path $root 'webui'
+if ($NoUi) {
+    $uiArgs += '--no-ui'
+} elseif (Test-Path -LiteralPath (Join-Path $webui 'index.html') -PathType Leaf) {
+    $uiArgs += @('--path', $webui)
+}
+& $exe -m $Model --host 127.0.0.1 --port $Port --alias $Alias -c $Context -ngl $GpuLayers -fa on --jinja --reasoning $Reasoning --metrics @uiArgs
 if ($LASTEXITCODE) { throw "TuringServe exited with code $LASTEXITCODE." }

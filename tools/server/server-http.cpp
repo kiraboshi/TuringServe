@@ -319,6 +319,10 @@ bool server_http_context::init(const common_params & params, bool loopback_only,
             "/index.html",
             "/bundle.js",
             "/bundle.css",
+            "/styles.css",
+            "/app.js",
+            "/lab.js",
+            "/favicon.svg",
         };
 
         // If API key is not set, skip validation
@@ -327,7 +331,7 @@ bool server_http_context::init(const common_params & params, bool loopback_only,
         }
 
         // If path is public or static file, skip validation
-        if (embedded ? req.path == "/health" : public_endpoints.find(req.path) != public_endpoints.end()) {
+        if (public_endpoints.find(req.path) != public_endpoints.end()) {
             return true;
         }
 
