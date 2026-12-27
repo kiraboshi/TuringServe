@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 06:14 AEDT (lead).
+Last updated: 2026-12-28 06:18 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ, BA, BB and BC; production 1236 is active at PROJECT=0 (PID 559247 at 06:09),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ, BA, BB, BC and BD; production 1236 is active at PROJECT=0 (PID 560455 at 06:14),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -315,7 +315,11 @@ records the tradeoff.
   identical texts over 2,744 tokens, ARC 26/32, GSM 29/32, 77,720 updates,
   peaks 93/78.5 C with cooling pauses, no throttling); production restored
   PROJECT=0 PID 559247, voice active, timer/lock clear. BD matched 150 vs 100
-  us routing pauses next, ETA ~19:15 UTC.
+  us routing pauses next, ETA ~19:15 UTC. Window BD closed 19:14 UTC: matched
+  150 vs 100 us pause gave 46.088 -> 46.601 decode (+1.11%), wall 43.025 ->
+  43.460 s, server CPU 11.65 -> 11.76 s, peaks CPU/GPU 85/78.34 -> 86/79.22 C,
+  hashes/cache exact, no throttle (provisional); production restored PROJECT=0
+  PID 560455, voice active, timer/lock clear; reverse next.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -804,13 +808,17 @@ records the tradeoff.
   T3 prompt 767; production restored PID 556514. Window BC closed 19:09 UTC:
   conv4-v1 frozen quality PASS: 64/64 identical texts over 2,744 tokens, ARC
   26/32, GSM 29/32, 77,720 updates, peaks 93/78.5 C with cooling pauses, no
-  throttling; production restored PID 559247.
+  throttling; production restored PID 559247. Window BD closed 19:14 UTC:
+  matched 150 vs 100 us pause gave 46.088 -> 46.601 decode (+1.11%), wall
+  43.025 -> 43.460 s, server CPU 11.65 -> 11.76 s, peaks CPU/GPU 85/78.34 ->
+  86/79.22 C, hashes/cache exact, no throttle (provisional); production
+  restored PID 560455.
   Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: BD matched 150 vs 100 us routing pauses on conv4-v1; gated
+  Window I. Next: BD reverse of 150 vs 100 us routing pauses; gated
   norm/alpha/cache remain off;
   then cache reuse
   left off, then

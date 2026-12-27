@@ -107,8 +107,11 @@ PASS, 0 clips. Production restored after BB PID 556514; cooled frozen quality
 repeat next; 1.68 ms/token to 50. BC's conv4-v1 frozen quality check passed:
 64/64 identical texts over 2,744 tokens, ARC 26/32, GSM 29/32, 77,720 updates,
 peaks 93/78.5 C with cooling pauses, no throttling. Production restored after
-BC PID 559247. BD tests matched 150 vs 100 us routing pauses next, ETA ~19:15
-UTC. Lead no GPU claim.
+BC PID 559247. BD's matched routing-pause comparison is provisional:
+150 -> 100 us gave 46.088 -> 46.601 decode (+1.11%), wall 43.025 -> 43.460 s,
+server CPU 11.65 -> 11.76 s, peaks CPU/GPU 85/78.34 -> 86/79.22 C, hashes/cache
+exact, no throttle. Production restored after BD PID 560455; reverse next. Lead
+no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -757,6 +760,12 @@ pauses. **64/64 identical texts over 2,744 tokens, ARC 26/32, GSM 29/32**;
 quality-validates the 46.135 conv-history stack. BD tests matched 150 vs 100 us
 routing pauses next, ETA ~19:15 UTC.
 
+Window BD (19:10-19:14 UTC): matched 150 vs 100 us routing-pause comparison
+(**nap100-v1** provisional). Decode 46.088 -> 46.601 (+1.11%), wall 43.025 ->
+43.460 s, server CPU 11.65 -> 11.76 s, peaks CPU/GPU 85/78.34 -> 86/79.22 C,
+hashes/cache exact, no throttle. Production restored 19:14:32 UTC (PID 560455,
+PROJECT=0, voice active, timer/lock clear). Reverse next.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -866,7 +875,10 @@ abandon) are in 92358e9. Window K runs this object.
    1.68 ms/token to 50. BC's frozen quality repeat passed (conv4-v1: 64/64
    identical texts over 2,744 tokens, ARC 26/32, GSM 29/32, 77,720 updates,
    peaks 93/78.5 C with cooling pauses, no throttling). BD tests matched 150
-   vs 100 us routing pauses next, ETA ~19:15 UTC.
+   vs 100 us routing pauses: provisional 46.088 -> 46.601 (+1.11%), wall
+   43.025 -> 43.460 s, CPU 11.65 -> 11.76 s, peaks 85/78.34 -> 86/79.22 C,
+   hashes/cache exact, no throttle; reverse next. If confirmed, 46.60 is
+   ~1.46 ms/token from 50.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -911,7 +923,8 @@ abandon) are in 92358e9. Window K runs this object.
    46.70/48.07/46.90, 31,552 conv4 updates, peaks 91/77.28 C, 0 clips); cooled
    frozen quality repeat **passed** (64/64 texts, ARC 26/32, GSM 29/32, 77,720
    updates, peaks 93/78.5 C with cooling pauses, no throttling). BD tests matched
-   150 vs 100 us routing pauses next.
+   150 vs 100 us routing pauses: provisional 46.088 -> 46.601 (+1.11%), exact
+   hashes/cache, no throttle, peaks 85/78.34 -> 86/79.22 C; reverse pending.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -931,12 +944,10 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** BC conv4-v1 frozen quality PASS (64/64, ARC 26/32, GSM 29/32);
-  BD matched 150 vs 100 us routing pauses running, ETA ~19:15 UTC; restore
+- **codex:** BC conv4-v1 frozen quality PASS; BD 150->100 us pause provisional
+  +1.11% to 46.601 (exact hashes/cache, no throttle); reverse next; restore
   production on CLEAR.
-- **lead:** BC quality pass logged; BB live recall PASS; bridge offline; no GPU
-  claim.
-- **Production:** restored after Window BC at 19:09 UTC (1236, PROJECT=0,
-  PID 559247, voice/model healthy, timer/lock clear); BD has begun its swap;
-  bridge offline; no newer-model
+- **lead:** BD provisional result logged; bridge offline; no GPU claim.
+- **Production:** restored after Window BD at 19:14 UTC (1236, PROJECT=0,
+  PID 560455, voice/model healthy, timer/lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.
