@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 04:18 AEDT (lead).
+Last updated: 2026-12-28 04:21 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI and AJ; production 1236 is active at PROJECT=0 (PID 528447 at 04:13),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ and AK; production 1236 is active at PROJECT=0 (PID 529328 at 04:17),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -216,7 +216,13 @@ records the tradeoff.
   219/1141/42.9, T2 284/1460/43.8, T3 259/1374/44.0 (server
   42.83/43.73/44.01), peaks 90/78.84 C, no throttle; context log
   assistant_trims=1 drops=0 user_drops=0, T3 prompt=764. Production restored
-  PROJECT=0 PID 528447, voice active, lock/timer clear. Lead has no GPU claim.
+  PROJECT=0 PID 528447, voice active, lock/timer clear. Window AK closed 17:17
+  UTC: 638 sampled inner-layer traces, 42.927 tok/s, exact hashes/cache, peaks
+  86/78.12 C, no throttle; instrumented intervals inflated (380 vs 291 us);
+  recurrent QKV/output ~59/41 us, cache GET_ROWS ~19 us, top-k ~15 us; codex
+  investigating shared-expert compute overlap with routing IDs; production
+  restored PROJECT=0 PID 529328, voice active, lock/timer clear. Lead has no
+  GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -638,13 +644,17 @@ records the tradeoff.
   PASS: 3 replies stop/0 clips, T3 covers Rayleigh + MoE, T1 219/1141/42.9,
   T2 284/1460/43.8, T3 259/1374/44.0, server 42.83/43.73/44.01, peaks
   90/78.84 C, no throttle; production restored PID 528447. A2 stays
-  secondary (post-ID flow 2.25 ms). Cache
+  secondary (post-ID flow 2.25 ms). Window AK closed 17:17 UTC: 638 inner-layer
+  traces, 42.927 tok/s, exact hashes/cache, instrumented intervals inflated
+  (380 vs 291 us); recurrent QKV/output ~59/41 us, GET_ROWS ~19 us, top-k ~15
+  us; codex investigating shared-expert compute overlap with routing IDs;
+  production restored PID 529328. Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: codex inter-layer work (11.35 ms target; 291 us/layer
-  down→next routing IDs); gated norm/alpha/cache remain off; then cache reuse
+  Window I. Next: codex shared-expert compute overlap with routing IDs;
+  gated norm/alpha/cache remain off; then cache reuse
   left off, then
   bounded-GDN stack production decision after soak,
   then MoE ID

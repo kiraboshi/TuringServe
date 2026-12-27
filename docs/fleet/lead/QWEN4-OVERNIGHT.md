@@ -39,8 +39,11 @@ response texts identical to the frozen reference, unchanged predictions on
 invalid), 107,264 fusions, peaks 91/80.34 C, no throttle. AJ's context-preserving
 live trial passed: all 3 replies finish=stop, 0 clips, T3 recalled both Rayleigh
 scattering and MoE expert loading; profile off/on 42.897/42.698, 3,492 samples
-map the 291 us/layer down->next-ID gap. Production restored after AJ PID 528447.
-Lead no GPU claim.
+map the 291 us/layer down->next-ID gap. AK's 638 sampled inner-layer traces:
+42.927 tok/s, exact hashes/cache, peaks 86/78.12 C; recurrent QKV/output
+~59/41 us, cache GET_ROWS 19 us, top-k 15 us; codex investigates shared-expert
+compute overlap with routing IDs. Production restored after AK PID 529328. Lead
+no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -544,6 +547,13 @@ loading under limited GPU memory; context log `assistant_trims=1
 assistant_drops=0 user_drops=0 estimate=1182/1182`, T3 prompt=764. Production
 restored 17:13:30 UTC (PID 528447, PROJECT=0, voice active, lock/timer clear).
 
+Window AK (17:15-17:17 UTC): 638 sampled inner-layer traces on the router stack,
+42.927 tok/s, exact hashes/cache, peaks 86/78.12 C, no throttle. Detailed
+intervals are inflated by instrumentation (380 vs 291 µs); recurrent QKV/output
+~59/41 µs, cache GET_ROWS ~19 µs, top-k ~15 µs. Codex investigates shared-expert
+compute overlap with routing IDs. Production restored 17:17 UTC (PID 529328,
+PROJECT=0, voice active, lock/timer clear).
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -613,8 +623,11 @@ abandon) are in 92358e9. Window K runs this object.
    GSM 29/32. AJ profile points at the 291 µs/layer down→next-routing-ID gap
    (plus ID→gate 46, gate/up staging 68, paired projection 60, activation/down
    wait 18, down projection 54); 11.35 ms inter-layer work. Lead holds for
-   handoffs / CPU analysis; no GPU. AG's narrowed gated-norm (2894f4c1) was
-   exact but neutral (-0.08%), off.
+   handoffs / CPU analysis; no GPU. AK's 638 inner-layer traces show
+   instrumentation inflated intervals (380 vs 291 µs); recurrent QKV/output
+   ~59/41 µs, cache GET_ROWS 19 µs, top-k 15 µs; next is shared-expert compute
+   overlap with routing IDs. AG's narrowed gated-norm (2894f4c1) was exact but
+   neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
    misses; static 3600 MiB grid saves only 0.30%. AA cut misses 7.59% and was
    tentative +0.65%; AB held-out cut misses 4.05%, speed +0.49%, one prompt
@@ -650,10 +663,10 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** AJ closed, router stack profiled; next inter-layer work (11.35 ms
-  target: down→next routing IDs 291 µs/layer etc.); restore production on CLEAR.
+- **codex:** AK closed, router stack inner-layer sampled; investigating
+  shared-expert compute overlap with routing IDs; restore production on CLEAR.
 - **lead:** context-preserving bridge policy live-validated (T3 both-topic
   recall; opt-in default off); bridge offline; no GPU claim; await handoff.
-- **Production:** restored after Window AJ at 17:13 UTC (1236, PROJECT=0,
-  PID 528447, voice/model healthy, lock clear); bridge offline; no newer-model
+- **Production:** restored after Window AK at 17:17 UTC (1236, PROJECT=0,
+  PID 529328, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.
