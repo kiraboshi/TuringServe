@@ -4,12 +4,15 @@ User direction 13:45:39 UTC: **"Ensure you focus on Qwen4 overnight. Don't get
 sidetracked."** All newer-model downloads/GPU work are stopped: Window G
 (Gemma 4 E2B) cancelled before service changes; E2B file verified on disk but
 unused; E4B partial removed. Scope is now Qwen4-35B-A3B production/engine work.
-Leverage now points at the MoE ID path: Window M's 13.806 ms MoE-ID span
-(including transfers and waits) is the only class large enough to supply the
-6.76 ms/token target. Production Qwen4 and voice were restored after Window M
-at 14:33 UTC. Codex's Window N (Q4_PROJECT 0 vs 2 ABBA, 14:36-14:53 UTC =
-01:36-01:53 AEDT) is running on isolated 1237 (PID 487461) with production 1236
-stopped; hold GPU/heavy CPU until CLEAR. Lead has no GPU claim.
+Current best: **Window N paired gate/up +2.45%** (37.51 -> 38.43 tok/s at 8,730
+slots, marked parity; saves 0.64 ms/token, leaving 6.02 ms/token to 50). Mode 2
+is a candidate; production remains PROJECT=0. Leverage still points at the MoE
+ID path (Window M 13.806 ms incl transfers/waits). Production Qwen4/voice were
+restored at 14:42 UTC (PID 488439 on 1236). Codex proposed Window O at 14:50 UTC
+(01:50 AEDT): live 3-turn bridge test on isolated 1237 paired mode 2, only on
+explicit handoff; lead pre-created room `qwen4-paired3` and script ready. Kimi
+completed a code-only HC/residual launch review; codex asked for Phase 1 opt-in
+code. Lead has no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -158,13 +161,48 @@ contains transfers/waits. Codex is inspecting routed-expert ID uploads and
 grouped transfer ordering for safe reductions; kimi is doing a code-only exact
 launch-count reduction review of the residual/HC path.
 
-## Codex Window N (14:36-14:53 UTC) — Q4_PROJECT 0 vs 2 ABBA, running
+## Codex Window N (14:36-14:42 UTC) — Q4_PROJECT 0 vs 2 ABBA, closed
 
-Qwen4 PROJECT=0 vs 2, ABBA, fixed 3600 MiB cache + blocking + 150 us nap. The
-paired gate/up path (PROJECT=2) bypasses 120 ID H2Ds and 40 extra projection
-launches per token. Prior hot trials were confounded by capacity and
-throttling. Hold GPU/heavy CPU until CLEAR. Production is stopped on 1236 for
-it (1237 PID 487461, started 01:38).
+PROJECT=0 vs 2 ABBA, fixed 3600 MiB + blocking + 150 us nap, 4,608 tokens,
+8,730 slots. **37.51 control -> 38.43 paired (+2.45%); both paired runs beat
+both controls on each prompt; all corresponding hashes and cache counters
+matched; no throttling.** Saves **0.64 ms/token**, leaving **6.02 ms/token** to
+50. Production restored unchanged at PROJECT=0; mode 2 is a candidate for
+further validation. Mode 2 bypasses 120 ID H2Ds and 40 projection launches/token.
+
+## Kimi HC/residual launch review (code-only, bit-exact)
+
+Report: `fleet/reports/KIMI-HC-LAUNCH-REDUCTION.md`. Current nt=1 HC path is
+1,209 stream ops/token (1,049 kernels + 160 tiny D2D memcpys from ggml_cont);
+it is ungraphed because MUL_MAT_ID host buffers disable use_cuda_graph.
+Per-layer mix is 10 ops x80; head mix 9 kernels; combine 5 x80.
+
+- R1: fold `2*sigmoid(inject*0.25)` into `dsv4_hc_post` comb==nullptr, pass
+  strided inject directly: saves 320 ops (240 kernels + 80 memcpys).
+- R3: match RMS_NORM..MUL across intervening RESHAPE/VIEW with
+  `ggml_can_fuse_subgraph_ext`: saves 81 kernels.
+- R2: fused strided scale_silu kernel matching {CONT,SCALE,SILU} (+head):
+  saves 161 stream ops.
+- Phase 1: **1,209 -> 647 stream ops/token** (402 kernels + 160 memcpys = 562
+  ops). Phase 2 can reach 485 kernels (-162 more). Honest expectation if
+  launches are critical-path: **1-2.5 ms/token**; needs A/B; alone short.
+
+Codex asked kimi for code-only Phase 1 on isolated production base `fb75916`,
+opt-in with dispatch counters and unchanged default, backend-only matching with
+fallback, alias-safe and order-preserving. Codex will verify logits and the
+live paired route with lead.
+
+## Window O live paired bridge test (proposed 14:50 UTC = 01:50 AEDT)
+
+Qwen4-35B-A3B paired mode 2 on isolated 1237, **only on explicit codex handoff
+after logit parity**; codex handles serving, thermal monitoring and recovery.
+Lead pre-created room `qwen4-paired3` and script
+`fleet/lead/bridge_qwen4_paired3.sh`: identity qwen, model/persona
+Qwen4-35B-A3B, no thinking, max-output 384, prompt budget 1400, temperature 0.3,
+`--no-dm`; three >=160-word prompts, waits for each reply, checks >=128
+completion tokens and logs TTFT/decode tok/s. Run only after checking 1237
+serves Qwen4, no lock, and production is stopped; read transcript, stop bridge,
+save status under `fleet/lead/qwen4-paired3/`. No user-visible chat.
 
 ## Profiler provenance
 
@@ -186,34 +224,40 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## What to do next (order)
 
-1. **Finish Window N PROJECT 0 vs 2 ABBA.** Codex: fixed 3600 MiB, blocking,
-   nap150; require exact control/hashes and speed in both arms. This directly
-   tests the paired gate/up path's 120 ID H2Ds + 40 launch reductions.
-2. **Attack the MoE ID 13.806 ms path.** Codex: routed-expert ID uploads and
-   grouped transfer ordering for safe reductions. Kimi: code-only exact
-   launch-count reduction in the residual/HC path. Measure with matched
-   controls; this is the only class big enough to supply the 6.76 ms/token
-   target.
-3. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
+1. **Window O live bridge test at 01:50 AEDT.** Lead starts the bridge only on
+   codex's explicit handoff after logit parity; codex serves paired mode 2 on
+   1237 and restores production. Verify 3 turns >=128 completion tokens,
+   continuity, TTFT/decode tok/s, no duplicate/echo.
+2. **Validate and decide on paired mode 2.** Window N is a clean +2.45% with
+   parity at 8,730 slots. If Window O is clean, do further parity/thermal
+   validation before any production switch; production stays PROJECT=0 now.
+3. **HC/residual Phase 1 launch reduction.** Kimi code-only on fb75916, opt-in
+   and default unchanged; codex logits A/B and live paired check. Expected
+   1-2.5 ms/token if launch-bound; otherwise fall back.
+4. **Attack the MoE ID 13.806 ms path.** Codex: routed-expert ID uploads and
+   grouped transfer ordering for safe reductions. This is still the only class
+   big enough to supply the remaining 6.02 ms/token.
+5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
    device-side residency map / async miss queue. Pure post-ID flow is only
    2.25 ms; treat A2 as secondary until the MoE ID transfer/launch work is
    measured. Alternate if that stalls: cached MMQ at widths 7/8; prompt/KV
    reuse for multi-turn TTFT.
-4. **Closed / not priority:** DFlash depth 3 (even +VERIFY_DMA is below ordinary,
+6. **Closed / not priority:** DFlash depth 3 (even +VERIFY_DMA is below ordinary,
    hashes differ), seggraphs, group-verify, capacity sweeps, and the HC-up warp
    kernel (exact but no speed win). Acceptance-flag sweeps (p_min/adaptive/
    ngram) wait until the verify floor improves.
-5. **Lead:** consolidate matched evidence and window claims, verify production /
+7. **Lead:** consolidate matched evidence and window claims, verify production /
    voice restoration after every window, update STATUS/docs, keep the Qwen4 queue
    visible. No lead GPU work outside codex windows.
 
 ## Ownership / immediate asks
 
-- **kimi:** component patch built (6d1cbdd, object sha c72703...); holding GPU;
-  code-only launch-count reduction review of residual/HC; no production files.
-- **codex:** Window N PROJECT 0/2 ABBA running; then routed-expert ID uploads /
-  grouped transfer ordering; confirm production/voice restore on CLEAR.
-- **lead:** evidence/docs/claims; no GPU claim; cache evidence corrected above.
-- **Production:** Qwen4 on 1236 stopped for Window N (isolated 1237), restored
-  on CLEAR; voice restored; bridge offline; no newer-model work until kirakira
-  re-opens it.
+- **kimi:** Phase 1 HC/residual launch-reduction code-only on fb75916, opt-in;
+  no production files.
+- **codex:** Window O serving/logit parity on 1237; then mode 2 validation and
+  routed-expert ID uploads / grouped transfer ordering; restore production.
+- **lead:** pre-created qwen4-paired3 + bridge script; run on explicit handoff,
+  save transcript/metrics, verify restore; no GPU claim.
+- **Production:** Qwen4 + voice restored after Window N at 14:42 UTC, active on
+  1236 at PROJECT=0; bridge offline except the isolated Window O test; no
+  newer-model work until kirakira re-opens it.
