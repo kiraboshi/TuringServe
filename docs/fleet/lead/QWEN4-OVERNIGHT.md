@@ -169,8 +169,11 @@ test a **62k context**, and then **overrode the desktop hold**. Metadata
 supports 1,048,576; measured Q8 KV ~659 MiB at 63,488. 63,488 stock Qwen4 came
 up on 1237 (auto cache 2,601.6 MiB/6,315 slots, min free 656 MiB, peaks
 90/81.12 C), and Pi's single-tool read smoke passed. Full 62k recall is still
-unverified: seven external 1237 requests evicted the 1024 prefix. Codex ISO
-retry on a dedicated port, hard restore 1236 by 20:58 UTC. See Pi/62k section.
+unverified: seven external 1237 requests evicted the 1024 prefix; the ISO retry
+reached 16,384 with exact reuse (8 x 2,048 prefixes, 159.42 prompt tok/s
+active) but the CPU 94 C guard tripped in cooldown before the marker query.
+1236 restored PID 593670; no further heavy trials this window. See Pi/62k
+section.
 
 ## User Pi integration + 62k context (07:33+ AEDT)
 
@@ -227,6 +230,15 @@ retry on a dedicated port, hard restore 1236 by 20:58 UTC. See Pi/62k section.
 - Codex **ISO CLAIM 20:44 UTC:** final 62k prefix attempt on a dedicated
   loopback port after idle checks; hold 1236 and GPU; hard restore by 20:58 UTC
   (07:58 AEDT). No other inference.
+- **ISO result (20:48-20:49 UTC):** dedicated port fixed prefix eviction;
+  reached **16,384 tokens** with 14,336 cached + 2,048 new; **8 x 2,048 growing
+  prefixes exact reuse**, 159.42 prompt tok/s active, 223.09 s wall including
+  pauses, GPU peak 81.62 C, min free 714 MiB, no throttle. The **CPU 94 C guard
+  tripped during cooldown immediately after 16,384, before marker A could be
+  queried**, so **full 62k recall remains unverified**. ISO CLEAR 20:49:26:
+  **1236 PID 593670** restored healthy, voice active, timer/lock clear; no
+  further heavy trials this window; no production change. Evidence bundle:
+  `fleet/codex/qwen4-evidence.zip` (extract, `python3 validate.py`).
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -1229,8 +1241,10 @@ abandon) are in 92358e9. Window K runs this object.
   1237 reached n_ctx 63488 (stock Qwen4, auto cache 2,601.6 MiB/6,315 slots,
   756 MiB free post-generation; 90/81.12 C, no throttle; prefill
   154.77/148.76 tok/s at 1024/2048), but external requests evicted the prefix
-  and full 62k recall is unverified. Now ISO retry on dedicated port, hard
-  restore 1236 by 20:58 UTC; hold 1236/GPU.
+  and full 62k recall is unverified. ISO retry fixed reuse and reached 16,384
+  (8 x 2,048 exact); CPU 94 C guard in cooldown stopped before marker A.
+  Restored 1236 PID 593670, voice active, no lock/timer; no further heavy
+  trials this window; evidence bundle updated.
 - **lead:** BQ/HOLD logged and prod verified; 47.36 not sustained, last
   quality-validated 47.084; BK/BL 50 only on fiction single prompts; fresh room
   `qwen4-context-live7` ready; waiting explicit HANDOFF; user asked about pi
@@ -1238,10 +1252,11 @@ abandon) are in 92358e9. Window K runs this object.
   Kimi offline prep authorized, no GPU trace without user choice and clean
   window; user then approved separate Pi provider and asked for a 62k test;
   user overrode HOLD; CTX n_ctx 63488 verified and Pi single-tool smoke PASS;
-  full 62k recall blocked by external 1237 requests, ISO retry running; lead
-  waiting CLEAR, then verify 1236/voice restore; bridge offline; no GPU claim.
-- **Production:** restored after Window BQ at 20:28 UTC (1236, PROJECT=0,
-  PID 582445, voice/model healthy, timer/lock clear); **still stock config**
+  ISO reached 16,384 exact reuse then CPU 94 C guard before marker A; full 62k
+  recall still unverified; verified 1236 PID 593670/voice restore; bridge
+  offline; no GPU claim.
+- **Production:** restored after ISO at 20:49 UTC (1236, PROJECT=0,
+  PID 593670, voice/model healthy, timer/lock clear); **still stock config**
   (~39-40 tok/s alternate prompts); 47.361 candidate not deployed; no active
   claim; bridge
   offline; no newer-model

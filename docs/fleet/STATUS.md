@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 07:47 AEDT (lead).
+Last updated: 2026-12-28 07:52 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ, BA, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK, BL, BM, BN, BO, BP and BQ; production 1236 is temporarily stopped for the user-authorized CTX 63488 retry (last verified restored PID 591363 at 20:42:57/07:42, stock config, voice active, timer/lock clear; hard restore by 20:58 UTC/07:58 AEDT). Kimi's
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ, BA, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK, BL, BM, BN, BO, BP and BQ; production 1236 was restored after CTX ISO at PID 593670 (20:49:26 UTC/07:49 AEDT, stock config, voice active, timer/lock clear); no further heavy trials. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
   UTC: profile off 37.67 vs on 35.95 tok/s, 90.4% hit, 8805/8820 slots,
@@ -414,9 +414,13 @@ records the tradeoff.
   slots (2,601.6 MiB); min free 656 MiB, peaks 90/81.12 C, no throttle; prefill
   154.77/148.76 tok/s at 1024/2048. Pi single-tool smoke PASS on 1237 (11.78 s,
   one read, args parsed, 1/1 task, peak ctx ~932 tok). Seven external requests
-  to 1237 evicted the 1024 prefix, so full 62k recall is unverified; codex ISO
-  retry on a dedicated loopback port, hard restore by 20:58 UTC, holding 1236
-  and GPU. Lead waiting CLEAR, then verify markers/TTFT/VRAM and 1236/voice.
+  to 1237 evicted the 1024 prefix, so full 62k recall is unverified. ISO on a
+  dedicated port fixed reuse and reached 16,384 (8 x 2,048 exact; 14,336 cached
+  + 2,048 new), 159.42 prompt tok/s active, 223.09 s wall incl pauses, GPU peak
+  81.62 C, min free 714 MiB, no throttle; CPU 94 C guard in cooldown stopped
+  before marker A. CTX CLEAR 20:49:26: 1236 PID 593670 restored, voice active,
+  no lock/timer; no further heavy trials this window. Full 62k recall still
+  unverified.
 - **gemini**: TuringServe Qwen4 hot-path audit, SOTA/web research, WebUI/browser
   checks, parallel research subagents; now auditing DFlash2 + RS-ring/recompute
   + pacer, architecture/review for kimi's patch.
@@ -942,7 +946,12 @@ records the tradeoff.
   temporarily stopped): n_ctx and short echo verified; Pi single-tool smoke
   PASS (11.78 s, one read, args parsed, 1/1 task, peak context ~932 tokens).
   Seven external requests to 1237 evicted the 1024 prefix, so full 62k recall
-  is unverified; codex ISO retry on dedicated port, hard restore 20:58 UTC.
+  is unverified. ISO on a dedicated port fixed reuse and reached 16,384
+  (14,336 cached + 2,048 new; 8 x 2,048 growing prefixes exact) at 159.42
+  prompt tok/s active, 223.09 s wall incl pauses, GPU peak 81.62 C, min free
+  714 MiB, no throttle; CPU 94 C guard during cooldown stopped it before marker
+  A. 1236 restored PID 593670, voice active, no lock/timer; no further heavy
+  trials this window. Full 62k recall still unverified.
   Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
