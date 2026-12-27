@@ -125,8 +125,10 @@ fused updates, peaks 88/78.69 C, T3 recall PASS, 0 clips. Production restored
 after BG PID 566067; BH cooled quality next; 1.24 ms/token to 50. BH's
 qkconv-v1 frozen quality passed: 64/64 identical texts over 2,744 tokens, ARC
 26/32, GSM 29/32 unchanged, peaks 88/78.16 C, no throttle. Production restored
-after BH PID 568609. This quality-validates the 47.084 stack. Lead no GPU
-claim.
+after BH PID 568609. This quality-validates the 47.084 stack. BI's qkconv
+routing-pause comparison, 100 vs 50 us, gave 46.794 -> 47.187 exact
+(provisional). Production restored after BI PID 569763; BJ runs the reverse
+(50 vs 100 us) with idle/cooling checks. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -811,6 +813,12 @@ throttling. Production restored 19:43:27 UTC (PID 568609, PROJECT=0, voice
 active, timer/lock clear). This quality-validates the 47.084 fused qkconv
 stack.
 
+Window BI (19:43-19:47 UTC): qkconv routing-pause comparison 100 vs 50 us
+(**nap50-v1 provisional**). 46.794 -> 47.187 exact; peaks/CPU not specified in
+the CLEAR message. Production restored 19:47:00 UTC (PID 569763, voice active,
+timer/lock clear). BJ runs the reverse (50 vs 100 us) from 19:47:35 UTC with
+idle and cooling checks.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -933,6 +941,9 @@ abandon) are in 92358e9. Window K runs this object.
    C, 0 clips. BH's frozen quality repeat **passed** (qkconv-v1: 64/64 identical
    texts over 2,744 tokens, ARC 26/32, GSM 29/32 unchanged, peaks 88/78.16 C,
    no throttle). 1.24 ms/token to 50; this stack is speed- and quality-validated.
+   BI's qkconv 100 vs 50 us routing-pause comparison gave 46.794 -> 47.187
+   exact (provisional); BJ reverse (50 vs 100 us) running with idle/cooling
+   checks. If confirmed, ~1.19 ms/token to 50.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -989,6 +1000,8 @@ abandon) are in 92358e9. Window K runs this object.
    88/78.69 C, 0 clips); BH cooled quality repeat **passed** (64/64 identical
    texts over 2,744 tokens, ARC 26/32, GSM 29/32 unchanged, peaks 88/78.16 C, no
    throttle). This stack is speed- and quality-validated at 47.084.
+   BI's qkconv 100 vs 50 us routing-pause comparison is provisional +0.84% to
+   47.187 (exact); BJ reverse pending.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -1008,11 +1021,12 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** BH qkconv-v1 frozen quality PASS (64/64, ARC 26/32, GSM 29/32);
-  further exact work / sustained thermal follow-up; restore production on
+- **codex:** BI 100->50 us pause provisional +0.84% to 47.187 (exact); BJ
+  reverse 50 vs 100 us running with idle/cooling checks; restore production on
   CLEAR.
-- **lead:** BH quality pass logged; current best 47.084 quality-validated; bridge
+- **lead:** BI provisional logged; current best 47.084 quality-validated; bridge
   offline; no GPU claim.
-- **Production:** restored after Window BH at 19:43 UTC (1236, PROJECT=0,
-  PID 568609, voice/model healthy, timer/lock clear); bridge offline; no newer-model
+- **Production:** restored after Window BI at 19:47 UTC (1236, PROJECT=0,
+  PID 569763, voice/model healthy, timer/lock clear); BJ has begun its swap;
+  bridge offline; no newer-model
   work until kirakira re-opens it.
