@@ -1,23 +1,25 @@
 #!/usr/bin/env python3
-"""Zero-dependency MCP (Model Context Protocol) stdio server for MobiInfer Neuron Laboratory.
+"""Zero-dependency MCP (Model Context Protocol) stdio server for TuringServe Neuron Laboratory.
 
-Allows any MCP-compatible online primary agent to safely inspect, probe, ablate, steer,
-and hard-reset an on-device MobiInfer Android/desktop model over ADB forward or LAN.
+Allows any MCP-compatible agent to safely inspect, probe, ablate, steer, and hard-reset
+a local TuringServe desktop model over loopback HTTP (default http://127.0.0.1:1235).
+Requires the Neuron Lab endpoints to be enabled on the server (the default; --no-lab disables them).
 
 Environment variables:
-    MOBIINFER_LAB_URL   Base URL of MobiInfer Local API (default: http://127.0.0.1:8080)
-    MOBIINFER_API_KEY   Optional Bearer API key if configured in MobiInfer Settings
+    TURINGSERVE_LAB_URL   Base URL of the TuringServe server (default: http://127.0.0.1:1235).
+                          Legacy alias: MOBIINFER_LAB_URL (used only when TURINGSERVE_LAB_URL is unset).
+    TURINGSERVE_API_KEY   Optional Bearer API key configured on the server via --api-key or
+                          --api-key-file. Legacy alias: MOBIINFER_API_KEY.
 """
 
 from __future__ import annotations
 
 import json
-import os
 import sys
 from typing import Any, Dict
 
 from agent_tools import RAW_TOOLS, dispatch_tool_call
-from client import NeuronLabClient
+from client import NeuronLabClient, resolve_api_key, resolve_base_url
 
 
 SERVER_INFO = {
@@ -103,13 +105,7 @@ def handle_jsonrpc_message(client: NeuronLabClient, msg: Dict[str, Any]) -> Dict
 
 
 def main() -> int:
-    base_url = (
-        os.environ.get("TURINGSERVE_LAB_URL")
-        or os.environ.get("MOBIINFER_LAB_URL")
-        or "http://127.0.0.1:1235"
-    )
-    api_key = os.environ.get("TURINGSERVE_API_KEY") or os.environ.get("MOBIINFER_API_KEY") or None
-    client = NeuronLabClient(base_url=base_url, api_key=api_key)
+    client = NeuronLabClient(base_url=resolve_base_url(), api_key=resolve_api_key())
 
     for line in sys.stdin:
         line = line.strip()

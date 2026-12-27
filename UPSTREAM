@@ -1,0 +1,14 @@
+TuringServe upstream lineage
+============================
+
+Engine source snapshot:
+- IPADS-SAI/Mobiinfer-Android at commit dbe6fe2d
+- Includes work based on IPADS-SAI/Mobiinfer-Android commit 1f6cf0f1
+
+Upstream engine heritage (see THIRD_PARTY_NOTICES.md for licenses):
+- llama.cpp / ggml: https://github.com/ggml-org/llama.cpp (MIT)
+- llama.cpp-omni: https://github.com/OpenBMB/llama.cpp-omni (MIT)
+
+Initial standalone TuringServe imports (git history of this repository):
+- 7321fa4  Import standalone TuringServe inference server and sm_75 CUDA engine
+- ce53310  Tune Qwen4 inference for 8 GB Turing GPUs on Windows

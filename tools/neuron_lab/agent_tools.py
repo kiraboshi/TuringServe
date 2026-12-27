@@ -1,8 +1,10 @@
 """Function-calling tool definitions & dispatcher for autonomous online ablation agents.
 
-Provides OpenAI-compatible and Anthropic-compatible tool schemas so an online primary
-agent can inspect, intervene, compare, sweep, extract contrastive directions, and hard-reset
-an on-device MobiInfer model without ever risking mid-inference freezing.
+Provides OpenAI-compatible and Anthropic-compatible tool schemas so an agent can inspect,
+intervene, compare, sweep, extract contrastive directions, and hard-reset a TuringServe
+desktop model (default http://127.0.0.1:1235) without risking mid-inference freezing.
+Pass a NeuronLabClient configured via base_url/api_key or TURINGSERVE_LAB_URL / TURINGSERVE_API_KEY
+(legacy aliases MOBIINFER_LAB_URL / MOBIINFER_API_KEY are also honored).
 """
 
 from __future__ import annotations

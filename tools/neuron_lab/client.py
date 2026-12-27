@@ -1,7 +1,8 @@
-"""Zero-dependency Python client for the MobiInfer Neuron Laboratory HTTP API (/v1/lab/*).
+"""Zero-dependency Python client for the TuringServe Neuron Laboratory HTTP API (/v1/lab/*).
 
-Designed for both interactive research scripts and autonomous online agents experimenting
-against an on-device Android (Hexagon HTP) or desktop (CPU/GPU) MobiInfer model.
+Designed for both interactive research scripts and autonomous agents experimenting
+against a local TuringServe desktop model (CPU/CUDA, default http://127.0.0.1:1235).
+Derived from the MobiInfer Neuron Laboratory toolkit.
 """
 
 from __future__ import annotations
@@ -9,9 +10,24 @@ from __future__ import annotations
 import contextlib
 import json
 import math
+import os
 import urllib.error
 import urllib.request
-from typing import Any, Dict, Iterator, List, Optional, Sequence
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence
+
+DEFAULT_LAB_URL = "http://127.0.0.1:1235"
+
+
+def resolve_base_url(env: Optional[Mapping[str, str]] = None) -> str:
+    """Return lab base URL from TURINGSERVE_LAB_URL, MOBIINFER_LAB_URL, or default :1235."""
+    source = os.environ if env is None else env
+    return source.get("TURINGSERVE_LAB_URL") or source.get("MOBIINFER_LAB_URL") or DEFAULT_LAB_URL
+
+
+def resolve_api_key(env: Optional[Mapping[str, str]] = None) -> Optional[str]:
+    """Return API key from TURINGSERVE_API_KEY or MOBIINFER_API_KEY, or None when unset."""
+    source = os.environ if env is None else env
+    return source.get("TURINGSERVE_API_KEY") or source.get("MOBIINFER_API_KEY") or None
 
 
 class NeuronLabError(RuntimeError):
@@ -24,16 +40,24 @@ class NeuronLabError(RuntimeError):
 
 
 class NeuronLabClient:
-    """HTTP client for MobiInfer's /v1/lab/* endpoints with built-in reset safety."""
+    """HTTP client for TuringServe's /v1/lab/* endpoints with built-in reset safety.
+
+    Args:
+        base_url: Server base URL. When omitted or None, resolves from
+            TURINGSERVE_LAB_URL, then MOBIINFER_LAB_URL, then http://127.0.0.1:1235.
+        api_key: Optional Bearer token. When omitted or None, resolves from
+            TURINGSERVE_API_KEY, then MOBIINFER_API_KEY (None if unset).
+        timeout_s: Default request timeout in seconds.
+    """
 
     def __init__(
         self,
-        base_url: str = "http://127.0.0.1:1235",
+        base_url: Optional[str] = None,
         api_key: Optional[str] = None,
         timeout_s: float = 60.0,
     ) -> None:
-        self.base_url = base_url.rstrip("/")
-        self.api_key = api_key
+        self.base_url = (base_url or resolve_base_url()).rstrip("/")
+        self.api_key = api_key if api_key is not None else resolve_api_key()
         self.timeout_s = timeout_s
 
     def _request(

@@ -9,13 +9,14 @@ import os
 import sys
 import threading
 import unittest
+from unittest import mock
 from typing import Any, Dict, List, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from agent_tools import ANTHROPIC_TOOLS, OPENAI_TOOLS, RAW_TOOLS, dispatch_tool_call
-from client import NeuronLabClient, NeuronLabError
-from mcp_server import handle_jsonrpc_message
+from client import NeuronLabClient, NeuronLabError, resolve_api_key, resolve_base_url
+from mcp_server import handle_jsonrpc_message, resolve_api_key as mcp_resolve_api_key, resolve_base_url as mcp_resolve_base_url
 
 
 class _MockLabState:
@@ -240,6 +241,50 @@ class NeuronLabClientTests(unittest.TestCase):
         self.assertFalse(called["result"]["isError"])
         body = json.loads(called["result"]["content"][0]["text"])
         self.assertTrue(body["diff"]["distribution"]["top1_flipped"])
+
+
+class EnvResolutionTests(unittest.TestCase):
+    def test_turingserve_url_beats_legacy_alias(self) -> None:
+        env = {
+            "TURINGSERVE_LAB_URL": "http://127.0.0.1:1235",
+            "MOBIINFER_LAB_URL": "http://127.0.0.1:8080",
+        }
+        with mock.patch.dict(os.environ, env, clear=True):
+            self.assertEqual(resolve_base_url(), "http://127.0.0.1:1235")
+            self.assertEqual(mcp_resolve_base_url(), "http://127.0.0.1:1235")
+            self.assertEqual(NeuronLabClient().base_url, "http://127.0.0.1:1235")
+
+    def test_legacy_url_fallback(self) -> None:
+        with mock.patch.dict(os.environ, {"MOBIINFER_LAB_URL": "http://127.0.0.1:8080"}, clear=True):
+            self.assertEqual(resolve_base_url(), "http://127.0.0.1:8080")
+            self.assertEqual(NeuronLabClient().base_url, "http://127.0.0.1:8080")
+
+    def test_default_url_when_unset(self) -> None:
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(resolve_base_url(), "http://127.0.0.1:1235")
+            self.assertEqual(mcp_resolve_base_url(), "http://127.0.0.1:1235")
+            self.assertEqual(NeuronLabClient().base_url, "http://127.0.0.1:1235")
+
+    def test_explicit_base_url_beats_env(self) -> None:
+        with mock.patch.dict(os.environ, {"TURINGSERVE_LAB_URL": "http://127.0.0.1:9999"}, clear=True):
+            self.assertEqual(NeuronLabClient("http://127.0.0.1:8888/").base_url, "http://127.0.0.1:8888")
+
+    def test_api_key_precedence_and_fallback(self) -> None:
+        both = {
+            "TURINGSERVE_API_KEY": "new-key",
+            "MOBIINFER_API_KEY": "old-key",
+        }
+        with mock.patch.dict(os.environ, both, clear=True):
+            self.assertEqual(resolve_api_key(), "new-key")
+            self.assertEqual(mcp_resolve_api_key(), "new-key")
+            self.assertEqual(NeuronLabClient().api_key, "new-key")
+        with mock.patch.dict(os.environ, {"MOBIINFER_API_KEY": "old-key"}, clear=True):
+            self.assertEqual(resolve_api_key(), "old-key")
+            self.assertEqual(NeuronLabClient().api_key, "old-key")
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertIsNone(resolve_api_key())
+            self.assertIsNone(mcp_resolve_api_key())
+            self.assertIsNone(NeuronLabClient().api_key)
 
 
 if __name__ == "__main__":

@@ -1,18 +1,22 @@
-# Neuron Laboratory HTTP API & Rosa Integration Protocol (`/v1/lab/*`)
+# Neuron Laboratory HTTP API (`/v1/lab/*`) — TuringServe Desktop
 
-This document specifies the HTTP JSON protocol exposed by **MobiInfer-Android** (both the in-app Local API server and standalone `llama-server`) for **Rosa's Neuron Laboratory** UI and autonomous **online research agents**.
+This document specifies the HTTP JSON protocol exposed by **TuringServe** (`turing-serve`, the desktop HTTP server) for its built-in **Web UI Lab tab** and external **research agents**. The protocol originated in MobiInfer-Android for Rosa's Neuron Laboratory; upstream Android transport and UI notes are retained below only where explicitly marked.
 
-All live interventions execute as pure GGML operations (`ggml_mul`, `ggml_add`, `ggml_mul_mat`, `ggml_scale`, `ggml_get_rows`) on the target layer's backend buffer type — working natively on **Qualcomm Hexagon HTP (Android NPU)**, **GPU**, and **CPU** with **zero weight reload** and **zero compute-graph overhead when disabled**.
+All live interventions execute as pure GGML operations (`ggml_mul`, `ggml_add`, `ggml_mul_mat`, `ggml_scale`, `ggml_get_rows`) on the target layer's backend buffer type on **TuringServe desktop CPU/CUDA backends** with **no weight reload**. When a layer/site has no active rule, `apply_*` is an O(1) no-op that adds zero nodes to the GGML compute graph; activating or changing interventions adds graph nodes and can trigger compute-graph rebuilds or CUDA Graph re-capture on the next run.
+
+> **Desktop notes:** Examples in this document are illustrative. Model names, layer counts, and Android-style `.safetensors` paths from upstream examples do not reflect a specific desktop model — check `GET /v1/lab/info` for the loaded model's geometry, and pass a `.safetensors` path readable by the Windows `turing-serve` process (e.g. `D:/models/edit.safetensors`).
 
 ---
 
-## 1. Unified Rosa Architecture & Anti-Freeze Safety Contract
+## 1. Desktop Architecture & Anti-Freeze Safety Contract
 
-Rosa's Neuron Laboratory unifies **three callers** on top of one shared core engine (`src/llama-neuron-lab.{h,cpp}` + `tools/server/server-lab.{h,cpp}`):
+TuringServe's Neuron Laboratory unifies **three callers** on top of one shared core engine (`src/llama-neuron-lab.{h,cpp}` + `tools/server/server-lab.{h,cpp}`):
 
-1. **Rosa In-App UI** (`NeuronPanel.kt` / `NeuronLabPanel.kt` via `NeuronProbe.nativeLab` & `NeuronProbe.nativeLabJson`): live FFN neuron capture (`llama_graph_observer`), routed-expert single-neuron ablation, Logit Lens trajectory, MoE router telemetry, causal layer sweeps, and 1-tap Hard Reset.
-2. **Rosa In-App Online Agent** (`agent/NeuronTools.kt`, lazy-loaded via `ToolGroups.NEURONS`): lets an online model driving Rosa's agent harness invoke `inspect_neurons`, `compare_neurons`, and `neuron_lab` (including out-of-band `op: "reset"` on `Dispatchers.IO`).
-3. **External Online Agents & Desktop Tooling** (`/v1/lab/*` HTTP + `tools/neuron_lab/` Python client & MCP stdio server): lets external research agents connect over USB (`adb forward`) or Wi-Fi LAN.
+1. **TuringServe Web UI Lab tab** (`webui/lab.js`, served by `turing-serve` at `http://127.0.0.1:1235/` when the Web UI is enabled): live activation capture, Logit Lens trajectory, MoE router telemetry, interventions/steering, A/B compare, causal sweeps, and Hard Reset from the browser.
+2. **External Python & agent callers** (`tools/neuron_lab/client.py` and `tools/neuron_lab/agent_tools.py`): Python scripts and OpenAI/Anthropic-style tool-calling agents calling `http://127.0.0.1:1235` over loopback HTTP.
+3. **MCP clients** (`tools/neuron_lab/mcp_server.py`): MCP-compatible agents connecting through the stdio MCP server, which forwards tool calls to `TURINGSERVE_LAB_URL` (default `http://127.0.0.1:1235`).
+
+### KV Preservation & Anti-Freeze Guarantees
 
 ### KV Preservation & Anti-Freeze Guarantees
 
@@ -30,9 +34,17 @@ Rosa's Neuron Laboratory unifies **three callers** on top of one shared core eng
    - Every state mutation increments `lab_epoch` so UI panels and agents stay synchronized.
 
 ### Authentication & Transport
-- Uses the exact same transport and authentication policy as `/v1/chat/completions`:
-  - Loopback over USB (`adb forward tcp:8080 tcp:8080`) or LAN Wi-Fi (`http://<device-ip>:8080`).
-  - Optional `Authorization: Bearer <API_KEY>` when an API key is configured in MobiInfer Settings.
+- Base URL on TuringServe desktop: `http://127.0.0.1:1235` (default port `1235`).
+- **Loopback IPv4 only:** `turing-serve` binds to loopback (`--host` values other than loopback are rejected). Non-loopback `Host` headers or cross-origin browser `Origin` headers are rejected with HTTP `403`.
+- **No USB forwarding or LAN on desktop:** `adb forward tcp:8080 ...` and Wi-Fi LAN URLs (`http://<phone-ip>:8080`) were upstream MobiInfer-Android transport mechanisms and do not apply to TuringServe. Local clients connect directly to `http://127.0.0.1:1235`.
+- **Optional Bearer API key:** when the server is started with `--api-key <key>` or `--api-key-file <file>`, `/v1/lab/*` (like `/api/system`, chat, and completions) requires `Authorization: Bearer <API_KEY>`. Only `/health`, `/v1/models`, and static Web UI assets are public without a key.
+  - Python client: `NeuronLabClient("http://127.0.0.1:1235", api_key="...")` — `api_key` is the constructor parameter name. When `api_key` is omitted it reads `TURINGSERVE_API_KEY` (fallback `MOBIINFER_API_KEY`). Likewise `base_url` falls back to `TURINGSERVE_LAB_URL` then `MOBIINFER_LAB_URL`.
+  - MCP server: reads `TURINGSERVE_LAB_URL` / `MOBIINFER_LAB_URL` and `TURINGSERVE_API_KEY` / `MOBIINFER_API_KEY`.
+- **Lab enable/disable flag:** `/v1/lab/*` routes are enabled by default. Pass `--no-lab` to `turing-serve` to disable all `/v1/lab/*` routes. `GET /api/system` reports `config.lab_enabled` (boolean) alongside `config.ui_enabled` and the other config keys; check it to verify lab availability.
+- **Security headers & logging:** the server uses constant-time API key comparison, logs an `authentication:` status line at startup, and sends `X-Content-Type-Options: nosniff` plus `Content-Security-Policy` on HTML responses.
+- **Untrusted local machines:** lab intervention, direction, and reset endpoints can mutate model behavior or clear KV state. On shared or untrusted machines, start `turing-serve` with `--api-key-file` (recommended) and/or `--no-lab`.
+
+*(Upstream Android heritage: Rosa's original in-app callers were `NeuronPanel.kt` / `NeuronLabPanel.kt` and `agent/NeuronTools.kt` over `adb forward` or Wi-Fi LAN; those Android classes and transports are not part of TuringServe.)*
 
 ---
 
@@ -167,9 +179,9 @@ Live low-rank orthogonal projection steering / directional ablation (`y' = y - (
 { "scale": 0.5 }
 ```
 
-**Mode C — Load on-device `.safetensors` adapter**:
+**Mode C — Load `.safetensors` adapter from a server-readable path**:
 ```json
-{ "path": "/data/user/0/.../edit.safetensors", "scale": 1.0 }
+{ "path": "D:/models/edit.safetensors", "scale": 1.0 }
 ```
 
 **Mode D — Unload**:
@@ -288,9 +300,11 @@ Immediately aborts any running generation/sweep, clears all interventions, disab
 
 ---
 
-## 3. Recommended Rosa Neuron Laboratory UI Mappings
+## 3. Recommended Lab UI Mappings (TuringServe Web UI Lab tab / upstream Rosa)
 
-| Rosa Panel | Primary Endpoint(s) | Key Fields to Render |
+The TuringServe Web UI Lab tab (`webui/lab.js`) and upstream Rosa panels share these endpoint mappings:
+
+| Panel | Primary Endpoint(s) | Key Fields to Render |
 | --- | --- | --- |
 | **Header & Emergency Reset Pill** | `GET /v1/lab/info`, `POST /v1/lab/reset` | `model.name`, `model.arch`, `lab_epoch`, `active.interventions_active`, 1-click red **Hard Reset** button |
 | **Layer & Neuron Heatmap** | `POST /v1/lab/probe` | `activations[].{layer, site, l2_norm, rms, sparsity_near_zero, top_abs}` |
