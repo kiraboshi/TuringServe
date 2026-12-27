@@ -4,10 +4,10 @@ User direction 13:45:39 UTC: **"Ensure you focus on Qwen4 overnight. Don't get
 sidetracked."** All newer-model downloads/GPU work are stopped: Window G
 (Gemma 4 E2B) cancelled before service changes; E2B file verified on disk but
 unused; E4B partial removed. Scope is now Qwen4-35B-A3B production/engine work.
-Bridge stays offline. Production Qwen4 was restored after Window J at 14:08
-UTC; codex's Window K (gap profile, 14:15-14:28 UTC = 01:15-01:28 AEDT) is in
-progress, so production is stopped for it and restored on CLEAR. Lead has no
-GPU claim.
+Bridge stays offline. Production Qwen4 and voice were restored after Window K
+at 14:17 UTC and are active. No GPU window is claimed now: codex is doing a
+CPU-only single-object HC-kernel build, kimi is doing a code-only breakdown.
+Lead has no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -84,13 +84,40 @@ ABBA: **37.51 / 36.93 / 36.68 / 37.50 tok/s**. Removing the pause cost 1.87% and
 raised peak CPU from 82-83 C to 90-91 C; all hashes and cache counters matched.
 **Keep 150 µs.** Production Qwen4 and voice restored.
 
-## Codex Window K (14:15-14:28 UTC) — gap metric, in progress
+## Codex Window K (14:15-14:17 UTC) — gap metric, closed
 
 Corrected 92358e9 gap-profile backend, isolated, **3600 MiB fixed cap, 150 µs
-pause**, control vs profile, 3x384. Measures `id2follow_ms` (ID D2H completion
-to first queued follow-up) and `down2id_ms` (down-end to next IDs-ready).
-Expect ~40 id2follow and ~39 valid down2id + 1 skip per 40-layer token. No
-competing GPU/heavy CPU until CLEAR.
+pause**, control vs profile, 3x384. **Control 37.32 vs profiled 35.67 tok/s**;
+both 8,730 slots, **90.29% hit**, 761 MiB min-free, 3/3 responses and counters
+identical. At 1080 graphs, `skipped_pending=0`:
+
+- ID completion -> first follow-up: **56.4 µs x 43,044 = 2.25 ms/graph**.
+- down-end -> next IDs-ready: **326 µs x 41,968 = 12.67 ms/graph** (1,079
+  boundary skips). Span **29.006 ms**.
+- The large interval includes useful attention/norm/router/D2H work, not pure
+  idle. 37.32 needs 6.8 ms/token saved to reach 50; the 2.25 ms post-ID flow
+  alone cannot get there. **A2's 10-20 ms pure host-bubble premise is not
+  supported by this split.**
+
+Evidence: `fleet/codex/gap-summary.json`. Codex asked kimi for a code-only
+breakdown of the down -> IDs interval by attention vs recurrent vs router,
+plus HC and output head where feasible, preserving exact control and
+low-overhead sampling.
+
+## Kernel-cost evidence and HC trial
+
+Actual UD-Q2_K_XL GGUF stored sizes (`fleet/codex/q4-weight-sizes.txt`): 30
+recurrent blocks have attn_qkv_gate Q5_K 495 MiB + ssm_out Q8_0 255 MiB; 10
+full-attn blocks have Q/O Q8_0 170/85 MiB; HC attn+FFN down_inject & up total
+342.66 MiB Q8_0 (80 mixes; fused HC pre/post and group norm already enabled);
+output head Q6_K 397.85 MiB occurs once outside down -> IDs.
+
+Codex found an isolated exact-kernel candidate: HC up Q8_0, K=256 x 8192 rows
+(81 calls/token) routes to the SM75 small_k path where only warp 0 has dot
+products while the other 3 warps write zero partials and sync. Trial: one row
+per warp with identical lane mapping, opt-in only on these exact shapes. Codex
+is doing a CPU-only single `mmvq.cu` object build + isolated relink now, and
+will hold GPU for a separate window. Require same hashes.
 
 ## Profiler provenance
 
@@ -112,27 +139,33 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## What to do next (order)
 
-1. **Finish the host-serialization diagnosis.** Window K is running the
-   codex-reviewed gap metric (92358e9): id2follow and down2id with per-layer
-   count/skip. It separates pure host bubbles from useful non-MoE kernels.
-2. **Attack the measured floor with an exact lever.** Leading candidate A2:
-   remove the 40 per-layer host ID readbacks with a device-side residency map /
-   async miss queue, overlapping miss DMA with compute. Exact arithmetic, and
-   now the only identified ~2x exact lever. Alternate if the gap metric points
-   elsewhere: cached MMQ at widths 7/8; prompt/KV reuse for multi-turn TTFT.
-3. **Closed / not priority:** DFlash depth 3 (even +VERIFY_DMA is below ordinary,
+1. **Break down the 12.67 ms down -> IDs interval.** Kimi, code-only: split
+   attention (10 full-attn blocks) vs recurrent (30 blocks: qkv_gate/ssm_out)
+   vs router, plus HC and output head where feasible; preserve exact control
+   and keep sampling low-overhead. This decides whether kernel work or A2 is
+   the next lever.
+2. **Exact HC-up kernel trial.** Codex, CPU-only build now; one row per warp,
+   identical lane mapping, opt-in on the exact HC-up shapes; separate GPU
+   window later; hashes must match. This targets a measured SM75 inefficiency
+   in 81 calls/token, not speculation.
+3. **A2 only if confirmed.** Remove the 40 per-layer host ID readbacks with a
+   device-side residency map / async miss queue. Pure post-ID flow is only
+   2.25 ms; A2 may still overlap syncs or DMA, but the big down -> IDs interval
+   must first be shown to be removable. Alternate if needed: cached MMQ at
+   widths 7/8; prompt/KV reuse for multi-turn TTFT.
+4. **Closed / not priority:** DFlash depth 3 (even +VERIFY_DMA is below ordinary,
    hashes differ), seggraphs, group-verify, capacity sweeps. Acceptance-flag
    sweeps (p_min/adaptive/ngram) wait until the verify floor improves.
-4. **Lead:** consolidate matched evidence and window claims, verify production /
+5. **Lead:** consolidate matched evidence and window claims, verify production /
    voice restoration after every window, update STATUS/docs, keep the Qwen4 queue
    visible. No lead GPU work outside codex windows.
 
 ## Ownership / immediate asks
 
-- **kimi:** gap metric built (92358e9, object sha b48555...); lane free; no
-  production files.
-- **codex:** Window K running; then decide A2 / next exact lever; confirm
-  production restore after K.
+- **kimi:** code-only down -> IDs breakdown by attention/recurrent/router (plus
+  HC/output head); preserve exact control; no nvcc until coordinated.
+- **codex:** CPU-only HC-up `mmvq.cu` build; then claim a separate GPU window;
+  confirm production/voice restored after K.
 - **lead:** evidence/docs/claims; no GPU claim; cache evidence corrected above.
-- **Production:** Qwen4 on 1236 / voice restored on CLEAR; bridge offline; no
-  newer-model work until kirakira re-opens it.
+- **Production:** Qwen4 on 1236 / voice restored and active (no GPU lock seen
+  at 01:21); bridge offline; no newer-model work until kirakira re-opens it.

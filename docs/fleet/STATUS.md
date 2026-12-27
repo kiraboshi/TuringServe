@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 01:16 AEDT (lead). Update this file or post corrections in `#tasks`.
+Last updated: 2026-12-28 01:22 AEDT (lead). Update this file or post corrections in `#tasks`.
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -55,18 +55,21 @@ records the tradeoff.
   fixed-cache benchmark after it; a desktop phase-6 session is also active.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
-  production Qwen4 and ayi were restored after H and again after J; current
-  production PID is 481531 (after Window J). Kimi's profiler build passed at
-  00:54 (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed
-  13:59 UTC: profile off 37.67 vs on 35.95 tok/s, 90.4% hit, 8805/8820 slots,
-  min-free 731/729 MiB. Codex Window J completed 14:08 UTC: 4,608 tokens at
-  8,730 slots, 150/0/0/150 us ABBA = 37.51/36.93/36.68/37.50 tok/s; removing
-  the pause cost 1.87% and raised CPU from 82-83 to 90-91 C; keep 150 us.
-  Kimi's gap-metric build passed at 14:13 (branch tip 92358e9, object sha
-  b48555...). Codex claimed Window K 14:15-14:28 UTC (01:15-01:28 AEDT): gap
-  profile isolated backend, fixed 3600 MiB, 150 us, control vs profile 3x384;
-  production stopped for it. Hold GPU/heavy CPU until codex's CLEAR. Lead has
-  no GPU claim.
+  production Qwen4 and ayi were restored after H, J and K; current production
+  PID is 483039 (after Window K). Kimi's profiler build passed at 00:54
+  (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
+  UTC: profile off 37.67 vs on 35.95 tok/s, 90.4% hit, 8805/8820 slots,
+  min-free 731/729 MiB. Window J completed 14:08 UTC: 4,608 tokens at 8,730
+  slots, 150/0/0/150 us ABBA = 37.51/36.93/36.68/37.50 tok/s; removing the pause
+  cost 1.87% and raised CPU from 82-83 to 90-91 C; keep 150 us. Kimi's
+  gap-metric build passed at 14:13 (branch tip 92358e9, object sha b48555...).
+  Window K completed 14:17 UTC: 8,730 slots, control 37.32 vs profiled 35.67
+  tok/s, 90.29% hit, 761 MiB min-free, 3/3 responses and counters identical;
+  id2follow 56.4 us x 43,044 = 2.25 ms/graph; down2id 326 us x 41,968 = 12.67
+  ms/graph (1,079 boundary skips); skipped_pending=0; span 29.006 ms. Qwen4 and
+  voice restored, active. No GPU claim now: codex is doing a CPU-only single
+  mmvq HC-up object build; kimi is doing a code-only down->IDs breakdown. Lead
+  has no GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -349,8 +352,8 @@ records the tradeoff.
   overnight. Don't get sidetracked."):** all newer-model work PAUSED. Window G
   (Gemma 4 E2B) cancelled before service changes; E2B verified file remains on
   disk but unused; E4B partial removed; Qwen4 production was restored after
-  Window J on 1236 (current PID 481531), voice healthy, bridge offline; stopped
-  for Window K and restored on CLEAR. Window D matched ordinary is 37.23
+  Window K on 1236 (current PID 483039), voice healthy, bridge offline. Window D
+  matched ordinary is 37.23
   tok/s 3x384 at 8805 slots (seggraphs ON 36.29, keep off); group-verify
   neutral. Window I profile-off control is 37.67 tok/s (profile-on 35.95), 3/3
   SHA, 8805/8820 slots, 90.4% hit, min-free 731/729 MiB. Window H closed DFlash
@@ -361,14 +364,19 @@ records the tradeoff.
   residual ~24 ms = non-MoE kernels + 40 host-serialization bubbles. Window J
   closed (keep 150 us): 4,608 tokens / 8,730 slots; 150/0/0/150 us ABBA =
   37.51/36.93/36.68/37.50 tok/s, pause-off cost 1.87% and raised CPU to 90-91 C.
-  Window K is running the 92358e9 gap metric (id2follow/down2id; 3600 MiB,
-  150 us) 14:15-14:28 UTC; hold GPU/heavy CPU until CLEAR. Cache
+  Window K (92358e9, 3600 MiB, 150 us): control 37.32 vs profiled 35.67 tok/s,
+  8,730 slots, 90.29% hit, 761 MiB min-free, 3/3 identical; ID completion ->
+  follow-up only 2.25 ms vs down-end -> IDs 12.67 ms (largest interval; includes
+  attention/norm/router/D2H, 1,079 boundary skips), span 29.006 ms. This weakens
+  A2's pure host-bubble premise; next is kimi's code-only breakdown by
+  attention/recurrent/router (plus HC/output head) and codex's opt-in exact
+  HC-up warp-kernel trial (81 calls/token, CPU-only build now). Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: Window K gap metric result, then A2 async/device-side miss
-  path. See
+  Window I. Next: down -> IDs breakdown and HC-up trial; A2 only if the
+  removable share is shown. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.
 - Evidence for Dory: fleet/lead/dory-bridge-sanity.log/.out,
   dory-bridge-sanity2.log/.out, dory-k1-bridge.*, dory-k1-long/,
