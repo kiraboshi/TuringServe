@@ -90,7 +90,7 @@ Use the Visual Studio x64 C++ build tools, Windows SDK, CMake and Ninja, and CUD
 pwsh -File .\scripts\build.ps1 -Jobs 6
 ```
 
-The script builds `turing-serve` plus the `test-neuron-lab` and `test-server-lab` C++ tests, and writes executables and runtime DLLs to `build\bin`. Keep the DLLs with the executables. The CUDA toolkit bin directory must be on PATH when running them directly; the launcher sets this for CUDA 12.4. Pass `-Test` to `scripts/build.ps1` to run `ctest` excluding label `cuda` and the Python unit tests after building.
+The script builds `turing-serve` plus the `test-neuron-lab` and `test-server-lab` C++ tests, and writes executables and runtime DLLs to `build\bin` (or `<BuildDir>\bin` when passing `-BuildDir <path>` to build on another drive; both `serve.ps1` and `serve-qwen4.ps1` also accept `-BuildDir <path>`). Keep the DLLs with the executables. The CUDA toolkit bin directory must be on PATH when running them directly; the launcher sets this for CUDA 12.4. Pass `-Test` to `scripts/build.ps1` to run `ctest` excluding label `cuda` and the Python unit tests after building.
 
 The legacy Android/HTP MoE runtime library (`src/moe`, target `mobi_moe_runtime`) is controlled by `LLAMA_BUILD_MOBI_MOE_RUNTIME` and defaults to `OFF`; desktop builds do not need it.
 

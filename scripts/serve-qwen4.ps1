@@ -9,11 +9,12 @@ param(
     [switch]$LongPrefill,
     [switch]$NoUi,
     [ValidatePattern('^(0|auto|stream|[1-9][0-9]*)$')][string]$ExpertCacheMB = '0',
-    [ValidateRange(2,128)][int]$NumLayers = 40
+    [ValidateRange(2,128)][int]$NumLayers = 40,
+    [string]$BuildDir
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$bin = Join-Path $root 'build\bin'
+$bin = if ($BuildDir) { Join-Path ([IO.Path]::GetFullPath($BuildDir)) 'bin' } else { Join-Path $root 'build\bin' }
 $models = Join-Path $root 'models'
 $exe = Join-Path $bin 'turing-serve.exe'
 if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Missing $exe" }

@@ -6,11 +6,12 @@ param(
     [ValidateRange(0,999)][int]$GpuLayers = 999,
     [ValidateSet('on','off','auto')][string]$Reasoning = 'off',
     [string]$Alias,
-    [switch]$NoUi
+    [switch]$NoUi,
+    [string]$BuildDir
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$bin = Join-Path $root 'build\bin'
+$bin = if ($BuildDir) { Join-Path ([IO.Path]::GetFullPath($BuildDir)) 'bin' } else { Join-Path $root 'build\bin' }
 $exe = Join-Path $bin 'turing-serve.exe'
 if (!(Test-Path -LiteralPath $exe)) { throw 'Run scripts\build.ps1 first.' }
 if (!$Model -and (Test-Path "$root\model.local.txt")) {

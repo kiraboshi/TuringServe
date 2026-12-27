@@ -2,6 +2,7 @@
 param(
     [ValidateRange(1, 64)][int]$Jobs = 6,
     [ValidatePattern('^[0-9]{2,3}(\.[0-9]+)?$')][string]$CudaArch = '75',
+    [string]$BuildDir,
     [switch]$Test
 )
 $ErrorActionPreference = 'Stop'
@@ -16,7 +17,7 @@ $cudaRoot = "$env:ProgramFiles\NVIDIA GPU Computing Toolkit\CUDA\v12.4"
 if (!(Test-Path "$cudaRoot\bin\nvcc.exe")) { $cudaRoot = $env:CUDA_PATH }
 if (!(Test-Path "$cudaRoot\bin\nvcc.exe")) { throw 'Install the CUDA Toolkit with sm_75 support.' }
 
-$build = Join-Path $root 'build'
+$build = if ($BuildDir) { [IO.Path]::GetFullPath($BuildDir) } else { Join-Path $root 'build' }
 $cacheFile = Join-Path $build 'CMakeCache.txt'
 if (Test-Path -LiteralPath $cacheFile -PathType Leaf) {
     $compilerLine = Get-Content -LiteralPath $cacheFile | Where-Object { $_ -match '^CMAKE_CXX_COMPILER:[A-Z]+=(.+)$' } | Select-Object -First 1
@@ -44,7 +45,7 @@ if (!$env:INCLUDE -or $includeDirs.Count -eq 0) {
 }
 $env:Path = "$cudaRoot\bin;$cmakeRoot\CMake\bin;$cmakeRoot\Ninja;$env:Path"
 
-& cmake -S $root -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=$CudaArch -DGGML_CUDA_GRAPHS=ON -DGGML_CUDA_NCCL=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_TESTS=ON
+& cmake -S $root -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON "-DCMAKE_CUDA_ARCHITECTURES=$CudaArch" -DGGML_CUDA_GRAPHS=ON -DGGML_CUDA_NCCL=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_TESTS=ON
 if ($LASTEXITCODE) { throw 'CMake configuration failed.' }
 & cmake --build $build --target turing-serve llama-bench llama-completion test-backend-ops test-neuron-lab test-server-lab -j $Jobs
 if ($LASTEXITCODE) { throw 'Compilation failed.' }
