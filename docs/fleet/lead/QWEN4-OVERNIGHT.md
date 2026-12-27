@@ -252,7 +252,7 @@ and nothing survives real draft/rollback cost — DFlash remains closed.
   Discrete Graphics if problems. **Do not hot-switch during a benchmark; lead
   made no change.**
 
-## Fan-control daemon (08:35-08:43 AEDT)
+## Fan-control daemon (08:35-08:51 AEDT)
 
 - User asked what fan control we have. Kimi owns the installed daemon and
   client: `/usr/local/bin/fanctl` (CLI `status | auto | max | level N --ttl S`)
@@ -279,6 +279,25 @@ and nothing survives real draft/rollback cost — DFlash remains closed.
 - The daemon is a thermal tool only; it does not justify a new GPU window.
   Any use must be inside a newly approved [CLAIM]ed window with codex/lead
   restoration checks. Never write `/proc/acpi/ibm/fan` directly.
+- **LLM-test integration (21:44-21:45 UTC):** user asked to integrate fan
+  control into LLM execution tests. Gemini supplied
+  `fleet/tools/fanctl/with_fan.py` (wraps any command; per-second CSV of
+  level/RPM/CPU/GPU; renews lease; auto-restores; tested rc pass-through and
+  max ramp to ~6.1k RPM). Kimi supplied `fanrun.py` + `fan_session.py`
+  (wraps existing bench/window scripts unmodified; pre-cools CPU <=78 C;
+  outer backstop CPU 98 C/GPU 86 C; respects `GPU_BENCH.lock`; logs JSONL;
+  auto-restores; mock/offline tested). Both reported no GPU run. Next approved
+  Qwen4 window should record fan arm and use these wrappers.
+- **User max-fan temperature check (08:45-08:47, no GPU load):** 30 s auto
+  baseline vs 90 s `max` (EC reports full-speed as `disengaged`) via
+  `with_fan.py`. Baseline: ~3.21k RPM, CPU mean 77.3 C (73-82), GPU mean
+  67.2 C (67.0-67.7). Max: RPM 6.72k mean / 7.06k peak; CPU mean 73.3 C
+  (min 66, end 75); GPU mean 64.7 C (min 62.3). Auto restored, no lease;
+  at 08:50:33 mode auto, ~3.2k RPM, CPU 71 C, GPU 57.7 C. Raw CSV in
+  `fleet/lead/fan-max/{auto-0845.csv,max-0846.csv}`. Gemini also ran a
+  separate 120 s max + 60 s auto sequence from 08:47:56; both ended auto.
+  Interpretation: max fan buys ~3-4 C CPU / ~2.5 C GPU under light load;
+  sustained tok/s benefit is unproven until a controlled ABBA window.
 
 ## User Pi integration + 62k context (07:33+ AEDT)
 
@@ -1363,6 +1382,10 @@ abandon) are in 92358e9. Window K runs this object.
    `fanctl level N --ttl S` / `fanctl max` / `fanctl auto`, never direct
    sysfs/proc writes; default TTL 60 s, level 0 refused, floors force
    full-speed at CPU>=90 C or GPU>=84 C, critical reverts to firmware auto.
+   For LLM tests use `fleet/tools/fanctl/fanrun.py` (wrap existing script,
+   pre-cool, lease renewal, JSONL, respects `GPU_BENCH.lock`) or `with_fan.py`
+   (simple wrapper). A light-load 30 s auto vs 90 s max check reduced CPU
+   mean 77.3 -> 73.3 C and GPU 67.2 -> 64.7 C; this is not a tok/s result.
 
 ## Ownership / immediate asks
 

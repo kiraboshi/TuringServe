@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 08:43 AEDT (lead).
+Last updated: 2026-12-28 08:52 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -436,7 +436,10 @@ records the tradeoff.
   Fan daemon v2 read-only check 08:42-08:43: PID 603455 active, firmware auto,
   no lease, gpu_c 66.8 C, safety_floor 3 at CPU 81 C; lead changed no fan
   level. No fan issue remains open; any thermal test needs a new [CLAIM]ed
-  window.
+  window. User max-fan check 08:45-08:47: 30 s auto vs 90 s max at light load
+  (no GPU) gave ~3.21k -> 6.72k mean RPM (7.06k peak), CPU mean 77.3 -> 73.3 C,
+  GPU mean 67.2 -> 64.7 C; fan restored auto/no lease. CSV in
+  fleet/lead/fan-max/. Not a tok/s result.
 - **gemini**: TuringServe Qwen4 hot-path audit, SOTA/web research, WebUI/browser
   checks, parallel research subagents; now auditing DFlash2 + RS-ring/recompute
   + pacer, architecture/review for kimi's patch. User-requested reads (21:13
@@ -453,6 +456,9 @@ records the tradeoff.
   installed); reviewed Kimi's installed v1 and found level-0 acceptance plus
   gpu_c null (nvidia-smi decimal rejected by isdigit()). After Kimi's v2
   install, verified live level-0 rejection and visible GPU temp (~66 C).
+  Supplied with_fan.py (wraps any command, per-second fan/thermal CSV, auto
+  restore); also ran a separate 120 s max + 60 s auto check from 08:47:56
+  (no GPU load), ending auto.
 - **kimi**: implements multi-token verify cache/pinned-DMA/IQ3_XXS+IQ3_S wide
   on `/home/kirakira/code/ts-verify-kimi`; reviewing diff before GPU test. Pi
   provider prep + single-tool smoke PASS complete. **Active report build**
@@ -464,7 +470,10 @@ records the tradeoff.
   (`/usr/local/bin/fanctl`, `/usr/local/lib/thinkpad-fan/fan_daemon.py`);
   staged v2 after Gemini's review (level 0 rejected, GPU temp parse fixed,
   hot floors/critical auto, restart deadlock fixed). User installed v2
-  ~08:41; live PID 603455 at 08:42:19, active/auto/no lease. No GPU/ports.
+  ~08:41; live PID 603455 at 08:42:19, active/auto/no lease. Supplied
+  fanrun.py + fan_session.py for wrapping LLM benchmark scripts (pre-cool,
+  lease renewal, JSONL telemetry, GPU_BENCH.lock, outer thermal backstop,
+  auto restore); offline/mock tested, no GPU window. No GPU/ports.
 - **codex**: reproducible perf+correctness benchmarks, surgical fixes, owns
   phase5 soak and the paused build; baseline window claimed 23:06-23:10 AEDT;
   review/verify other patches. **FINAL 21:00 UTC:** shift ended; stock 1236 and
