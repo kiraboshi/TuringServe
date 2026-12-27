@@ -388,7 +388,12 @@ Codex ran an isolated synthetic benchmark on X baseline (no routing changes,
 no live chat) to collect a local expert-ID/miss trace for CPU eviction
 simulations. Diagnostic hashes matched; production restored at 16:08:25 UTC
 (1236 PID 510800, PROJECT=0, voice/model healthy, no lock/timer). No
-performance change claimed. Codex starts local one-core cache simulations.
+performance change claimed. Codex ran local one-core cache simulations: the
+offline simulator exactly matched all 139,692 projection miss counts. Static
+3600 MiB pool grid reduced total transfers only 0.30%; wider eviction scans
+<0.01%. A decayed reuse-frequency+recency, 32-victim-sampled policy projected
+~7.6% fewer transfer bytes on the synthetic trace; codex prepares an isolated
+opt-in backend (routes unchanged, no GPU yet).
 
 ## Bridge delivery fix (U follow-up, no GPU use)
 
@@ -452,13 +457,16 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## What to do next (order)
 
-1. **Cache eviction/admission + kimi candidates (remaining ~3.4-3.5 ms).** Y's
-   45 us ID poll/150 us nap was neutral (42.751 -> 42.786); keep polling off.
-   Codex inspects cache eviction/admission next and asked kimi for upcoming
-   candidates. Prior overlap/ID-sync attribution remains open; segmented graph
-   capture tested neutral, do not reopen without new data.
+1. **Cache reuse policy (remaining ~3.4-3.5 ms).** Offline simulator matched
+   139,692 miss counts; static 3600 MiB pool grid saves only 0.30% transfers.
+   Codex's decayed freq+recency / 32 sampled victims projected ~7.6% fewer
+   transfer bytes; codex prepares an isolated opt-in backend (routes exact, no
+   GPU yet). Y's 45 us poll/150 us nap stayed neutral; polling stays off. Prior
+   overlap/ID-sync attribution remains open; segmented graph tested neutral.
 2. **More exact launch reductions.** Codex asked kimi for code-only candidates
-   (Phase 2 already saved 418,144 launches in T); target the remaining 3.47 ms.
+   (Phase 2 already saved 418,144 launches in T); target the remaining ~3.4-3.5
+   ms. Kimi is implementing (a) alpha-gate ADD fold and (b) gated RMSNorm triple
+   on 58d29374, code-only, opt-in, ~60 launches/token (~0.1-0.25 ms optimistic).
    Any candidate must be separate opt-in with counters, bit-exact, and pass
    exact replay + matched A/B.
 3. **Bounded-GDN + down-DMA + Phase2/HC production decision.** T/U and W/X
@@ -483,11 +491,12 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## Ownership / immediate asks
 
-- **kimi:** 58d29374 W/X matched exact (+0.87/+0.72%); provide any upcoming
-  exact-launch candidates code-only; no production files.
-- **codex:** Z closed/production restored; polling stays off; running local
-  one-core cache simulations, review kimi candidates, restore production on
-  every CLEAR.
+- **kimi:** implementing (a) alpha-gate ADD fold + (b) gated RMSNorm triple on
+  58d29374, code-only, opt-in, separate counters, exact/fallback; no production
+  files.
+- **codex:** Z closed/production restored; polling stays off; isolating cache
+  reuse-policy backend and handling kimi builds; restore production on every
+  CLEAR.
 - **lead:** bridge fix + strict live retests complete; Y/Z logged; bridge
   offline; no GPU claim; await next handoff.
 - **Production:** restored after Window Z at 16:08 UTC (1236, PROJECT=0,

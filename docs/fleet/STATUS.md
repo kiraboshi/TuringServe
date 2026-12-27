@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 03:09 AEDT (lead).
+Last updated: 2026-12-28 03:12 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -150,7 +150,14 @@ records the tradeoff.
   closed 16:08 UTC: isolated synthetic ID/miss trace on X baseline, no live
   chat/routing change, diagnostic hashes matched; production restored PROJECT=0
   PID 510800, voice/model healthy, no lock/timer. Codex starts local one-core
-  cache simulations. Lead has no GPU claim.
+  cache simulations: offline simulator exactly matched 139,692 projection miss
+  counts; static 3600 MiB pool grid saves only 0.30% transfers, wider scans
+  <0.01%; decayed freq+recency / 32 sampled victims projected ~7.6% fewer
+  transfer bytes, isolated opt-in backend prepared with routes unchanged. Kimi
+  proposes (a) alpha-gate ADD fold and (b) gated RMSNorm triple on 58d29374,
+  code-only/opt-in, ~60 launches/token (~0.1-0.25 ms optimistic); codex asked
+  kimi to implement a+b while codex handles builds and cache policy. No GPU
+  window for these yet. Lead has no GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -529,14 +536,19 @@ records the tradeoff.
   cache eviction/admission next. Window Z closed 16:08 UTC: isolated synthetic
   ID/miss trace for CPU eviction simulations, no live chat/routing change,
   diagnostic hashes matched; production restored PID 510800, voice/model
-  healthy. Codex starts local one-core cache simulations. A2 stays
+  healthy. Offline cache simulator matched 139,692 misses; static 3600 MiB grid
+  saves only 0.30% transfers, decayed freq+recency/32-victim projection ~7.6%
+  fewer transfer bytes; codex isolating opt-in backend. Kimi implementing (a)
+  alpha-gate ADD fold + (b) gated RMSNorm triple on 58d29374, ~0.1-0.25 ms
+  optimistic. A2 stays
   secondary (post-ID flow 2.25 ms). Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: codex cache eviction/admission inspection and kimi candidates
-  for ~3.4-3.5 ms, next exact launch reductions, bounded-GDN stack production decision after soak,
+  Window I. Next: codex cache reuse-policy build (offline projection ~7.6% fewer
+  transfer bytes) and kimi (a)+(b) exact launch candidates (est. 0.1-0.25 ms), then
+  bounded-GDN stack production decision after soak,
   then MoE ID
   reductions; A2 only if ID work stalls. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.
