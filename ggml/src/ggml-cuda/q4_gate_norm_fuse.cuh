@@ -23,12 +23,14 @@ struct ggml_cuda_q4_alpha_gate_fuse_stats {
 
 struct ggml_cuda_q4_gated_norm_fuse_stats {
     std::atomic<uint64_t> fused{0};
+    std::atomic<uint64_t> kernels_saved{0};
 
     ~ggml_cuda_q4_gated_norm_fuse_stats() {
         const uint64_t n = fused.load(std::memory_order_relaxed);
+        const uint64_t k = kernels_saved.load(std::memory_order_relaxed);
         if (n > 0) {
             fprintf(stderr, "[q4-gated-norm-fuse] fused=%llu kernels_saved=%llu\n",
-                    (unsigned long long) n, (unsigned long long) (3 * n));
+                    (unsigned long long) n, (unsigned long long) k);
         }
     }
 };

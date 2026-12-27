@@ -4107,9 +4107,9 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph 
         }
         int sig_i = -1;
         if (mulw_i > 0) {
-            for (int k = mulw_i + 1; k < cgraph->n_nodes && k <= mulw_i + 8; ++k) {
+            for (int k = mulw_i + 1; k < cgraph->n_nodes && k <= mulw_i + 12; ++k) {
                 const ggml_tensor * n = cgraph->nodes[k];
-                if (n->op == GGML_OP_NONE || n->op == GGML_OP_RESHAPE || n->op == GGML_OP_VIEW) {
+                if (n->op == GGML_OP_NONE || n->op == GGML_OP_RESHAPE || n->op == GGML_OP_VIEW || n->op == GGML_OP_CONT) {
                     continue;
                 }
                 if (n->op == GGML_OP_UNARY && ggml_get_unary_op(n) == GGML_UNARY_OP_SIGMOID) {
@@ -4136,9 +4136,33 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph 
             const ggml_tensor * sig_node  = cgraph->nodes[sig_i];
             ggml_tensor *       out_node  = cgraph->nodes[out_i];
             if (out_node->src[0] == mulw_node && out_node->src[1] == sig_node) {
-                const ggml_tensor * input   = rms_node->src[0];
-                const ggml_tensor * weights = mulw_node->src[1];
-                const ggml_tensor * gate    = sig_node->src[0];
+                const ggml_tensor * input      = rms_node->src[0];
+                const ggml_tensor * weights    = mulw_node->src[1];
+                const ggml_tensor * sig_in     = sig_node->src[0];
+                const ggml_tensor * gate_buf   = sig_in;
+                const ggml_tensor * cont_node  = nullptr;
+                int                 cont_i     = -1;
+                int                 view_z_i   = -1;
+                bool                cont_path  = false;
+
+                if (sig_in && sig_in->op == GGML_OP_RESHAPE && sig_in->src[0] &&
+                    sig_in->src[0]->op == GGML_OP_CONT && sig_in->src[0]->src[0]) {
+                    cont_node = sig_in->src[0];
+                    const ggml_tensor * view_z = cont_node->src[0];
+                    for (int k = i + 1; k < sig_i; ++k) {
+                        if (cgraph->nodes[k] == cont_node) {
+                            cont_i = k;
+                        }
+                        if (cgraph->nodes[k] == view_z) {
+                            view_z_i = k;
+                        }
+                    }
+                    if (cont_i > i && cont_i < sig_i && view_z_i > i && view_z_i < cont_i) {
+                        gate_buf  = view_z;
+                        cont_path = true;
+                    }
+                }
+
                 const int64_t ncols     = input ? input->ne[0] : 0;
                 const int64_t nrows     = input ? input->ne[1] : 0;
                 const int64_t nchannels = input ? input->ne[2] : 0;
@@ -4146,9 +4170,9 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph 
                 float eps = 0.0f;
                 memcpy(&eps, rms_node->op_params, sizeof(float));
                 const int out_nodes[] = { out_i };
-                if (input && weights && gate && mulw_node->type == GGML_TYPE_F32 &&
+                if (input && weights && sig_in && gate_buf && mulw_node->type == GGML_TYPE_F32 &&
                     sig_node->type == GGML_TYPE_F32 && out_node->type == GGML_TYPE_F32 &&
-                    input->type == GGML_TYPE_F32 && weights->type == GGML_TYPE_F32 && gate->type == GGML_TYPE_F32 &&
+                    input->type == GGML_TYPE_F32 && weights->type == GGML_TYPE_F32 && gate_buf->type == GGML_TYPE_F32 &&
                     eps >= 0.0f &&
                     ncols > 0 && ncols <= 65536 && nrows > 0 && nrows <= 65535 &&
                     nchannels > 0 && nchannels <= 65535 && nsamples > 0 && nsamples <= 65535 &&
@@ -4156,7 +4180,7 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph 
                     mulw_node->ne[0] == ncols && mulw_node->ne[1] == nrows && mulw_node->ne[2] == nchannels && mulw_node->ne[3] == nsamples &&
                     out_node->ne[0] == ncols && out_node->ne[1] == nrows && out_node->ne[2] == nchannels && out_node->ne[3] == nsamples &&
                     sig_node->ne[0] == ncols && sig_node->ne[1] == nrows && sig_node->ne[2] == nchannels && sig_node->ne[3] == nsamples &&
-                    gate->ne[0] == ncols && gate->ne[1] == nrows && gate->ne[2] == nchannels && gate->ne[3] == nsamples &&
+                    ggml_nelements(gate_buf) == ggml_nelements(out_node) &&
                     input->nb[0] == sizeof(float) && input->nb[1] % sizeof(float) == 0 &&
                     input->nb[2] % sizeof(float) == 0 && input->nb[3] % sizeof(float) == 0 &&
                     weights->nb[0] == sizeof(float) && weights->nb[1] % sizeof(float) == 0 &&
@@ -4165,20 +4189,24 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph 
                     (weights->ne[1] == 1 || weights->ne[1] == nrows) &&
                     (weights->ne[2] == 1 || weights->ne[2] == nchannels) &&
                     (weights->ne[3] == 1 || weights->ne[3] == nsamples) &&
-                    ggml_is_contiguous(out_node) && ggml_is_contiguous(gate) &&
+                    ggml_is_contiguous(out_node) && ggml_is_contiguous(gate_buf) &&
                     (out_node->flags & GGML_TENSOR_FLAG_COMPUTE) != 0 &&
+                    (!cont_path || (cont_node->type == GGML_TYPE_F32 &&
+                                    q4_fuse_intermediate_elidable(cgraph, i, out_i, cont_i) &&
+                                    q4_fuse_intermediate_elidable(cgraph, i, out_i, view_z_i))) &&
                     q4_fuse_intermediate_elidable(cgraph, i, out_i, i) &&
                     q4_fuse_intermediate_elidable(cgraph, i, out_i, mulw_i) &&
                     q4_fuse_intermediate_elidable(cgraph, i, out_i, sig_i) &&
                     q4_fuse_input_ready(cgraph, i, out_i, input) &&
                     q4_fuse_input_ready(cgraph, i, out_i, weights) &&
-                    q4_fuse_input_ready(cgraph, i, out_i, gate) &&
+                    q4_fuse_input_ready(cgraph, i, out_i, gate_buf) &&
                     !q4_fuse_ranges_overlap(out_node, input) &&
                     !q4_fuse_ranges_overlap(out_node, weights) &&
-                    !q4_fuse_ranges_overlap(out_node, gate) &&
+                    !q4_fuse_ranges_overlap(out_node, gate_buf) &&
                     ggml_cuda_check_fusion_memory_ranges(cgraph, i, out_i - i + 1, out_nodes, 1)) {
-                    ggml_cuda_op_q4_gated_norm_fuse(*cuda_ctx, rms_node, weights, gate, out_node);
+                    ggml_cuda_op_q4_gated_norm_fuse(*cuda_ctx, rms_node, weights, gate_buf, out_node);
                     q4_gated_norm_fuse_stats.fused.fetch_add(1, std::memory_order_relaxed);
+                    q4_gated_norm_fuse_stats.kernels_saved.fetch_add(cont_path ? 4 : 3, std::memory_order_relaxed);
                     return out_i - i;
                 }
             }
