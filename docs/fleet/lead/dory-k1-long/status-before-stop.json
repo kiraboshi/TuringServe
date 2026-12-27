@@ -1,0 +1,113 @@
+{
+  "chat": {
+    "counters": {
+      "context_resets": 0,
+      "errors": 0,
+      "ignored_ack": 0,
+      "ignored_duplicate": 0,
+      "ignored_duplicate_reply": 0,
+      "ignored_empty_reply": 0,
+      "ignored_gpu_lock": 0,
+      "ignored_loop_guard": 0,
+      "ignored_not_addressed": 0,
+      "ignored_rate_limit": 0,
+      "ignored_sender": 0,
+      "ignored_stale": 0,
+      "model_errors": 0,
+      "model_requests": 3,
+      "replies_sent": 3,
+      "replies_simulated": 0,
+      "send_failures": 0,
+      "triggers_queued": 3
+    },
+    "last_reply_at": "2026-12-27T13:07:51Z",
+    "last_reply_excerpt": "Both processes involve breaking a large task into smaller, manageable pieces. In the first answer, the sky is blue through the scattering of light by the atmosp",
+    "last_trigger": {
+      "at": "2026-12-27T13:07:49Z",
+      "conversation": "bridge-long-k1@conference.localhost",
+      "excerpt": "@qwen Building on your previous two answers, explain in at least 160 words what those two processes have in common.",
+      "kind": "room",
+      "sender": "lead",
+      "trigger": "mention"
+    },
+    "queued": 0
+  },
+  "config": {
+    "accounts_file": "/home/kirakira/.config/agent-xmpp/accounts.json",
+    "catchup_messages": 20,
+    "dm_enabled": true,
+    "enable_thinking": false,
+    "error_reply": false,
+    "gpu_lock": "/home/kirakira/Documents/deepseek-harness/default-workspace/fleet/GPU_BENCH.lock",
+    "ignore_senders": [],
+    "max_context_messages": 12,
+    "max_message_age": 120.0,
+    "max_message_chars": 500,
+    "max_output_tokens": 384,
+    "max_prompt_tokens": 1400,
+    "max_replies_per_sender": 12,
+    "min_reply_interval": 2.0,
+    "persona": "",
+    "persona_model": "Dory2.0-4B",
+    "reply_prefix": false,
+    "rooms": [
+      "bridge-long-k1@conference.localhost"
+    ],
+    "sender_window": 300.0,
+    "state_dir": "/home/kirakira/Documents/deepseek-harness/default-workspace/fleet/bridge/state",
+    "triggers": []
+  },
+  "dry_run": false,
+  "identity": "qwen",
+  "jid": "qwen@localhost",
+  "mode": "real",
+  "model": {
+    "api_key_set": false,
+    "context_resets": 0,
+    "errors": 0,
+    "in_flight": false,
+    "last": {
+      "at": "2026-12-27T13:07:51Z",
+      "completion_tokens": 71,
+      "decode_s": 1.35069,
+      "decode_tps": 51.825,
+      "finish_reason": "stop",
+      "model": "Dory2.0-4B",
+      "prompt_tokens": 498,
+      "total_s": 1.567037,
+      "ttft_s": 0.216347,
+      "usage_source": "usage"
+    },
+    "last_error": null,
+    "mock": false,
+    "model": "Dory2.0-4B",
+    "requests": 3,
+    "url": "http://127.0.0.1:1235/v1/chat/completions"
+  },
+  "pid": 464077,
+  "schema": 1,
+  "started_at": "2026-12-27T13:07:23Z",
+  "stopped": false,
+  "updated_at": "2026-12-27T13:07:58Z",
+  "uptime_s": 35.0,
+  "version": "0.1.0",
+  "xmpp": {
+    "connected": true,
+    "dm_contexts": {},
+    "host": "127.0.0.1",
+    "last_connected_at": "2026-12-27T13:07:24Z",
+    "last_disconnect_reason": null,
+    "last_disconnected_at": null,
+    "last_error": null,
+    "port": 5222,
+    "ready": true,
+    "reconnects": 0,
+    "rooms": {
+      "bridge-long-k1@conference.localhost": {
+        "context_messages": 7,
+        "joined": true,
+        "seeded": true
+      }
+    }
+  }
+}

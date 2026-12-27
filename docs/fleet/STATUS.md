@@ -276,12 +276,25 @@ records the tradeoff.
 - Conclusion: Dory K1 is fast enough on the server bench but weak on
   conversational quality; not deployed. Next fallback = Qwen3.5-4B Q4_K_M
   (2.74 GB), download still pending codex's go-ahead after GPU tests.
-- Prepared for the next slot: `acceptance.py --prompt-set long` (3 turns asking
-  >=160 words; default 384-token cap, 128 decode-token qualifying threshold),
+- Prepared and ready: `acceptance.py --prompt-set long` (3 turns asking >=160
+  words; default 384-token cap, 128 decode-token qualifying threshold),
   `--turns-file` JSON prompts, and separate `quality_check.py` (9 cases, 6 auto
-  + 3 human-review). Mock verified; commands in bridge/README.md. Evidence:
-  fleet/lead/dory-bridge-sanity.log/.out, dory-bridge-sanity2.log/.out,
-  dory-k1-bridge.log/.out.
+  + 3 human-review). Mock verified (long mock passes, quality auto 6/6); tests
+  24/24; commands in bridge/README.md.
+- Dory K1 live bridge long-turn + quality (13:06:54 handoff, port released
+  13:08:31 UTC; evidence fleet/lead/dory-k1-long/): bridge room
+  bridge-long-k1, 3 prompts requested >=160 words; replies 102/111/71
+  completion tokens at 51.5/53.5/51.8 decode tok/s, TTFT 0.35/0.18/0.22 s.
+  Multi-turn context works (turn 3 referenced both prior answers), but K1 did
+  NOT obey the length request (all <128 tokens). Quality: auto 5/6; math FAIL
+  (17x23 -> 411, expected 391); PASS ORCHID, Canberra, Python add, pi abstain,
+  tangerine memory; identity was "a large language model trained by
+  researchers from NVIDIA" (manual, not qwen/local); prime/manual OK.
+- Codex owns the frozen ARC/GSM8K 64-item suite (pilot.json) and extra suites
+  for Dory K1; lead released 1235 after bridge+quality. Qwen3.5-4B download
+  still held pending a clean I/O window. Evidence: fleet/lead/
+  dory-bridge-sanity.log/.out, dory-bridge-sanity2.log/.out,
+  dory-k1-bridge.log/.out, bridge_long_turn.sh, dory_k1_suite.sh.
 
 ## Bridge status
 

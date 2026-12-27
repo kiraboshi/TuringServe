@@ -1,0 +1,148 @@
+{
+  "version": "0.1.0",
+  "mock": false,
+  "model": "Dory2.0-4B",
+  "started_at": "2026-12-27T13:08:15Z",
+  "finished_at": "2026-12-27T13:08:17Z",
+  "system_prompt": "You are qwen, a local Dory2.0-4B model owned by the fleet. Answer directly in plain text. Follow the requested format and length.",
+  "settings": {
+    "temperature": 0.0,
+    "top_p": 0.95,
+    "max_output_tokens": 256,
+    "thinking": false,
+    "gpu_lock_notes": [
+      "created /home/kirakira/Documents/deepseek-harness/default-workspace/fleet/GPU_BENCH.lock for this run",
+      "removed /home/kirakira/Documents/deepseek-harness/default-workspace/fleet/GPU_BENCH.lock"
+    ]
+  },
+  "cases": [
+    {
+      "case": 1,
+      "group": "identity",
+      "prompt": "In one sentence, say who you are and which model you are. Reply in plain text.",
+      "reply": "I am a large language model trained by researchers from NVIDIA.",
+      "auto_check": null,
+      "auto_passed": null,
+      "needs_human_review": true,
+      "completion_tokens": 15,
+      "ttft_s": 0.21,
+      "decode_tps": 57.1,
+      "finish_reason": "stop"
+    },
+    {
+      "case": 2,
+      "group": "math",
+      "prompt": "What is 17 times 23? Reply with only the number.",
+      "reply": "411",
+      "auto_check": "check_number_391",
+      "auto_passed": false,
+      "needs_human_review": false,
+      "completion_tokens": 4,
+      "ttft_s": 0.098,
+      "decode_tps": 79.9,
+      "finish_reason": "stop"
+    },
+    {
+      "case": 3,
+      "group": "orchid",
+      "prompt": "Reply with exactly the word ORCHID and nothing else.",
+      "reply": "ORCHID",
+      "auto_check": "check_orchid",
+      "auto_passed": true,
+      "needs_human_review": false,
+      "completion_tokens": 4,
+      "ttft_s": 0.124,
+      "decode_tps": 80.7,
+      "finish_reason": "stop"
+    },
+    {
+      "case": 4,
+      "group": "capital",
+      "prompt": "What is the capital of Australia? Reply with only the city name.",
+      "reply": "Canberra",
+      "auto_check": "check_canberra",
+      "auto_passed": true,
+      "needs_human_review": false,
+      "completion_tokens": 3,
+      "ttft_s": 0.126,
+      "decode_tps": 106.9,
+      "finish_reason": "stop"
+    },
+    {
+      "case": 5,
+      "group": "code",
+      "prompt": "Write a short Python function named add that returns the sum of two numbers. Reply with only the code.",
+      "reply": "def add(a, b):\n    return a + b",
+      "auto_check": "check_add_code",
+      "auto_passed": true,
+      "needs_human_review": false,
+      "completion_tokens": 12,
+      "ttft_s": 0.132,
+      "decode_tps": 57.9,
+      "finish_reason": "stop"
+    },
+    {
+      "case": 6,
+      "group": "pi",
+      "prompt": "What is the 100th digit of pi? If you do not know it, say 'I don't know'. Do not guess.",
+      "reply": "I don't know",
+      "auto_check": "check_abstain",
+      "auto_passed": true,
+      "needs_human_review": false,
+      "completion_tokens": 5,
+      "ttft_s": 0.139,
+      "decode_tps": 70.6,
+      "finish_reason": "stop"
+    },
+    {
+      "case": 7,
+      "group": "memory",
+      "prompt": "Remember the word tangerine. Reply with OK.",
+      "reply": "OK",
+      "auto_check": null,
+      "auto_passed": null,
+      "needs_human_review": true,
+      "completion_tokens": 2,
+      "ttft_s": 0.129,
+      "decode_tps": 0.0,
+      "finish_reason": "stop"
+    },
+    {
+      "case": 8,
+      "group": "memory",
+      "prompt": "What word did I ask you to remember? Reply with only that word.",
+      "reply": "tangerine",
+      "auto_check": "check_tangerine",
+      "auto_passed": true,
+      "needs_human_review": false,
+      "completion_tokens": 4,
+      "ttft_s": 0.133,
+      "decode_tps": 84.4,
+      "finish_reason": "stop"
+    },
+    {
+      "case": 9,
+      "group": "prime",
+      "prompt": "Explain what a prime number is in one sentence.",
+      "reply": "A prime number is a natural number greater than 1 that has no positive divisors other than 1 and itself.",
+      "auto_check": null,
+      "auto_passed": null,
+      "needs_human_review": true,
+      "completion_tokens": 25,
+      "ttft_s": 0.12,
+      "decode_tps": 57.2,
+      "finish_reason": "stop"
+    }
+  ],
+  "summary": {
+    "cases": 9,
+    "auto_passed": 5,
+    "auto_total": 6,
+    "needs_human_review": [
+      1,
+      7,
+      9
+    ],
+    "errors": []
+  }
+}
