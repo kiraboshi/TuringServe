@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 02:38 AEDT (lead).
+Last updated: 2026-12-28 02:51 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T and U; production 1236 is active at PROJECT=0 (PID 501797 at 02:35),
+  T, U, V and W; production 1236 is active at PROJECT=0 (PID 505872 at 02:48),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -125,8 +125,18 @@ records the tradeoff.
   peaks 85/80.41 C; ~3.5-3.6 ms/token remains. Bridge caveat found: outbound
   hard-clip 2000 chars and history clip 500 default made U T1/T2 XMPP text
   clipped (engine finish=stop); reported to codex; T3 recall from first-500-char
-  summaries. Codex asked kimi for next exact launch reductions. Lead has no GPU
-  claim.
+  summaries. Bridge fix: configurable --max-outbound-chars plus clip
+  warning/counter and chars=N finish=... in reply logs; live script now
+  MAX_OUTPUT=300/history 2000/outbound 2000 and strict verdict (finish=stop,
+  completion<300, chars<=2000, no clip); 26 unit tests plus isolated mock
+  end-to-end pass. Window V closed 15:42 UTC: GDN direct 5aad7405 exact 360
+  rows/34,920 fusions but 41.975 -> 41.216 (-1.81%), rejected; production
+  restored PROJECT=0 PID 503969. Window W closed 15:49 UTC: 58d29374 bounded
+  guard + down DMA, 360 rows exact, 3 hashes matched, 34,920 fusions, on 42.633
+  vs off 42.266 (+0.87%, tentative), peaks 88/79.75 C, no throttle; production
+  restored PROJECT=0 PID 505872, voice/model healthy. Codex will run reverse
+  order then asks lead for strict 300-token delivery retest at ~15:54 UTC in
+  qwen4-gdn-live4; awaiting explicit handoff. Lead has no GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -481,14 +491,25 @@ records the tradeoff.
   PROJECT=0 PID 501797, voice/model healthy; live server 42.48/43.58/43.54,
   peaks 85/80.41 C; ~3.5-3.6 ms/token remains. Bridge caveat: outbound
   hard-clip 2000 chars and history 500-char default clipped U T1/T2 XMPP text
-  (engine finish=stop); T3 recall from first-500-char summaries. A2 stays
+  (engine finish=stop); T3 recall from first-500-char summaries. Bridge fixed:
+  configurable outbound cap, clip logging/counter, chars= in reply logs; live
+  defaults 300 tokens/2000 history/2000 outbound and strict finish/chars/no-clip
+  verdict; 26 tests + mock end-to-end pass. Window V closed 15:42 UTC: GDN
+  direct 5aad7405 exact 360 rows/34,920 fusions but 41.975 -> 41.216 (-1.81%),
+  rejected; production restored PID 503969. Window W closed 15:49 UTC:
+  58d29374 bounded guard + down DMA, 360 rows exact, 3 hashes matched, 34,920
+  fusions, on 42.633 vs off 42.266 (+0.87%, tentative), peaks 88/79.75 C, no
+  throttle; production restored PID 505872, voice/model healthy. Codex will run
+  reverse order and strict 300-token live retest at ~15:54 UTC in
+  qwen4-gdn-live4. A2 stays
   secondary (post-ID flow 2.25 ms). Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: next exact launch reductions, overlap/ID-sync attribution for
-  ~3.5-3.6 ms, marked-stack production decision after soak, then MoE ID
+  Window I. Next: X reverse-order + strict 300-token live at ~15:54 UTC, then
+  next exact launch reductions, overlap/ID-sync attribution for ~3.4-3.6 ms,
+  marked-stack production decision after soak, then MoE ID
   reductions; A2 only if ID work stalls. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.
 - Evidence for Dory: fleet/lead/dory-bridge-sanity.log/.out,
