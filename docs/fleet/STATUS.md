@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 01:46 AEDT (lead). Update this file or post corrections in `#tasks`.
+Last updated: 2026-12-28 01:55 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -55,9 +55,9 @@ records the tradeoff.
   fixed-cache benchmark after it; a desktop phase-6 session is also active.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
-  production Qwen4 and ayi were restored after H, J, K, L, M and N; production
-  1236 is active at PROJECT=0 (PID 488439) at 01:46. Kimi's profiler build
-  passed at 00:54
+  production Qwen4 and ayi were restored after H, J, K, L, M, N and O;
+  production 1236 is active at PROJECT=0 (PID 490627 at 01:54), voice active,
+  lock clear. Kimi's profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
   UTC: profile off 37.67 vs on 35.95 tok/s, 90.4% hit, 8805/8820 slots,
   min-free 731/729 MiB. Window J completed 14:08 UTC: 4,608 tokens at 8,730
@@ -83,10 +83,16 @@ records the tradeoff.
   no throttling; saves 0.64 ms, leaves 6.02 ms to 50. Production restored
   unchanged at PROJECT=0; mode 2 candidate. Kimi's code-only HC/residual launch
   review: Phase 1 cuts 1,209 -> 647 stream ops/token via R1/R3/R2 (estimated
-  1-2.5 ms if launch-bound; needs A/B); codex requested opt-in code. Codex
-  proposed Window O at 14:50 UTC (01:50 AEDT): live 3-turn bridge test on
-  isolated 1237 paired mode 2, explicit handoff only; lead pre-created room
-  qwen4-paired3 and script. No lock; hold GPU until handoff. Lead has no GPU
+  1-2.5 ms if launch-bound; needs A/B); codex requested opt-in code. Window O
+  passed 14:49-14:50 UTC: 360 logits row byte-identical; lead's isolated 3-turn
+  bridge test on 1237 paired mode 2 returned 38.7/40.4/39.4 tok/s, 384/289/214
+  completion tokens (all >=128), turn 3 referenced both prior answers, 3
+  requests/3 replies/0 errors; bridge stopped 01:50:31; evidence
+  fleet/lead/qwen4-paired3/. Codex CLEAR at 14:51:54 UTC restored production
+  1236 at PROJECT=0, voice healthy, timer/lock clear; 360 FP32 logit rows
+  byte-identical across 0/2/reference; codex live server 38.81/40.35/39.30
+  tok/s, CPU/GPU peaks 83/74.72 C, no thermal slowdown. Kimi's Phase 1 HC fusion
+  code ready (opt-in default off); lead gave nvcc check GO. Lead has no GPU
   claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
@@ -370,8 +376,8 @@ records the tradeoff.
   overnight. Don't get sidetracked."):** all newer-model work PAUSED. Window G
   (Gemma 4 E2B) cancelled before service changes; E2B verified file remains on
   disk but unused; E4B partial removed; Qwen4 production was restored after
-  Window L on 1236; currently stopped for Window M (isolated 1237, PID 485792),
-  voice/bridge state restored on CLEAR; bridge offline. Window D
+  Window O on 1236 (PROJECT=0, PID 490627), voice healthy, lock clear; bridge
+  offline. Window D
   matched ordinary is 37.23
   tok/s 3x384 at 8805 slots (seggraphs ON 36.29, keep off); group-verify
   neutral. Window I profile-off control is 37.67 tok/s (profile-on 35.95), 3/3
@@ -400,18 +406,26 @@ records the tradeoff.
   6.02 ms to 50. Production restored unchanged at PROJECT=0; mode 2 candidate.
   Kimi's bit-exact HC/residual launch review: Phase 1 cuts 1,209 -> 647 stream
   ops/token (402 kernels + 160 memcpys) via R1/R3/R2; expected 1-2.5 ms/token
-  if launch-bound, alone short; codex asked code-only opt-in on fb75916. Codex
-  proposed Window O 14:50 UTC (01:50 AEDT): live 3-turn bridge test on isolated
-  1237 paired mode 2, >=128 tokens each, explicit handoff only; lead pre-created
-  room qwen4-paired3 and prepared `lead/bridge_qwen4_paired3.sh`. A2 stays
+  if launch-bound, alone short. Kimi's Phase 1 code is ready in isolated
+  ts-hcfuse-kimi at fb75916, backend-only and opt-in
+  `TURINGSERVE_Q4_HC_FUSE=1` (default off, per-node fallback); nvcc check GO
+  after CLEAR. Window
+  O live paired bridge test PASSED at 14:49-14:50 UTC: 360 logits byte-identical
+  (PROJECT 0 vs 2); isolated room qwen4-paired3, 3 turns all >=128 completion
+  tokens at 38.7 / 40.4 / 39.4 tok/s (TTFT 2.09 / 1.523 / 1.306 s); turn 3
+  recalled both prior answers; 3 requests, 3 replies, 0 errors; bridge stopped;
+  T1 hit 384 cap (truncated). Evidence fleet/lead/qwen4-paired3/. Codex CLEAR
+  14:51:54 UTC restored production PROJECT=0, voice healthy, lock clear; 360 FP32
+  logit rows byte-identical across 0/2/reference; codex live server
+  38.81/40.35/39.30 tok/s, CPU/GPU peaks 83/74.72 C, no thermal slowdown. A2 stays
   secondary (post-ID flow 2.25 ms). Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: Window O live paired bridge test, mode 2 validation,
-  HC/residual Phase 1, then MoE ID upload/grouped-transfer reductions; A2 only
-  if ID work stalls. See
+  Window I. Next: HC fusion Phase 1 CPU check/review and isolated GPU parity,
+  mode 2 validation, then MoE ID upload/grouped-transfer reductions; A2 only if
+  ID work stalls. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.
 - Evidence for Dory: fleet/lead/dory-bridge-sanity.log/.out,
   dory-bridge-sanity2.log/.out, dory-k1-bridge.*, dory-k1-long/,
