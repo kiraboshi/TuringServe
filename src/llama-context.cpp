@@ -7362,6 +7362,16 @@ size_t llama_context::moe_restore_window_slabs(size_t target_bytes) {
     return moe_slots->restore_window_slabs(target_bytes);
 }
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 namespace {
 static int64_t kv_pressure_now_us() {
     // Dynamic per-step test-clock hook (mutated mid-lifetime by pressure-ladder tests).
@@ -7379,6 +7389,15 @@ static long kv_pressure_read_avail_kb() {
     if (llama_ctx_env::try_parse_int64_exact(std::getenv("LLAMA_MOE_TEST_MEMAVAIL_KB"), kb_override)) {
         return (long) kb_override;
     }
+#ifdef _WIN32
+    MEMORYSTATUSEX ms = {};
+    ms.dwLength = sizeof(ms);
+    // ullAvailPhys is the Windows analogue of MemAvailable.
+    if (!GlobalMemoryStatusEx(&ms)) {
+        return -1;
+    }
+    return (long) (ms.ullAvailPhys / 1024);
+#else
     FILE * f = std::fopen("/proc/meminfo", "r");
     if (!f) {
         return -1;
@@ -7394,6 +7413,7 @@ static long kv_pressure_read_avail_kb() {
     }
     std::fclose(f);
     return avail_kb;
+#endif
 }
 
 static size_t kv_memory_live_bytes(const llama_memory_i * mem) {

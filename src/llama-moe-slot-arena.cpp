@@ -1007,7 +1007,7 @@ void llama_moe_slot_runtime::impl::log_resize_profile(const char * ev, const cha
     std::string occ, wns;
     cache_snapshot(occ, wns);
     const long rss = moe_read_proc_value("/proc/self/status", "VmRSS");
-    const long avail = moe_read_proc_value("/proc/meminfo", "MemAvailable");
+    const long avail = pressure_read_avail_kb();
     const long read_bytes = moe_read_proc_value("/proc/self/io", "read_bytes");
     const long rchar = moe_read_proc_value("/proc/self/io", "rchar");
     p.observer_ns = now_ns() - t_prep;
@@ -1918,7 +1918,7 @@ bool llama_moe_slot_runtime::impl::resize_decode_window_layers(const std::vector
         }
     }
     new_est_bytes += new_est_bytes / 64; // ~2% 对齐/guard 余量
-    const long avail_kb = moe_read_proc_value("/proc/meminfo", "MemAvailable");
+    const long avail_kb = pressure_read_avail_kb();
     // 原子路径要**同时持有旧组 + 新组**，所需额外内存是整份 new_est（不是差值）。
     const double new_est_mb = (double) new_est_bytes / (1024.0 * 1024.0);
     const bool allow_atomic = !full_rebuild &&
