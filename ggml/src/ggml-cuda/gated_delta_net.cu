@@ -93,13 +93,11 @@ gated_delta_net_cuda(const float * q,
 
     const int64_t attn_score_elems = S_v * H * n_tokens * n_seqs;
     float *       attn_data        = dst;
-    float *       state            = dst + attn_score_elems;
 
     // input state holds s0 only: [S_k, S_v, H, n_seqs] — seq stride is D = H * S_k * S_v.
     // output state layout (per-slot D * n_seqs) — same per-(seq,head) offset as before.
     const int64_t state_in_offset  = sequence * H * S_k * S_v + h_idx * S_k * S_v;
     const int64_t state_out_offset = (sequence * H + h_idx) * S_k * S_v;
-    state += state_out_offset;
     curr_state += state_in_offset + col * S_k;
     attn_data += (sequence * n_tokens * H + h_idx) * S_v;
 
@@ -233,10 +231,11 @@ gated_delta_net_cuda(const float * q,
     }
 
     if constexpr (!keep_rs_t) {
+        float * final_state = snapshots + state_out_offset;
 #pragma unroll
         for (int r = 0; r < rows_per_lane; r++) {
-            const int i          = r * warp_size + lane;
-            state[col * S_k + i] = s_shard[r];
+            const int i                = r * warp_size + lane;
+            final_state[col * S_k + i] = s_shard[r];
         }
     }
 }

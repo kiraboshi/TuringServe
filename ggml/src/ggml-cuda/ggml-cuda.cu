@@ -3987,6 +3987,148 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph 
         }
     }
 
+    // Qwen4 K=1 decode commits the final state into the single-row recurrent cache.
+    // Write it directly from the GDN kernel into the CPY destination and skip the CPY
+    // plus any state-tail views consumed only inside this span.
+    if (node->op == GGML_OP_GATED_DELTA_NET && i + 2 < cgraph->n_nodes &&
+        node->type == GGML_TYPE_F32 &&
+        ggml_get_op_params_i32(node, 0) == 1 &&
+        ggml_get_op_params_i32(node, 3) == 0 &&
+        ggml_get_op_params_i32(node, 6) != 3) {
+        static const bool gdn_commit = [] {
+            const char * v = std::getenv("TURINGSERVE_Q4_GDN_COMMIT");
+            return v && std::strcmp(v, "1") == 0;
+        }();
+        struct q4_gdn_commit_stats {
+            std::atomic<int64_t> fused{0};
+            ~q4_gdn_commit_stats() {
+                const int64_t n = fused.load(std::memory_order_relaxed);
+                if (n > 0) {
+                    std::fprintf(stderr, "[q4-gdn-commit] fused=%lld kernels_saved=%lld\n",
+                            (long long) n, (long long) n);
+                }
+            }
+        };
+        static q4_gdn_commit_stats stats;
+        const ggml_tensor * src_q     = node->src[0];
+        const ggml_tensor * src_v     = node->src[2];
+        const ggml_tensor * src_state = node->src[5];
+        if (gdn_commit && src_q && src_v && src_state &&
+            src_state->type == GGML_TYPE_F32 && ggml_is_contiguous(src_state) &&
+            !(node->flags & GGML_TENSOR_FLAG_OUTPUT)) {
+            const int64_t S_k      = src_q->ne[0];
+            const int64_t S_v      = src_v->ne[0];
+            const int64_t H        = src_v->ne[1];
+            const int64_t n_tokens = src_v->ne[2];
+            const int64_t n_seqs   = src_v->ne[3];
+            if (S_k > 0 && S_k <= 4096 && S_v > 0 && S_v <= 4096 && H > 0 && H <= 4096 &&
+                n_tokens > 0 && n_tokens <= 32 && n_seqs > 0 && n_seqs <= 8 &&
+                src_q->ne[2] == n_tokens) {
+                const size_t attn_bytes  = (size_t) S_v * H * n_tokens * n_seqs * sizeof(float);
+                const size_t state_bytes = (size_t) S_k * S_v * H * n_seqs * sizeof(float);
+                if (ggml_nbytes(node) == attn_bytes + state_bytes) {
+                    int j = -1;
+                    for (int k = i + 1; k < cgraph->n_nodes && k - i <= 8; ++k) {
+                        const enum ggml_op op = cgraph->nodes[k]->op;
+                        if (op == GGML_OP_NONE || op == GGML_OP_RESHAPE || op == GGML_OP_VIEW) {
+                            continue;
+                        }
+                        if (op == GGML_OP_CPY) {
+                            j = k;
+                        }
+                        break;
+                    }
+                    if (j > i + 1) {
+                        ggml_tensor * cpy  = cgraph->nodes[j];
+                        ggml_tensor * src0 = cpy->src[0];
+                        ggml_tensor * dstv = cpy->src[1];
+                        bool ok = cpy->type == GGML_TYPE_F32 &&
+                            !(cpy->flags & GGML_TENSOR_FLAG_OUTPUT) &&
+                            src0 && dstv &&
+                            src0->type == GGML_TYPE_F32 && dstv->type == GGML_TYPE_F32 &&
+                            ggml_is_contiguous(src0) && ggml_is_contiguous(dstv) &&
+                            ggml_is_contiguous(cpy) &&
+                            ggml_nbytes(src0) == state_bytes && ggml_nbytes(dstv) == state_bytes &&
+                            src0->ne[0] == S_k && src0->ne[1] == S_v && src0->ne[2] == H && src0->ne[3] == n_seqs &&
+                            src0->data != nullptr && node->data != nullptr && cpy->data != nullptr &&
+                            cpy->data == dstv->data &&
+                            (const char *) src0->data == (const char *) node->data + attn_bytes;
+                        const ggml_tensor * root = ok ? src0 : nullptr;
+                        for (int hops = 0; ok && root && root != node && hops < 8; ++hops) {
+                            root = root->view_src;
+                        }
+                        ok = ok && root == node;
+                        if (ok) {
+                            const uintptr_t dst_lo  = (uintptr_t) cpy->data;
+                            const uintptr_t dst_hi  = dst_lo + state_bytes;
+                            const uintptr_t node_lo = (uintptr_t) node->data;
+                            const uintptr_t node_hi = node_lo + ggml_nbytes(node);
+                            const uintptr_t src_lo  = (uintptr_t) src_state->data;
+                            const uintptr_t src_hi  = src_lo + ggml_nbytes(src_state);
+                            if (src_state->data == nullptr ||
+                                !(dst_hi <= node_lo || dst_lo >= node_hi)) {
+                                ok = false;
+                            } else if (!( (dst_hi <= src_lo || dst_lo >= src_hi) ||
+                                         (dst_lo == src_lo && dst_hi == src_hi) )) {
+                                ok = false;
+                            }
+                        }
+                        if (ok) {
+                            for (int x = 0; ok && x < cgraph->n_nodes; ++x) {
+                                if (x >= i + 1 && x <= j) {
+                                    continue;
+                                }
+                                const ggml_tensor * ref = cgraph->nodes[x];
+                                bool refs_node = false;
+                                for (int s = 0; s < GGML_MAX_SRC; ++s) {
+                                    if (ref->src[s] == node) {
+                                        refs_node = true;
+                                        break;
+                                    }
+                                }
+                                if (refs_node) {
+                                    const size_t end_off = ref->view_offs + ggml_nbytes(ref);
+                                    if (ref->op != GGML_OP_VIEW || ref->view_src != node ||
+                                        ref->view_offs > attn_bytes || end_off > attn_bytes ||
+                                        end_off < ref->view_offs) {
+                                        ok = false;
+                                    }
+                                }
+                            }
+                        }
+                        for (int k = i + 1; ok && k < j; ++k) {
+                            ggml_tensor * mk = cgraph->nodes[k];
+                            if (mk->op == GGML_OP_NONE) {
+                                continue;
+                            }
+                            if ((mk->flags & GGML_TENSOR_FLAG_OUTPUT) ||
+                                (mk->op != GGML_OP_VIEW && mk->op != GGML_OP_RESHAPE)) {
+                                ok = false;
+                                break;
+                            }
+                            int uses_inside = 0;
+                            for (int r = k + 1; r <= j; ++r) {
+                                for (int s = 0; s < GGML_MAX_SRC; ++s) {
+                                    if (cgraph->nodes[r]->src[s] == mk) {
+                                        ++uses_inside;
+                                    }
+                                }
+                            }
+                            if (uses_inside != ggml_node_get_use_count(cgraph, k)) {
+                                ok = false;
+                            }
+                        }
+                        if (ok) {
+                            ggml_cuda_op_gated_delta_net(*cuda_ctx, node, static_cast<float *>(cpy->data));
+                            stats.fused.fetch_add(1, std::memory_order_relaxed);
+                            return j - i;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     //topk-moe
     if (cgraph->nodes[i]->op == GGML_OP_UNARY || cgraph->nodes[i]->op == GGML_OP_SOFT_MAX ||
             cgraph->nodes[i]->op == GGML_OP_ARGSORT) {
