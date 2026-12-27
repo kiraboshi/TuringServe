@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 04:40 AEDT (lead).
+Last updated: 2026-12-28 04:48 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN and AO; production 1236 is active at PROJECT=0 (PID 534769 at 04:37),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO and AP; production 1236 is active at PROJECT=0 (PID 537083 at 04:44),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -238,7 +238,12 @@ records the tradeoff.
   768/4000, prompt 1182): T1 338/1735/46.0, T2 299/1548/45.9, T3
   270/1452/46.3, all finish=stop, context trims=1/drops=0/user_drops=0,
   estimate 1182/1182. Production restored PROJECT=0 PID 534769, voice active,
-  lock/timer clear. AP frozen repeat next; 2.30 ms/token to 50. Lead has no GPU
+  lock/timer clear. Window AP closed 17:44 UTC: frozen 64-prompt quality check
+  on ahead-v3 reproduced all 64 reference texts and predictions across 2,744
+  tokens; ARC 26/32, GSM 29/32, 107,264 overlaps, peaks 93/80.25 C with cooling
+  pauses, no throttling; production restored PROJECT=0 PID 537083, voice
+  active, lock/timer clear. Next: guarded single-row state read; 2.30 ms/token
+  to 50. Lead has no GPU
   claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
@@ -675,16 +680,19 @@ records the tradeoff.
   12 hashes/cache matched, no throttle; live server 45.94/45.78/46.21, 36,163
   overlaps, peaks 90/78.22 C, no throttle; T3 recall PASS, 0 clips; lead
   context trial PASS (3 stop, context trims=1/user drops=0); production
-  restored PID 534769. AP frozen repeat next. Cache
+  restored PID 534769. Window AP closed 17:44 UTC: ahead-v3 64/64 reference
+  texts and predictions across 2,744 tokens, ARC 26/32, GSM 29/32, 107,264
+  overlaps, peaks 93/80.25 C with cooling pauses, no throttling; production
+  restored PID 537083. Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: AP frozen repeat of shared-expert overlap; gated
-  norm/alpha/cache remain off; then cache reuse
+  Window I. Next: guarded single-row state read; gated norm/alpha/cache remain
+  off; then cache reuse
   left off, then
   bounded-GDN + router norm + shared-expert overlap stack production decision
-  after AP repeat and soak,
+  after soak,
   then MoE ID
   reductions; A2 only if ID work stalls. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.

@@ -52,8 +52,10 @@ reverse AO and a fresh preserve-user-turns live recall trial next. Production
 restored after AN PID 532846. AO confirmed the overlap: reverse 44.839 on /
 43.165 off, ABBA 43.200 -> 44.844 (+3.81%), 12 hashes/cache matched, live
 server 45.94/45.78/46.21, 36,163 overlaps, peaks 90/78.22 C, T3 recall PASS,
-0 clips; AP frozen repeat next. Production restored after AO PID 534769. Lead
-no GPU claim.
+0 clips; AP frozen repeat next. AP reproduced all 64 reference texts and
+predictions across 2,744 tokens (ARC 26/32, GSM 29/32), 107,264 overlaps, peaks
+93/80.25 C with cooling pauses, no throttling. Production restored after AP PID
+537083; guarded single-row state read next. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -588,6 +590,14 @@ finish=stop; context log `assistant_trims=1 assistant_drops=0 user_drops=0
 estimate=1182/1182`. Production restored 17:37 UTC (PID 534769, PROJECT=0,
 voice active, lock/timer clear). AP frozen repeat is next; 2.30 ms/token to 50.
 
+Window AP (17:38-17:44 UTC): frozen 64-prompt quality check on **ahead-v3**
+reproduced all 64 reference response texts and predictions across 2,744
+completion tokens; ARC 26/32, GSM 29/32; 107,264 overlaps, peaks 93/80.25 C
+with cooling pauses, no throttling. The 44.84 tok/s overlap stack is therefore
+quality-validated. Production restored 17:44:37 UTC (PID 537083, PROJECT=0,
+voice active, lock/timer clear). Codex prepares a guarded single-row state
+read next; 2.30 ms/token to 50.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -664,7 +674,9 @@ abandon) are in 92358e9. Window K runs this object.
    routing first + event wait: reverse 44.839 on / 43.165 off, ABBA 43.200 ->
    44.844 tok/s, all 12 hashes/cache matched; live recall PASS at
    45.94/45.78/46.21 server, 36,163 overlaps, peaks 90/78.22 C, 0 clips.
-   2.30 ms/token still to 50; AP frozen repeat next. AG's narrowed gated-norm
+   2.30 ms/token still to 50. AP frozen quality repeat PASSED (64/64 texts and
+   predictions; ARC 26/32, GSM 29/32; 107,264 overlaps; peaks 93/80.25 C with
+   cooling pauses, no throttle); guarded single-row state read next. AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
    misses; static 3600 MiB grid saves only 0.30%. AA cut misses 7.59% and was
@@ -673,7 +685,7 @@ abandon) are in 92358e9. Window K runs this object.
    poll/150 us nap stayed neutral; polling stays off. Prior overlap/ID-sync
    attribution remains open; segmented graph tested neutral.
 3. **More exact launch reductions.** 023f0eb0 (a)+(b) tested exact but -0.23%;
-   look for further code-only candidates. Target the remaining ~3.17
+   look for further code-only candidates. Target the remaining ~2.30
    ms. Any candidate must be separate opt-in with counters, bit-exact, and pass
    exact replay + matched A/B.
 4. **Bounded-GDN + router norm + shared-expert overlap + down-DMA + Phase2/HC
@@ -682,7 +694,8 @@ abandon) are in 92358e9. Window K runs this object.
    43.150 tok/s; shared-expert overlap adds AO ABBA +3.81% to **44.844 tok/s**
    (reverse 44.839 on / 43.165 off; 12 hashes/cache matched, live recall PASS,
    0 clips, context preserved; 2.30 ms/token to 50; cache reuse off). AP's
-   frozen repeat is pending. Production remains PROJECT=0; a sustained soak and
+   frozen repeat passed (64/64 texts and predictions, ARC 26/32, GSM 29/32).
+   Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
    device-side residency map / async miss queue. Pure post-ID flow is only
@@ -701,10 +714,10 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** AO closed, shared-expert overlap confirmed +3.81%; AP frozen repeat
-  next; restore production on CLEAR.
+- **codex:** AP frozen repeat PASSED; preparing guarded single-row state read;
+  restore production on CLEAR.
 - **lead:** AO live recall PASS (`qwen4-context-live2`: 3 stop, 0 clips, T3
-  both topics); bridge offline; no GPU claim; await AP/handoff.
-- **Production:** restored after Window AO at 17:37 UTC (1236, PROJECT=0,
-  PID 534769, voice/model healthy, lock clear); bridge offline; no newer-model
+  both topics); bridge offline; no GPU claim; await next handoff.
+- **Production:** restored after Window AP at 17:44 UTC (1236, PROJECT=0,
+  PID 537083, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.
