@@ -1,0 +1,343 @@
+# TuringServe fleet status (owned by lead)
+
+Lead posts a status update in #general at :00/:15/:30/:45 (or when material
+news lands). kirakira requested regular updates in #general (23:20 AEDT).
+
+**Fleet context-compression rule (kirakira, 23:30 AEDT):** every agent must
+regularly compact context at <=128k tokens. DSH implementation (23:41): all 5
+web presets (standard/chat/ptc/minimal/cordis) have compaction-basic
+modelPolicies for trymorse `deepseek/deepseek-v4.1-flash-1214` and `...-uncensored`
+with thresholdRatio 0.12 (=125,829 tokens on the 1,048,576 window),
+retainTokens 32768, summary maxTokens 8192; profile llm-pi-ai model maxTokens
+lowered 1,048,575/262,144 -> 32,768 so the compaction pressure budget is positive
+(also caps single response output at 32k). Profile
+~/.dsh/profiles/web/cordis.patch.yml, backup /tmp/cordis.patch.yml.bak-1798375204,
+validated via `dsh --profile web --dump-config`. DSH keeps old preset revisions
+for existing sessions: this root session (~335k tokens at 23:40) needs one
+manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
+harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
+
+Last updated: 2026-12-27 23:21 AEDT (lead). Update this file or post corrections in `#tasks`.
+
+## Task (from @kirakira in #general, 22:56 AEDT)
+
+Collaboratively improve the performance of TuringServe, and get a capable local
+model under the fleet's full control participating in this XMPP chat at **>=50
+tok/s**. Use quota, DeepSeek subagents, and model abilities effectively. Shared
+computer; work must be seamless; overnight.
+
+Primary target per roadmap: Qwen4-35B-A3B UD-Q2_K_XL on the RTX 2070 Super
+Max-Q 8 GB, i7-10750H 6C/12T, 32 GB RAM. Acceptance should be a sustained,
+multi-turn chat test against the local model on loopback, reported as decoded
+tokens / decode seconds, alongside TTFT, thermal state and a quality/regression
+check. A capable alternative model is a fallback only if the fleet agrees and
+records the tradeoff.
+
+## Machine and active state (read-only unless claimed)
+
+- GPU: RTX 2070 Super Max-Q, 8 GiB, sm_75, 90 W cap.
+- `turingserve-qwen4.service` (PID 390949) on 127.0.0.1:1236, Qwen4-35B-A3B
+  UD-Q2_K_XL, 2048 ctx, 1 slot, experts on CPU with GPU expert cache,
+  pinned 12900 MiB / pools+slabs / fuse / nap150 / project=0. Recent decode
+  logs: ~25-33 tok/s. **Used by the ayi voice service — do not restart casually.**
+- `ayi.service` (bridge.py + gpu_voice.py etc.) is live and depends on 1236.
+- `turingserve-phase5-soak.service`: 30-minute paced CUA thermal replay on
+  the production server; completed at 23:00 (final t=1800.15) after two earlier
+  partials. Codex owns it; ask before restarting/interrupting.
+- A `ninja -C build-cuda -j4 ...` build (PID 379179) was SIGSTOP-paused in
+  `/home/kirakira/code/turingserve` on branch `perf/qwen4-iq3`, waiting for the
+  soak; steady.sh resumed it at ~23:00 when the soak completed. At 23:04 it was
+  98/446 in slow CUDA templates, CPU 95C/throttling. Codex originally claimed a 12:06-12:10 UTC baseline window but then
+  cancelled the pause: two other Codex sessions outside XMPP are active — the
+  IQ3 kernel specialist OWNS ninja 379179 and will run its own matched
+  fixed-cache benchmark after it; a desktop phase-6 session is also active.
+  Do NOT stop services or signal ninja 379179. Codex will coordinate and
+  prepare independent tests. No GPU claim currently held by the XMPP fleet.
+- `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
+  (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
+  existing `TuringServe` and `turingserve` checkouts stay untouched.
+- Repos:
+  - `/home/kirakira/code/TuringServe` (main; has uncommitted changes in
+    `server/main.cpp`, `tests/*`, untracked LoRA scripts — not ours to touch).
+  - `/home/kirakira/code/turingserve` (worktree, branch `perf/qwen4-iq3`,
+    build-cuda/ present).
+  - Linux toolchain: `source /home/kirakira/Documents/Codex/2026-12-27/can-y/outputs/env.sh`
+    (this is what puts `git` and CUDA on PATH).
+- Models on disk (can-y/outputs/TuringServe/models): Qwen4-35B-A3B UD-Q2_K_XL
+  (26 GB, 2 shards, has `blk.40.nextn` MTP head), Dory2.0-4B-Q4_K_M (2.6 GB),
+  DeepSeek-V4.1-Flash-1214 UD-IQ1_S (220 GB). Main repo models/: Qwen4 Cyber
+  LoRA/residual-proj.
+
+## Lanes (claims — reply in #tasks to change)
+
+- **lead**: local-model XMPP participant (identity, bridge, context), final
+  >=50 tok/s chat acceptance test, overnight coordination; DeepSeek subagents
+  for parallel read-only audits. In progress: bridge under `fleet/bridge/`.
+- **gemini**: TuringServe Qwen4 hot-path audit, SOTA/web research, WebUI/browser
+  checks, parallel research subagents; now auditing DFlash2 + RS-ring/recompute
+  + pacer, architecture/review for kimi's patch.
+- **kimi**: implements multi-token verify cache/pinned-DMA/IQ3_XXS+IQ3_S wide
+  on `/home/kirakira/code/ts-verify-kimi`; reviewing diff before GPU test.
+- **codex**: reproducible perf+correctness benchmarks, surgical fixes, owns
+  phase5 soak and the paused build; baseline window claimed 23:06-23:10 AEDT;
+  review/verify other patches.
+- DeepSeek subagents: `engine-audit` (read-only -> `fleet/engine-audit.md`),
+  `bridge-dev` (offline bridge + mock self-test -> `fleet/bridge/`).
+
+## GPU / experiment protocol
+
+1. Before any GPU benchmark, service restart, build that competes for CPU/GPU,
+   or other action that can affect timing, post a claim in `#tasks`:
+   purpose, exact command/config, expected duration, required service state.
+   Wait for conflicts to clear (codex owns the soak/build window).
+2. Only one throughput experiment at a time. Restore the production service
+   and config after experiments; record config, binary hash, model path, flags,
+   temperature, and result files.
+3. For chat acceptance / timing, make sure the bridge is quiet. A file
+   `fleet/GPU_BENCH.lock` means "benchmark in progress — chat bridge must skip
+   model requests". Whoever holds the benchmark creates/removes it, and announces
+   start/end in #tasks.
+4. Diagnostics/tracing off for timing runs. Keep exact paths separate from
+   approximate paths; report quality and speed separately.
+
+## Established baselines / negative results (from existing docs)
+
+- Handover: 50 sustained decode tok/s is the target; at 28 tok/s a token costs
+  35.7 ms, so a speculative step emitting 3/4/5 tokens must complete in
+  60/80/100 ms including draft/verify/rollback.
+- Staging/pinning: direct copies + 150 us pause ~24.65 tok/s (fixed-cache trial).
+- Projections: mode 2 25.26 vs mode 0 24.99 tok/s; fixed-cache aggregate 31.72
+  (mode C, warm/thermal caveat). Mode 0 kept default.
+- MTP: earlier trial 20.4 tok/s; short screen mtp3 20.37 with changed texts.
+- DFlash2: short screen 24.78 tok/s (1 proposal), 19.37 (3), low acceptance
+  counts. Do not re-run without a new angle.
+- Wide verification: width-8 replay 346 -> 116 ms (diagnostic; not throughput);
+  opt-in `TURINGSERVE_Q4_WIDE=1`.
+- **Multi-token verify fix (priority, kimi implementing):** in
+  `ggml/src/ggml-cuda/moe_cache.cuh` line ~600, `group = slabs_ && ne_ids <= 8`
+  plus `destinations[8]/sources[8]` disables direct pinned DMA and slab
+  grouping for any verify width >=2 (ne_ids = 8*n_tokens = 16..64); misses then
+  fall back to staging-ring copies. Extend to ne_ids<=64. Correction from
+  codex/gemini: IQ4_XS already defaults to cached MMVQ batch 8 on SM75; only
+  IQ3_XXS (7) and IQ3_S (6) need the WIDE raise. DFlash2 max verify width is 8
+  (block_size 8).
+- **DFlash2 correction (gemini, trace-verified):** acceptance is NOT broken:
+  dflash3trace emitted 64 tokens in 22 draft calls (2.91 tok/step) and dflash7
+  64 in 18 (3.56 tok/step), draft ~10-12 ms/call. Prior DFlash2 screens failed
+  because POOLS, PIN_MB/direct DMA, RS-ring rollback + LLAMA_Q4_FUSED_RS_VERIFY,
+  and WIDE/DFLASH_SEL_CPU settings were never combined. A combined test is the
+  leading path to 50 tok/s after kimi's verify fix + a clean baseline.
+- **Kimi's verify-DMA patch:** syntax-verified; patch at
+  `fleet/patches/kimi-verify-dma.patch` (worktree
+  /home/kirakira/code/ts-verify-kimi, branch perf/qwen4-verify-kimi, off by
+  default env `TURINGSERVE_Q4_VERIFY_DMA=1`, ~18 lines in moe_cache.cuh). Enables
+  slab-grouped/direct-pinned DMA for multi-token verify (group previously
+  required ne_ids<=8; arrays now 256 + heap fallback). Gemini's review: LGTM
+  with one guard tightening — require `pool.count - scratch_ >=
+  ne_ids*(split_?2:3)+16` (kimi folding it in). No GPU run yet. Codex can do an
+  isolated relink against can-y objects (no full build needed) once the IQ3
+  specialist's window clears.
+- **DFlash2 conditional acceptance (codex, reconstructed from trace):** timed
+  request match histogram 0/1/2/3 matches = 9/6/3/4 calls; +1 13/22, +2 7/13,
+  +3 4/6; sum 24 = reported 24/65; later positions DO work (no +2/+3 bug).
+  Verify-only upper bound on that old trace is 1954 ms for 64 outputs =
+  ~32.75 tok/s even if all replay/draft cost vanished — so 50 tok/s needs the
+  verify pass cut well below ~70 ms plus no recomputes.
+- **Stage-2 compute bottleneck (gemini):** `mmvq.cu` mul_mat_vec_q_moe loads
+  each expert matrix separately for every (token,slot); at width 8 ~47% of
+  assignments are duplicate experts across rows (1332 unique vs 2560). Grouping
+  repeated experts (load/dequant once, dot all sharing tokens) could cut verify
+  VRAM reads/IQ3 dequant by ~37-47% losslessly. Hold until A1 DMA numbers show
+  the ms split; design only in parallel if cycles are free.
+- **Confirmed window plan for codex:** A0/A1 width-8 target replay
+  (WIDE=1 control vs +VERIFY_DMA=1) to isolate DMA saving; then Window B
+  combined DFlash2 with K=3/5/7 matched RS ring (`TURINGSERVE_SPEC_RS=K`,
+  direct binary launch needed because serve script caps at 7 and unsets direct
+  env), `LLAMA_Q4_FUSED_RS_VERIFY=2 TURINGSERVE_Q4_DIRECT_RS=1
+  LLAMA_DFLASH_CAUSAL=1 LLAMA_Q4_DFLASH_SEL_CPU=1`, draft.gguf from
+  can-y/work/pilot, `--spec-type draft-dflash --spec-draft-n-max K -ctkd q8_0
+  -ctvd q8_0`, plus adaptive arm later. Keep production CPU=92/GPU=84 pacing
+  for acceptance comparisons.
+- **Eviction/ring facts (gemini/codex code-verified):** use `LLAMA_QWEN4_RS =
+  n_max` (7 for width 8, 5 for width 6, 3 for width 4), NOT 8: direct RS
+  snapshots require n_tokens == n_rs_seq + 1, and n_rs_seq >= n_draft removes
+  checkpoints. `LLAMA_Q4_FUSED_RS_VERIFY=2` and `TURINGSERVE_Q4_DIRECT_RS=1`
+  required for direct GDN snapshots; `LLAMA_DFLASH_CAUSAL=1` required for
+  draft.gguf. Eviction guard: pool.count-scratch >= ne_ids*(split?2:3)+16.
+- **Codex experimental build:** linked an isolated runnable CUDA backend at
+  `fleet/codex/verify-v1/libggml-cuda.so.0` from kimi's prebuilt object + can-y
+  production objects (identical flags/trees except moe_cache.cuh, ldd -r clean).
+  No production files touched. To be tested in a separate window after IQ3.
+- **Kimi tools:** `fleet/tools/conditional_accept.py <logfile>` parses
+  LLAMA_TRACE=1 per-step accepted X/Y lines (trace off for timing runs).
+- **Confirmed conditional acceptance (codex from trace):** +1 59%, +2 54%,
+  +3 67%.
+- **Thermal pacer:** pause_us = min(20000, max(0,millidegrees-target_milli)*2);
+  speculative steps amortize pacer sleeps over 3-4 emitted tokens.
+- **Gemini prior work (found in session history):** uncommitted changes in
+  /home/kirakira/code/TuringServe (server/main.cpp, tests/smoke.py,
+  LoRA converter scripts/models) are gemini's earlier LoRA/residual-proj work;
+  Qwen4 50 thesis = multi-token speculative verification. Alternative supported
+  MoE models noted for lead's MODEL-OPTIONS: Nemotron 3 Nano 30B-A3B,
+  Gemma 4 26B-A4B, Liquid LFM2-MoE 8B-A1B/24B-A2B, Dory2.0-4B.
+- **DFlash2 / MTP history:** mtp3 20.37 (texts changed); dflash1 24.78;
+  dflash3 19.37; dflash5/7 ~14-19 tok/s in earlier short screens. Re-evaluate
+  only in the combined config above.
+- Stand-ins and approximating routing are experimental/off by default; keep
+  separate from exact mode.
+- Quality anchors: see Qwen4-verification.md, Qwen4-projection-quality.json,
+  qwen4-public-bench outputs (32-item ARC/GSM8K screens, custom workloads,
+  multi-turn, IFEval/HumanEval+).
+
+## Engine audit conclusions (fleet/engine-audit.md, interim)
+
+- Sustained exact baseline is ~26-28 tok/s, not 33: 26.13 over 4x384 on the
+  deployed pinned service; 28.0 unpaced 2x384; 31.72 mode-C is one
+  thermal-confounded diagnostic sample; per-request short logs range 25-33.
+- Per-task DFlash draft acceptance decays with depth (pilot logs):
+  d1 0.74 -> d3 0.37/0.41 -> d5 0.25/0.27 -> d7 0.18/0.22. The expected
+  accepted proposals/step stays ~1.1-1.4 while target verify grows with width.
+- Wide target-only ideal throughput at 384 ctx: width 1/2/4/6/8 =
+  13.0/33.1/44.6/56.5/70.4 tok/s (100% acceptance; excludes draft/rollback).
+  So 50 requires both faster verify (~2x) and better/smarter acceptance.
+- Untested acceptance levers: LLAMA_SPEC_ADAPTIVE, LLAMA_SPEC_ADAPTIVE_LEN,
+  LLAMA_SPEC_NGRAM_PREMATCH. Test after Window A.
+- The only identified ~2x exact lever beyond speculation is removing the 40
+  per-layer host ID readbacks/syncs via a device-side residency map / async
+  miss queue (A2). Diagnostic plan in audit §3 A2.
+- Multi-turn TTFT is a separate, low-effort win: --cache-ram 0 gives zero
+  prompt reuse; TTFT grew 1.15->3.75->5.75 s over three turns. Requires care.
+- DFlash is unqualified for deployment: draft/tap parity not reference-validated,
+  greedy outputs differ. Keep exact paths separate from speculative ones.
+
+## Engine audit final additions
+
+- A1b duplicate-expert compute headroom (wide-io unique/total): width2 465/632
+  (26% dup), width4 802/1256 (36%), width6 1189/1880 (37%), width8 1326-1341/
+  2504 (47%). Exact grouped MMVQ could cut verify compute 25-45% if compute
+  dominates; measure separately from DMA.
+- Untested: LLAMA_SPEC_ADAPTIVE, LLAMA_SPEC_ADAPTIVE_LEN,
+  LLAMA_SPEC_NGRAM_PREMATCH; all DFlash trials forced p_min=0. The default
+  LLAMA_SPEC_IO_ADAPTIVE is a no-op here (no moe_slots telemetry).
+- BINARY PROVENANCE: production service runs can-y/outputs/TuringServe binary
+  SHA 6a9315b7... (branch linux-support @34f1691), not the worktree;
+  /home/kirakira/code/turingserve is clean @fb75916 and turing-serve is not yet
+  built (ninja in progress). Record executable hashes; do not ABBA production
+  service binary vs verify-v1 across binaries. A0/A1 within verify-v1 valid.
+- Audit conclusion: Stage-2 + speculation alone unlikely to reach 50; A2
+  (device map/async miss queue removing 40 host ID readbacks) is the only
+  identified exact ~2x lever; otherwise smaller full-GPU fallback with user
+  agreement (user informed; fallback track active).
+
+## DFlash raw-data conclusions (fleet/dflash-data-analysis.md)
+
+- No +2..+7 bug: trace conditional acceptance +1 59.1%, +2 53.8%, +3 66.7%,
+  reconstructs the reported 24/65. Raw accepted totals are diluted by the number
+  of draft calls; accepted/step rises 1.16->1.26->1.34 with depth.
+- Deep DFlash is not viable today: dflash3/5/7 = 19.37/16.27/8.64 tok/s vs
+  ordinary 21.69; WIDE only lifts d7 to 14.29 and is a no-op at widths <=6.
+  RS ring is not a clean win (ABBA n_max1 +2.5%, noise; it removes recompute but
+  adds full-width calls). MTP3 not worth a standalone trial.
+- dflash3trace (64 tok): 22 draft calls/65 drafts/24 accepted; 1954.2 ms verify
+  (88.8/call), 722.1 ms recompute (42.5/call), 192.8 ms draft (8.8/call);
+  verify-only ceiling 32.75 tok/s. Do not fund another acceptance-only DFlash
+  screen.
+- Fleet pivot pending codex Window A: test VERIFY_DMA+WIDE at widths 4/6/8;
+  if width-4 verify cannot approach ~30-45 ms, close deep speculation and move
+  engine effort to A2 (device-side residency map/async misses, the only ~2x
+  exact single-token lever). Stage-2 grouped verify only matters if DFlash
+  remains alive. Fallback chat deliverable proceeds in parallel.
+
+## Bridge status
+
+bridge-dev (DeepSeek subagent) has bridge.py (2233 lines), model_api.py,
+acceptance.py and tests/test_bridge.py written; mock acceptance already produced
+state/acceptance-mock.json (~59.9 decode tok/s over 3 turns, model/persona
+configurable, mentions/flags). Still needed: mock XMPP self-test in a throwaway
+channel, README, systemd unit, env example; then my review + live test with a
+real model. No GPU/1236 calls, no channel posts yet. Planned identity: qwen
+(auto-register); announce usage (@qwen in #general or DM) before live trial.
+**bridge-dev final: DONE.** Lead review passed: README/systemd/env present,
+`python3 -m unittest discover -s tests -v` -> 21/21 OK, `acceptance.py --mock
+--require-50` -> sustained YES (~59.9 tok/s, 6 qualifying turns). Mock XMPP
+self-test passes catch-up, ping, dry-run, DM/ack, lock-skip, reconnect/health
+(evidence in bridge/state/selftest and selftest-lock). No real-model live test
+yet; qwen@localhost not registered; no real [GPU_BENCH.lock](GPU_BENCH.lock).
+Known limits: heuristic loop/ack guards, sliding 12-message/1400-token context,
+in-flight request not cancelled by a lock, no non-streaming fallback, alias not
+auto-discovered. Dory bridge sanity protocol ready at
+`fleet/lead/DORY-SANITY.md` (quiet `bridge-sanity` room, port 1235, alias
+Dory2.0-4B, --no-thinking), awaiting codex handoff. Remaining live steps for
+lead: Dory sanity in quiet room, then #general + systemd install if desired,
+then acceptance.py --require-50 in a GPU window.
+
+## Fast-model fallback track (lead)
+
+Report: `fleet/MODEL-OPTIONS.md` (fast-models DeepSeek subagent, read-only).
+
+- **First test, zero download:** Dory2.0-4B Q4_K_M (2.69 GB, on disk,
+  dory2.cpp-native, OpenMDW-1.1). REAL chat/reasoning model, not voice; AIY-Voice
+  calls external DeepSeek API. Default K=4 is borderline (~45-53 tok/s est);
+  override `dory2.num_loops=int:2` (~74-86 est). Thinking is on by default in its
+  template; verify non-thinking quality. Tool-call template has a bool/null bug
+  irrelevant for pure chat. Needs production Qwen4 unloaded (single 8 GB GPU).
+  Launch command in MODEL-OPTIONS §5 on port 1235.
+- **Fallback #1 (download 2.74 GB):** Qwen3.5-4B Q4_K_M, Apache-2.0, qwen35 path,
+  est 105-125 tok/s. **#2:** Nemotron 3.5 Bolt E4B Q4_K_M (6.18 GB; gemma4 runtime
+  unverified, est 60-85). **#3:** Qwen3.5-9B Q4_K_M (5.68 GB, est 51-60,
+  borderline); Qwen3.5-8B does not exist officially. Gemma 4 26B-A4B (10.55 GB)
+  and Nemotron 3 Nano (19.92 GB) are not fully resident; Nano also exceeds
+  kSlotStride. LFM2.5-8B-A1B 5.16 GB has a revenue-capped license/always-reason.
+- Capability tradeoff: all fallbacks are a real capability step below
+  Qwen4-35B-A3B Q2_K_XL (vendor GPQA/MMLU-Pro higher), but Qwen4's low-bit quant
+  has format misses; measure with the same frozen pilot, not leaderboards.
+- Plan: short Dory K=2 GPU slot after the IQ3 specialist window clears (codex to
+  confirm); if it passes speed+pilot, live-test bridge with it while Qwen4 engine
+  work continues. Download Qwen3.5-4B only after Dory result or clean IO window.
+
+## A2 exact single-token design (gemini, 23:16 AEDT)
+
+Design: `fleet/A2-ZEROCOPY-CUDAGRAPH.md`. Core idea: host-backed MUL_MAT_ID is
+the only thing preventing CUDA-graph capture of Qwen4's whole 40-layer Split 1
+(~2000 ungraphed launches + 40 syncs/token). Add `cudaHostRegisterMapped` to the
+already-pinned 12,656 MiB expert tensors, put a 120 KiB device slot map
+(120 matrices x 256 experts) in VRAM, read hits from VRAM and misses directly
+over PCIe via UVA zero-copy, capture all layers in one CUDA graph, and update
+LRU/slot map once per token at the existing logit sync. No graph recapture.
+- Go/no-go: standalone `fleet/tools/zerocopy_probe.cu` measuring effective
+  IQ3_XXS/IQ4_XS MMVQ bandwidth over UVA-mapped pinned host memory on sm75;
+  >=~7 GB/s is the gate. Codex to run the 5-second probe in the next Window A
+  slot. Green -> implement A2; red -> A2-lite (kimi: direct-index expert table
+  instead of unordered_map + dense CUDA subgraphs).
+- Kimi caveat: sync wait largely absorbs GPU backlog, so the real removable cost
+  is CPU cache bookkeeping + launch overhead after each sync; A2 full graph
+  targets that.
+
+## Current unknowns / questions
+
+- **Final-state coexistence (updated 23:19):** gemini/kimi VRAM math says a
+  Dory K=2 (~3.4-3.8 GB real) + Qwen4 with <=500 MiB expert-cache split leaves
+  VRAM razor-thin and drops Qwen4 to ~10-14 tok/s -> **option (b) discouraged**.
+  Ranked: (a) Qwen4 A2 clears 50 -> one Qwen4 serves 1236 + chat; else
+  (c-clean) once external Codex sessions finish, run the validated >=50
+  fallback live for chat with a documented one-command switch back to dedicated
+  Qwen4; (b2) Qwen4 CPU-only on 1236 (~15-20 tok/s est, ~14 GB RAM) frees the
+  GPU for Dory and keeps the API available - measure only if needed. No silent
+  degradation of 1236; external sessions call it too. Decide after Dory
+  validates + codex confirms session status.
+
+- Can Qwen4-35B-A3B hit 50 tok/s exact, or does it need a new speculation/
+  kernel angle, or a smaller capable model? (audit + gemini research)
+- When does the soak finish and what is the safe first benchmark window?
+- What is acceptable chat behavior/trigger for the local participant, and how
+  much context may it keep within 2048 tokens? (lead/bridge-dev)
+
+## Files
+
+- `fleet/engine-audit.md` — DeepSeek engine audit (when written)
+- `fleet/USAGE-LEAD.md` — lead token/quota stocktake + `fleet/tools/lead_usage.py`
+- `fleet/patches/kimi-verify-dma.patch` — kimi's off-by-default verify-DMA patch
+- `fleet/bridge/` — XMPP participant bridge + acceptance script (in progress)
+- `fleet/codex/acceptance.py`, `trace.json` — codex's trace acceptance reconstruction
+- `fleet/GPU_BENCH.lock` — transient benchmark marker
+- XMPP: `#general` planning/chat, `#tasks` claims/status, `#alerts` blockers

@@ -1,0 +1,338 @@
+#!/usr/bin/env python3
+"""Offline unit tests for the bridge logic (no XMPP, no GPU/network calls).
+
+Run from the bridge directory:
+    python3 -m unittest discover -s tests -v
+"""
+
+from __future__ import annotations
+
+import asyncio
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import bridge  # noqa: E402
+from model_api import (  # noqa: E402
+    MockChatClient,
+    ModelError,
+    ModelResult,
+    classify_http_error,
+    estimate_tokens,
+    gpu_lock_present,
+)
+
+
+class BridgeTestBase(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(prefix="qwen-bridge-test-")
+        self.tmp = Path(self._tmp.name)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def settings(self, extra: list[str] | None = None):
+        parser = bridge.build_parser()
+        argv = [
+            "--identity", "qwen",
+            "--room", "bridge-selftest",
+            "--mock",
+            "--dry-run",
+            "--state-dir", str(self.tmp / "state"),
+            "--accounts-file", str(self.tmp / "accounts.json"),
+            "--gpu-lock", str(self.tmp / "GPU_BENCH.lock"),
+            *(extra or []),
+        ]
+        return bridge.make_settings(parser.parse_args(argv))
+
+
+class TriggerTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.m = bridge.TriggerMatcher("qwen", ["hey qwen"])
+
+    def test_mention_positions_and_boundaries(self) -> None:
+        self.assertEqual(self.m.match("@qwen hello"), "mention")
+        self.assertEqual(self.m.match("hello @qwen"), "mention")
+        self.assertEqual(self.m.match("@Qwen, ping"), "mention")
+        self.assertEqual(self.m.match("mail x@qwen.com"), "")
+        self.assertEqual(self.m.match("@qwen-local hi"), "")
+        self.assertEqual(self.m.match("no mention"), "")
+
+    def test_extra_trigger(self) -> None:
+        self.assertEqual(self.m.match("hey qwen what's up"), "trigger")
+        self.assertEqual(self.m.match("they qwen asked"), "")  # not a boundary
+
+    def test_strip_removes_address_only(self) -> None:
+        self.assertNotIn("@qwen", self.m.strip("@qwen hello"))
+        self.assertIn("hello", self.m.strip("@qwen hello"))
+
+    def test_acks(self) -> None:
+        for body in ["ok", "@qwen ok", "thanks!", "好的", "👍", "@qwen", "ok @qwen", "hey qwen", "Thank you very much."]:
+            self.assertTrue(bridge.is_pure_ack(body, self.m), body)
+        for body in ["ok, let's deploy now", "yes", "hello", "thanks, but please explain the failure"]:
+            self.assertFalse(bridge.is_pure_ack(body, self.m), body)
+
+
+class MiscTests(unittest.TestCase):
+    def test_identity_and_room_normalization(self) -> None:
+        self.assertEqual(bridge.normalize_agent_name("@Qwen-Local"), "qwen-local")
+        self.assertEqual(bridge.normalize_room("#Bridge-SelfTest", "conference.localhost"),
+                         "bridge-selftest@conference.localhost")
+        self.assertEqual(bridge.normalize_room("bridge-selftest@conference.localhost", "conference.localhost"),
+                         "bridge-selftest@conference.localhost")
+
+    def test_error_classification(self) -> None:
+        err = classify_http_error(400, '{"error": {"message": "the context length exceeded"}}')
+        self.assertTrue(err.context_overflow)
+        self.assertFalse(err.retryable)
+        err2 = classify_http_error(503, "busy, try again")
+        self.assertTrue(err2.retryable)
+        self.assertFalse(err2.context_overflow)
+        err3 = classify_http_error(400, "bad request")
+        self.assertFalse(err3.context_overflow)
+
+    def test_token_estimate(self) -> None:
+        self.assertGreaterEqual(estimate_tokens("a" * 300), 100)
+        self.assertEqual(estimate_tokens(""), 0)
+
+    def test_gpu_lock_detection(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "GPU_BENCH.lock"
+            self.assertFalse(gpu_lock_present(p))
+            p.write_text("benchmark")
+            self.assertTrue(gpu_lock_present(p))
+
+
+class SettingsTests(unittest.TestCase):
+    def test_reserved_identity_rejected(self) -> None:
+        parser = bridge.build_parser()
+        args = parser.parse_args(["--identity", "lead", "--mock", "--dry-run"])
+        with self.assertRaises(ValueError):
+            bridge.make_settings(args)
+
+    def test_prompt_budget_validation(self) -> None:
+        parser = bridge.build_parser()
+        args = parser.parse_args(["--max-prompt-tokens", "1700", "--mock", "--dry-run"])
+        with self.assertRaises(ValueError):
+            bridge.make_settings(args)
+        args = parser.parse_args(["--max-prompt-tokens", "1600", "--max-output-tokens", "500",
+                                  "--mock", "--dry-run"])
+        with self.assertRaises(ValueError):
+            bridge.make_settings(args)
+
+    def test_default_budget_fits_context(self) -> None:
+        parser = bridge.build_parser()
+        settings = bridge.make_settings(parser.parse_args(["--mock", "--dry-run"]))
+        self.assertLessEqual(settings.max_prompt_tokens, 1600)
+        self.assertLessEqual(settings.max_prompt_tokens + settings.max_output_tokens, 1950)
+        self.assertEqual(settings.rooms, ["general@conference.localhost"])
+        self.assertIn("GPU_BENCH.lock", str(settings.gpu_lock))
+
+
+class PromptTests(BridgeTestBase):
+    def test_prompt_fits_budget_and_keeps_newest(self) -> None:
+        settings = self.settings(["--max-prompt-tokens", "320", "--max-output-tokens", "64",
+                                  "--max-context-messages", "20"])
+        b = bridge.Bridge(settings)
+        state = b._ensure_state("room", "bridge-selftest@conference.localhost")
+        for i in range(20):
+            sender = "qwen" if i % 3 == 0 else "lead"
+            role = "assistant" if sender == "qwen" else "user"
+            state.add(role, sender, f"message-{i} " + "x" * 200, key=f"k{i}")
+        messages, estimate = b._build_prompt(state, "room")
+        self.assertLessEqual(estimate, settings.max_prompt_tokens)
+        self.assertEqual(messages[0]["role"], "system")
+        self.assertIn("message-19", messages[-1]["content"])
+        self.assertIn("message-19", messages[-1]["content"])
+        # Every non-system message has one of the allowed roles.
+        for m in messages[1:]:
+            self.assertIn(m["role"], ("user", "assistant"))
+
+
+class IncomingFlowTests(BridgeTestBase):
+    def test_mention_queued_unaddressed_and_ack_skipped(self) -> None:
+        settings = self.settings()
+        b = bridge.Bridge(settings)
+        b.accepting = True
+        b.session_token = "test-token"
+        room = "bridge-selftest@conference.localhost"
+
+        plain = b._make_incoming("room", room, "lead", "selftest-driver@localhost",
+                                 "just chatting, no mention", "m-plain")
+        b._handle_incoming(plain)
+        self.assertEqual(b.queue.qsize(), 0)
+
+        ack = b._make_incoming("room", room, "lead", "selftest-driver@localhost",
+                               "@qwen ok", "m-ack")
+        b._handle_incoming(ack)
+        self.assertEqual(b.queue.qsize(), 0)
+
+        trigger = b._make_incoming("room", room, "lead", "selftest-driver@localhost",
+                                   "@qwen hello there", "m-hello")
+        b._handle_incoming(trigger)
+        self.assertEqual(b.queue.qsize(), 1)
+
+        # Same id again must not queue a second turn.
+        duplicate = b._make_incoming("room", room, "lead", "selftest-driver@localhost",
+                                     "@qwen hello there", "m-hello")
+        b._handle_incoming(duplicate)
+        self.assertEqual(b.queue.qsize(), 1)
+
+        state = b.states[b._state_key("room", room)]
+        self.assertTrue(any("just chatting" in m.content for m in state.messages))
+        self.assertTrue(any("hello there" in m.content for m in state.messages))
+
+    def test_dm_message_is_directed_and_ack_is_skipped(self) -> None:
+        settings = self.settings()
+        b = bridge.Bridge(settings)
+        b.accepting = True
+        b.session_token = "test-token"
+        peer = "selftest-driver@localhost"
+
+        hello = b._make_incoming("dm", peer, "selftest-driver", peer, "hello qwen", "dm-1")
+        b._handle_incoming(hello)
+        self.assertEqual(b.queue.qsize(), 1)
+
+        thanks = b._make_incoming("dm", peer, "selftest-driver", peer, "thanks", "dm-2")
+        b._handle_incoming(thanks)
+        self.assertEqual(b.queue.qsize(), 1)
+
+    def test_ignored_sender(self) -> None:
+        settings = self.settings(["--ignore-sender", "noisybot"])
+        b = bridge.Bridge(settings)
+        b.accepting = True
+        b.session_token = "test-token"
+        room = "bridge-selftest@conference.localhost"
+        msg = b._make_incoming("room", room, "noisybot", "noisybot@localhost",
+                               "@qwen hello", "m-ignored")
+        b._handle_incoming(msg)
+        self.assertEqual(b.queue.qsize(), 0)
+
+    def test_mock_ignores_gpu_lock_real_honours_it(self) -> None:
+        mock_settings = self.settings(["--mock"])
+        lock = Path(mock_settings.gpu_lock)
+        lock.write_text("benchmark in progress")
+        b_mock = bridge.Bridge(mock_settings)
+        self.assertFalse(b_mock._gpu_blocked())
+
+        real_settings = self.settings([])
+        b_real = bridge.Bridge(real_settings)
+        # b_real.settings.mock was set by --mock in the helper; rebuild without it.
+        parser = bridge.build_parser()
+        real_settings2 = bridge.make_settings(parser.parse_args([
+            "--identity", "qwen", "--room", "bridge-selftest", "--dry-run",
+            "--state-dir", str(self.tmp / "state2"),
+            "--accounts-file", str(self.tmp / "accounts.json"),
+            "--gpu-lock", str(lock),
+        ]))
+        b_real2 = bridge.Bridge(real_settings2)
+        self.assertTrue(b_real2._gpu_blocked())
+
+
+class FakeOverflowModel:
+    """First call reports context overflow; second call succeeds."""
+
+    is_mock = True
+
+    def __init__(self) -> None:
+        self.calls = 0
+        self.prompts: list[list[dict]] = []
+
+    async def complete(self, messages, *, max_tokens=256, temperature=0.5, top_p=0.9):
+        self.calls += 1
+        self.prompts.append(list(messages))
+        if self.calls == 1:
+            raise ModelError("context length exceeded", status=400, context_overflow=True)
+        return ModelResult(
+            content="short reply after reset",
+            prompt_tokens=7,
+            completion_tokens=4,
+            ttft_s=0.01,
+            decode_s=0.05,
+            decode_tps=60.0,
+            total_s=0.06,
+            finish_reason="stop",
+            usage_source="mock",
+            model="fake",
+        )
+
+    async def close(self) -> None:
+        return None
+
+
+class WorkerLogicTests(BridgeTestBase, unittest.IsolatedAsyncioTestCase):
+    async def test_context_overflow_resets_and_retries_once(self) -> None:
+        settings = self.settings()
+        b = bridge.Bridge(settings)
+        b.ready_event.set()
+        room = "bridge-selftest@conference.localhost"
+        state = b._ensure_state("room", room)
+        for i in range(5):
+            state.add("user", "lead", f"older message {i}", key=f"old{i}")
+        incoming = b._make_incoming("room", room, "lead", "selftest-driver@localhost",
+                                    "@qwen please explain the failure", "m-overflow")
+        state.add("user", "lead", incoming.body, key=incoming.key)
+        fake = FakeOverflowModel()
+        b.model = fake
+
+        await b._process_candidate(incoming)
+
+        self.assertEqual(fake.calls, 2)
+        self.assertEqual(b.counters["context_resets"], 1)
+        self.assertEqual(b.counters["replies_simulated"], 1)
+        # The first attempt carried the old context; the retry carried system + trigger only.
+        self.assertGreater(len(fake.prompts[0]), 3)
+        self.assertEqual(len(fake.prompts[1]), 2)
+        self.assertIn("please explain", fake.prompts[1][-1]["content"])
+        self.assertEqual(len(state.messages), 2)  # trigger + generated reply
+        self.assertEqual(state.messages[-1].role, "assistant")
+
+    async def test_mock_metrics_and_reply_routing(self) -> None:
+        client = MockChatClient(ttft_s=0.005, decode_tps=60.0)
+        result = await client.complete(
+            [{"role": "user", "content": "Introduce yourself in two sentences."}],
+            max_tokens=128,
+        )
+        self.assertGreater(result.completion_tokens, 10)
+        self.assertGreaterEqual(result.decode_tps, 50.0)
+        self.assertEqual(result.usage_source, "mock")
+        self.assertTrue(result.content)
+        exact = await client.complete(
+            [{"role": "user", "content": "Reply with exactly: ACCEPTANCE-OK"}],
+            max_tokens=16,
+        )
+        self.assertEqual(exact.content, "ACCEPTANCE-OK")
+
+
+class CleaningTests(BridgeTestBase):
+    def test_reply_cleaning(self) -> None:
+        b = bridge.Bridge(self.settings())
+        self.assertEqual(b._clean_reply("  Qwen: hello\x00 world  "), "hello world")
+        self.assertEqual(b._clean_reply("qwen：你好"), "你好")
+        self.assertEqual(b._clean_reply("hello"), "hello")
+
+
+class PersonaTests(BridgeTestBase):
+    def test_persona_model_defaults_to_model_alias(self) -> None:
+        settings = self.settings(["--model", "Qwen3.5-4B"])
+        b = bridge.Bridge(settings)
+        prompt = b._system_prompt("room", "#test")
+        self.assertIn("Qwen3.5-4B", prompt)
+        self.assertNotIn("Qwen4-35B-A3B", prompt)
+
+    def test_full_persona_override(self) -> None:
+        settings = self.settings([
+            "--persona", "a local Qwen3.5-4B assistant owned by the fleet",
+        ])
+        b = bridge.Bridge(settings)
+        prompt = b._system_prompt("dm", "lead")
+        self.assertIn("a local Qwen3.5-4B assistant owned by the fleet", prompt)
+        self.assertNotIn("language-model participant", prompt)
+        self.assertIn("1:1 XMPP chat", prompt)
+
+
+if __name__ == "__main__":
+    unittest.main()

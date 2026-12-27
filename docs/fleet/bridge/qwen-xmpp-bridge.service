@@ -1,0 +1,43 @@
+# systemd --user unit TEMPLATE for the qwen XMPP chat bridge.
+# Not installed by bridge-dev.  This runs the LIVE defaults in the fleet's
+# #general room.  Install only after a GPU window is agreed and the identity
+# is confirmed.  See README.md.
+#
+# Install:
+#   cp qwen-xmpp-bridge.service ~/.config/systemd/user/
+#   mkdir -p ~/.config/qwen-bridge
+#   cp qwen-bridge.env.example ~/.config/qwen-bridge/env   # edit; chmod 600
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now qwen-xmpp-bridge.service
+#   journalctl --user -u qwen-xmpp-bridge.service -f
+#
+# Disable:
+#   systemctl --user disable --now qwen-xmpp-bridge.service
+#
+# Pause model calls without stopping XMPP:
+#   create /home/kirakira/Documents/deepseek-harness/default-workspace/fleet/GPU_BENCH.lock
+#   (the bridge drops triggers while the lock exists).
+
+[Unit]
+Description=qwen local-model XMPP chat bridge (fleet #general participant)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Documents/deepseek-harness/default-workspace/fleet/bridge
+Environment=PYTHONUNBUFFERED=1
+# Optional environment file; "-" means "ignore if missing".  The file is
+# expected at ~/.config/qwen-bridge/env (see qwen-bridge.env.example).
+EnvironmentFile=-%h/.config/qwen-bridge/env
+# Live defaults.  CLI flags here override BRIDGE_IDENTITY/BRIDGE_ROOMS in the env
+# file.  No --mock, no --dry-run: this unit is for the real participant.
+ExecStart=/usr/bin/python3 %h/Documents/deepseek-harness/default-workspace/fleet/bridge/bridge.py --identity qwen --room general
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=20
+# Status JSON and the per-identity PID lock live under:
+#   %h/Documents/deepseek-harness/default-workspace/fleet/bridge/state/
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,48 @@
+diff --git a/ggml/src/ggml-cuda/moe_cache.cuh b/ggml/src/ggml-cuda/moe_cache.cuh
+index f4b4047..8c67976 100644
+--- a/ggml/src/ggml-cuda/moe_cache.cuh
++++ b/ggml/src/ggml-cuda/moe_cache.cuh
+@@ -482,6 +482,10 @@ private:
+             const char * opt = std::getenv("TURINGSERVE_Q4_WIDE");
+             return opt && std::strcmp(opt, "1") == 0;
+         }();
++        static const bool verify_dma = [] {
++            const char * opt = std::getenv("TURINGSERVE_Q4_VERIFY_DMA");
++            return opt && std::strcmp(opt, "1") == 0;
++        }();
+         const bool wide_type = src0->type == GGML_TYPE_IQ3_S || src0->type == GGML_TYPE_IQ3_XXS ||
+                                src0->type == GGML_TYPE_Q2_K;
+         const int mmvq_mmid_max = wide && wide_type && turing_q4_cache_layers() == 40 && cc == GGML_CUDA_CC_TURING ?
+@@ -587,7 +591,7 @@ private:
+ 
+         can_overlap_ = can_overlap_ && want_decode_lru &&
+             q4_overlap::eligible(n_tokens, n_exp_used, n_experts, pool.count, src1->ne[1], dst->ne[1]);
+-        if (want_decode_lru && cache_dev_ != nullptr && pool.count - scratch_ >= ne_ids * 2) {
++        if (want_decode_lru && cache_dev_ != nullptr && pool.count - scratch_ >= ne_ids * (split_ ? 2 : 3) + 16) {
+             int32_t * remapped_host = remapped_slice;
+             uint64_t local_hits = 0, local_misses = 0;
+ 
+@@ -611,9 +615,20 @@ private:
+                 ++hist->step;
+             }
+             uint64_t bypass = 0;
+-            const bool group = slabs_ && ne_ids <= 8;
+-            void * destinations[8];
+-            const void * sources[8];
++            const bool group = slabs_ && (ne_ids <= 8 || (verify_dma && n_tokens > 1));
++            // Misses in pass 2 are unique experts, so local_misses <= n_experts.
++            void * destinations_buf[256];
++            const void * sources_buf[256];
++            std::vector<void *> destinations_heap;
++            std::vector<const void *> sources_heap;
++            void ** destinations = destinations_buf;
++            const void ** sources = sources_buf;
++            if (group && ne_ids > 8 && n_experts > 256) {
++                destinations_heap.resize((size_t) n_experts);
++                sources_heap.resize((size_t) n_experts);
++                destinations = destinations_heap.data();
++                sources = sources_heap.data();
++            }
+             // Pass 1: touch all existing cache hits first so none of them can be evicted by misses in this same op
+             for (int64_t k = 0; k < ne_ids; ++k) {
+                 const int32_t e = ids_host[k];
