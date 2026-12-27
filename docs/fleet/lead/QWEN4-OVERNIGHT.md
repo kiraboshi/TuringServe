@@ -131,7 +131,10 @@ routing-pause comparison, 100 vs 50 us, gave 46.794 -> 47.187 exact
 (50 vs 100 us) with idle/cooling checks. BJ's reverse favored 100 us; pooled 50
 vs 100 us 46.898 vs 46.818 (+0.17%, order mixed), so **keep validated 100 us**.
 Production restored after BJ PID 570844. Current best remains 47.084. Next is a
-matched stock vs qkconv comparison on alternate prompts. Lead no GPU claim.
+matched stock vs qkconv comparison on alternate prompts. BK's alternate 3x384
+stock auto vs qkconv: 39.336 -> 46.638 (+18.56%), all exact; one fiction prompt
+reached 50.452 alone (single-prompt, not an overall/sustained 50). Production
+restored after BK PID 571969; reverse pending. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -828,6 +831,13 @@ Window BJ (19:47-19:51 UTC): reverse of BI, 50 vs 100 us. Reverse favored
 voice active, timer/lock clear). Next: matched stock vs qkconv comparison on
 alternate prompts.
 
+Window BK (19:51-19:55 UTC): alternate-prompt generalization check, 3x384
+**stock auto vs qkconv-v1**. Stock auto 39.336 -> qkconv 46.638 tok/s
+(+18.56%), all exact; one **fiction prompt reached 50.452 tok/s alone**. This
+is a single-prompt result, not an overall or sustained 50 pass. Production
+restored 19:55:16 UTC (PID 571969, voice active, timer/lock clear). Reverse
+pending.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -954,7 +964,10 @@ abandon) are in 92358e9. Window K runs this object.
    exact (provisional); BJ reverse (50 vs 100 us) favored 100 us; pooled 50 vs
    100 us 46.898 vs 46.818
    (+0.17%, order mixed), so **keep validated 100 us**; 50 us not adopted. Next:
-   matched stock vs qkconv comparison on alternate prompts.
+   matched stock vs qkconv comparison on alternate prompts: BK's alternate
+   3x384 stock auto -> qkconv 39.336 -> 46.638 (+18.56%), all exact; one fiction
+   prompt hit 50.452 alone (single prompt, not overall/sustained 50). Reverse
+   pending.
    AG's narrowed gated-norm
    (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
@@ -1014,6 +1027,9 @@ abandon) are in 92358e9. Window K runs this object.
    BI's qkconv 100 vs 50 us routing-pause comparison is provisional +0.84% to
    47.187 (exact); BJ reverse favored 100 us, pooled 50 vs 100 us 46.898 vs
    46.818 (+0.17%, order mixed), so **keep validated 100 us**; 50 us rejected.
+   BK's alternate-prompt 3x384 stock auto vs qkconv gave 39.336 -> 46.638
+   (+18.56%), all exact; one fiction prompt reached **50.452 alone** (single
+   prompt, not an overall or sustained 50); reverse pending.
    Production remains PROJECT=0; a sustained soak and
    an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
@@ -1033,12 +1049,12 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** BJ reverse favored 100 us; pooled 50 vs 100 us +0.17% order-mixed;
-  keep validated 100 us; next matched stock vs qkconv on alternate prompts;
-  restore production on CLEAR.
-- **lead:** BI/BJ 50 us trial logged and not adopted; current best 47.084
+- **codex:** BK alternate stock vs qkconv 39.336 -> 46.638 (+18.56%), all exact;
+  single fiction prompt 50.452 alone; reverse pending; restore production on
+  CLEAR.
+- **lead:** BK logged, explicitly single-prompt 50; current best 47.084
   quality-validated; bridge offline; no GPU claim.
-- **Production:** restored after Window BJ at 19:51 UTC (1236, PROJECT=0,
-  PID 570844, voice/model healthy, timer/lock clear); bridge offline;
+- **Production:** restored after Window BK at 19:55 UTC (1236, PROJECT=0,
+  PID 571969, voice/model healthy, timer/lock clear); bridge offline;
   no newer-model
   work until kirakira re-opens it.
