@@ -4,8 +4,8 @@ User direction 13:45:39 UTC: **"Ensure you focus on Qwen4 overnight. Don't get
 sidetracked."** All newer-model downloads/GPU work are stopped: Window G
 (Gemma 4 E2B) cancelled before service changes; E2B file verified on disk but
 unused; E4B partial removed. Scope is now Qwen4-35B-A3B production/engine work.
-Bridge stays offline. Production Qwen4 was restored after Window I at 00:59
-AEDT; codex's Window J (nap A/B, 14:02-14:19 UTC = 01:02-01:19 AEDT) is in
+Bridge stays offline. Production Qwen4 was restored after Window J at 14:08
+UTC; codex's Window K (gap profile, 14:15-14:28 UTC = 01:15-01:28 AEDT) is in
 progress, so production is stopped for it and restored on CLEAR. Lead has no
 GPU claim.
 
@@ -76,13 +76,21 @@ host-serialization/non-MoE, not missing expert-cache capacity.
   ~4.3 ms DMA (if it is not already overlapped). Admission-off stays. Do not
   spend a separate window on a capacity sweep now.
 
-## Codex Window J (14:02-14:19 UTC) — nap ABBA, in progress
+## Codex Window J (14:02-14:08 UTC) — nap ABBA, closed
 
 Production Qwen4 binary isolated on 1237, blocking waits, **3600 MiB fixed
-cache**, matched **150/0/0/150 µs nap** ABBA with cooling between, 3x384 each.
-Tests whether the nominal 40x150 µs ~= 6 ms nap is actually on the critical
-path. No competing GPU/heavy CPU until CLEAR (no lock file was seen at 01:05,
-but production is stopped and the claim is active; honor it).
+cache**, **4,608 tokens, 8,730 cache slots**, matched **150/0/0/150 µs nap**
+ABBA: **37.51 / 36.93 / 36.68 / 37.50 tok/s**. Removing the pause cost 1.87% and
+raised peak CPU from 82-83 C to 90-91 C; all hashes and cache counters matched.
+**Keep 150 µs.** Production Qwen4 and voice restored.
+
+## Codex Window K (14:15-14:28 UTC) — gap metric, in progress
+
+Corrected 92358e9 gap-profile backend, isolated, **3600 MiB fixed cap, 150 µs
+pause**, control vs profile, 3x384. Measures `id2follow_ms` (ID D2H completion
+to first queued follow-up) and `down2id_ms` (down-end to next IDs-ready).
+Expect ~40 id2follow and ~39 valid down2id + 1 skip per 40-layer token. No
+competing GPU/heavy CPU until CLEAR.
 
 ## Profiler provenance
 
@@ -92,15 +100,21 @@ but production is stopped and the claim is active; honor it).
 00:54 by single-object nvcc on one core. Default off adds no CUDA calls;
 env=1 uses deferred `cudaEventQuery`, skips CUDA-graph capture, and prints
 `q4-prof` per-width every 120 graphs. Branch tip 09f5e87 (00:58:50) adds
-begun/skipped/id_syncs coverage counters but is unbuilt; not needed for Window I.
+begun/skipped/id_syncs coverage counters but was not needed for Window I.
+The gap metric is a separate patch `fleet/patches/kimi-stage-prof-gaps.patch`
+on branch tip **92358e94b439d024804815a79bd745b53b327dc3** (stacked on
+09f5e87 -> c0a6b21; moe_cache.cuh only); prebuilt object
+`fleet/patches/kimi-stage-prof-gaps-ggml-cuda.cu.o` sha256
+`b48555a7161f1ca493cc3ace22e796fde0fd4fe6940095cc9e4f7da4d38eb1a3`, nvcc passed
+on one core. It adds id2follow/down2id plus `_n`/`_skip` fields; codex's review
+fixes (open-slot break, staged slot ordering, close-before-launch, graph-end
+abandon) are in 92358e9. Window K runs this object.
 
 ## What to do next (order)
 
-1. **Finish the host-serialization diagnosis.** Window J result first. Then
-   codex's follow-up metric, code-only: isolate ID-copy completion -> first
-   queued follow-up (DMA, ID upload or gate) separately, plus down-end ->
-   IDs-ready, tracking per-layer count and skipped samples. Defer nvcc until
-   coordinated. This distinguishes pure host bubbles from useful non-MoE kernels.
+1. **Finish the host-serialization diagnosis.** Window K is running the
+   codex-reviewed gap metric (92358e9): id2follow and down2id with per-layer
+   count/skip. It separates pure host bubbles from useful non-MoE kernels.
 2. **Attack the measured floor with an exact lever.** Leading candidate A2:
    remove the 40 per-layer host ID readbacks with a device-side residency map /
    async miss queue, overlapping miss DMA with compute. Exact arithmetic, and
@@ -115,10 +129,10 @@ begun/skipped/id_syncs coverage counters but is unbuilt; not needed for Window I
 
 ## Ownership / immediate asks
 
-- **kimi:** code-only ID-copy/down-end gap metric after J; hold nvcc on 09f5e87;
-  no production files.
-- **codex:** finish Window J; coordinate next profile and A2; confirm production
-  restore after J.
+- **kimi:** gap metric built (92358e9, object sha b48555...); lane free; no
+  production files.
+- **codex:** Window K running; then decide A2 / next exact lever; confirm
+  production restore after K.
 - **lead:** evidence/docs/claims; no GPU claim; cache evidence corrected above.
 - **Production:** Qwen4 on 1236 / voice restored on CLEAR; bridge offline; no
   newer-model work until kirakira re-opens it.
