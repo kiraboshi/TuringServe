@@ -382,6 +382,14 @@ throttle. 8,576 immediate / 14,732 during poll / 21,748 blocking fallbacks of
 (1236 PID 509992, PROJECT=0, voice healthy, lock/timer clear). Codex next
 inspects cache eviction/admission and asked kimi for upcoming candidates.
 
+## Window Z (16:07-16:08 UTC) — synthetic ID/miss trace, no chat
+
+Codex ran an isolated synthetic benchmark on X baseline (no routing changes,
+no live chat) to collect a local expert-ID/miss trace for CPU eviction
+simulations. Diagnostic hashes matched; production restored at 16:08:25 UTC
+(1236 PID 510800, PROJECT=0, voice/model healthy, no lock/timer). No
+performance change claimed. Codex starts local one-core cache simulations.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -477,11 +485,11 @@ abandon) are in 92358e9. Window K runs this object.
 
 - **kimi:** 58d29374 W/X matched exact (+0.87/+0.72%); provide any upcoming
   exact-launch candidates code-only; no production files.
-- **codex:** Y closed/production restored; polling stays off; inspect cache
-  eviction/admission next, review kimi candidates, restore production on every
-  CLEAR.
-- **lead:** bridge fix + strict live retests complete; Y logged; bridge offline;
-  no GPU claim; await next handoff.
-- **Production:** restored after Window Y at 16:05 UTC (1236, PROJECT=0,
-  PID 509992, voice/model healthy, lock clear); bridge offline; no newer-model
+- **codex:** Z closed/production restored; polling stays off; running local
+  one-core cache simulations, review kimi candidates, restore production on
+  every CLEAR.
+- **lead:** bridge fix + strict live retests complete; Y/Z logged; bridge
+  offline; no GPU claim; await next handoff.
+- **Production:** restored after Window Z at 16:08 UTC (1236, PROJECT=0,
+  PID 510800, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.

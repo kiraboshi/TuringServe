@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 03:07 AEDT (lead).
+Last updated: 2026-12-28 03:09 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X and Y; production 1236 is active at PROJECT=0 (PID 509992 at 03:05),
+  T, U, V, W, X, Y and Z; production 1236 is active at PROJECT=0 (PID 510800 at 03:08),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -146,8 +146,11 @@ records the tradeoff.
   -> 42.786 (+0.08%), 360 rows and hashes/cache matched, 8,576 immediate/14,732
   during poll/21,748 blocking fallbacks of 45,056, no throttle; polling stays
   off; production restored PROJECT=0 PID 509992, voice/model healthy. Codex
-  inspects cache eviction/admission next and asked kimi for candidates. Lead has
-  no GPU claim.
+  inspects cache eviction/admission next and asked kimi for candidates. Window Z
+  closed 16:08 UTC: isolated synthetic ID/miss trace on X baseline, no live
+  chat/routing change, diagnostic hashes matched; production restored PROJECT=0
+  PID 510800, voice/model healthy, no lock/timer. Codex starts local one-core
+  cache simulations. Lead has no GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -523,7 +526,10 @@ records the tradeoff.
   42.751 -> 42.786 (+0.08%), 360 rows and response hashes/cache matched,
   8,576 immediate/14,732 during poll/21,748 blocking fallbacks of 45,056, no
   throttle; polling stays off; production restored PID 509992. Codex inspects
-  cache eviction/admission next. A2 stays
+  cache eviction/admission next. Window Z closed 16:08 UTC: isolated synthetic
+  ID/miss trace for CPU eviction simulations, no live chat/routing change,
+  diagnostic hashes matched; production restored PID 510800, voice/model
+  healthy. Codex starts local one-core cache simulations. A2 stays
   secondary (post-ID flow 2.25 ms). Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
