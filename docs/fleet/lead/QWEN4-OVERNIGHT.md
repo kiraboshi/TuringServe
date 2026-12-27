@@ -4,14 +4,17 @@ User direction 13:45:39 UTC: **"Ensure you focus on Qwen4 overnight. Don't get
 sidetracked."** All newer-model downloads/GPU work are stopped: Window G
 (Gemma 4 E2B) cancelled before service changes; E2B file verified on disk but
 unused; E4B partial removed. Scope is now Qwen4-35B-A3B production/engine work.
-Current best: **W/X bounded-GDN stack + router-norm fusion** (58d29374 bounded GDN + down DMA +
+Current best: **W/X bounded-GDN stack + router-norm fusion + shared-expert overlap** (58d29374 bounded GDN + down DMA +
 Phase2/HC on 508a970/23c6c58). Window W forward on/off **42.633 vs 42.266
 (+0.87%)**; Window X reverse **42.310 -> 42.615 (+0.72%)**, 12/12 exact hashes,
 360 rows exact, 34,920 fusions, no throttle. Prior T (Phase2+down DMA+HC)
 forward 42.580 / U reverse 42.338. AH confirmed router-norm fusion by ABBA:
-42.523 -> 43.150 (+1.47%), 12 hashes matched. Production restored after AH at
-16:58 UTC (PROJECT=0, voice/model healthy, PID 523595). Cumulative ~43.15 vs
-the 37.51 baseline (+15.0%); **~3.17 ms/token remains** to 50. Bridge delivery caveat is
+42.523 -> 43.150 (+1.47%), 12 hashes matched. AO's shared-expert overlap
+(private GLU scratch + routing first + event wait) is confirmed by reverse and
+ABBA: 43.200 -> 44.844 (+3.81%), all 12 hashes/cache matched, live recall
+PASS. Production restored after AO at 17:37 UTC (PROJECT=0, voice/model
+healthy, PID 534769). Cumulative ~44.84 vs the 37.51 baseline (+19.6%);
+**~2.30 ms/token remains** to 50. Bridge delivery caveat is
 fixed (configurable cap, clip logging, finish/chars/no-clip verdict); 512-token
 /4000-char live retest passed all 3 finish=stop with no clips, while the early
 300-cap run hit length on T2 only. Window Y (ID poll 45 us after 150 us nap)
@@ -46,7 +49,11 @@ compute overlap with routing IDs. AN's shared-expert overlap is a tentative win:
 private GLU scratch + routing first + event wait, 606 replay/46,564 API, 360
 FP32 rows exact, 43.235 -> 44.849 (+3.73%), peaks 85/79.19 C, no throttle;
 reverse AO and a fresh preserve-user-turns live recall trial next. Production
-restored after AN PID 532846. Lead no GPU claim.
+restored after AN PID 532846. AO confirmed the overlap: reverse 44.839 on /
+43.165 off, ABBA 43.200 -> 44.844 (+3.81%), 12 hashes/cache matched, live
+server 45.94/45.78/46.21, 36,163 overlaps, peaks 90/78.22 C, T3 recall PASS,
+0 clips; AP frozen repeat next. Production restored after AO PID 534769. Lead
+no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -571,6 +578,16 @@ tentative)**, peaks 85/79.19 C, no throttle. Production restored 17:30:05 UTC
 then hand off for the lead's fresh preserve-user-turns live recall trial
 (codex ETA ~17:35 UTC).
 
+Window AO (17:31-17:37 UTC): shared-expert overlap **confirmed**. Reverse:
+44.839 on / 43.165 off; ABBA 43.200 -> 44.844 tok/s (+3.81%), all 12
+hashes/cache matched, no throttle. Live server 45.94/45.78/46.21, 36,163
+overlaps, peaks 90/78.22 C, no throttle; T3 recall PASS, 0 clips, T3 prompt
+767. Lead's fresh preserve-user-turns trial (`qwen4-context-live2`, 768/4000,
+prompt 1182): T1 338/1735/46.0, T2 299/1548/45.9, T3 270/1452/46.3, all
+finish=stop; context log `assistant_trims=1 assistant_drops=0 user_drops=0
+estimate=1182/1182`. Production restored 17:37 UTC (PID 534769, PROJECT=0,
+voice active, lock/timer clear). AP frozen repeat is next; 2.30 ms/token to 50.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -643,12 +660,12 @@ abandon) are in 92358e9. Window K runs this object.
    handoffs / CPU analysis; no GPU. AK's 638 inner-layer traces show
    instrumentation inflated intervals (380 vs 291 µs); recurrent QKV/output
    ~59/41 µs, cache GET_ROWS 19 µs, top-k 15 µs; next is shared-expert compute
-   overlap with routing IDs. AN now shows a **tentative +3.73%** to 44.849 tok/s
-   using private GLU scratch + routing first + event wait (606 replay/46,564
-   API, 360 rows exact, hashes/cache matched); AO reverse and the same fresh
-   preserve-user-turns recall trial are next, ETA ~17:35 UTC. If confirmed, gap
-   to 50 is ~2.3 ms/token. AG's narrowed gated-norm (2894f4c1) was exact but
-   neutral (-0.08%), off.
+   overlap with routing IDs. AO **confirmed +3.81%** with private GLU scratch +
+   routing first + event wait: reverse 44.839 on / 43.165 off, ABBA 43.200 ->
+   44.844 tok/s, all 12 hashes/cache matched; live recall PASS at
+   45.94/45.78/46.21 server, 36,163 overlaps, peaks 90/78.22 C, 0 clips.
+   2.30 ms/token still to 50; AP frozen repeat next. AG's narrowed gated-norm
+   (2894f4c1) was exact but neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
    misses; static 3600 MiB grid saves only 0.30%. AA cut misses 7.59% and was
    tentative +0.65%; AB held-out cut misses 4.05%, speed +0.49%, one prompt
@@ -659,14 +676,14 @@ abandon) are in 92358e9. Window K runs this object.
    look for further code-only candidates. Target the remaining ~3.17
    ms. Any candidate must be separate opt-in with counters, bit-exact, and pass
    exact replay + matched A/B.
-4. **Bounded-GDN + router norm + down-DMA + Phase2/HC production decision.** T/U and W/X
-   validate exact replays, matched hashes/cache, live recall
-   (history fallback; see U caveat), and no thermal instability; router norm
-   adds ABBA +1.47% to **43.150 tok/s** (W forward 42.633, X reverse 42.615;
-   cache reuse is left off). Strict live mechanical pass at 768 had T3 context
-   loss; the context-preserving bridge trial still needs live verification.
-   Production remains PROJECT=0; a sustained soak and an explicit
-   deployment decision are still required (voice uses 1236).
+4. **Bounded-GDN + router norm + shared-expert overlap + down-DMA + Phase2/HC
+   production decision.** T/U and W/X validate exact replays, matched
+   hashes/cache, and no thermal instability; router norm adds ABBA +1.47% to
+   43.150 tok/s; shared-expert overlap adds AO ABBA +3.81% to **44.844 tok/s**
+   (reverse 44.839 on / 43.165 off; 12 hashes/cache matched, live recall PASS,
+   0 clips, context preserved; 2.30 ms/token to 50; cache reuse off). AP's
+   frozen repeat is pending. Production remains PROJECT=0; a sustained soak and
+   an explicit deployment decision are still required (voice uses 1236).
 5. **A2 stays secondary.** Remove the 40 per-layer host ID readbacks with a
    device-side residency map / async miss queue. Pure post-ID flow is only
    2.25 ms; treat A2 as secondary until the MoE ID transfer/launch work is
@@ -684,10 +701,10 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** AN closed, shared-expert overlap tentative +3.73%; AO reverse then
-  hand off 1237 for preserve-user-turns live recall; restore on CLEAR.
-- **lead:** bridge trial ready (`qwen4-context-live2`, 768/4000, prompt 1182,
-  PRESERVE_USER_TURNS=1); bridge offline; no GPU claim; await AO HANDOFF.
-- **Production:** restored after Window AN at 17:30 UTC (1236, PROJECT=0,
-  PID 532846, voice/model healthy, lock clear); bridge offline; no newer-model
+- **codex:** AO closed, shared-expert overlap confirmed +3.81%; AP frozen repeat
+  next; restore production on CLEAR.
+- **lead:** AO live recall PASS (`qwen4-context-live2`: 3 stop, 0 clips, T3
+  both topics); bridge offline; no GPU claim; await AP/handoff.
+- **Production:** restored after Window AO at 17:37 UTC (1236, PROJECT=0,
+  PID 534769, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.

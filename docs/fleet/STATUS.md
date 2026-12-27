@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 04:32 AEDT (lead).
+Last updated: 2026-12-28 04:40 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM and AN; production 1236 is active at PROJECT=0 (PID 532846 at 04:30),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN and AO; production 1236 is active at PROJECT=0 (PID 534769 at 04:37),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -230,7 +230,16 @@ records the tradeoff.
   hashes/cache matched, 43.235 -> 44.849 tok/s (+3.73%, tentative), peaks
   85/79.19 C, no throttle; production restored PROJECT=0 PID 532846, voice
   active, lock/timer clear. AO reverse then lead preserve-user-turns recall
-  (qwen4-context-live2) next, codex ETA ~17:35 UTC. Lead has no GPU claim.
+  (qwen4-context-live2) next, codex ETA ~17:35 UTC. Window AO closed 17:37 UTC:
+  shared-expert overlap confirmed; reverse 44.839 on / 43.165 off, ABBA
+  43.200 -> 44.844 (+3.81%), all 12 hashes/cache matched, no throttle; live
+  server 45.94/45.78/46.21, 36,163 overlaps, peaks 90/78.22 C, no throttle;
+  T3 recall PASS, 0 clips; lead context-preserving trial (qwen4-context-live2,
+  768/4000, prompt 1182): T1 338/1735/46.0, T2 299/1548/45.9, T3
+  270/1452/46.3, all finish=stop, context trims=1/drops=0/user_drops=0,
+  estimate 1182/1182. Production restored PROJECT=0 PID 534769, voice active,
+  lock/timer clear. AP frozen repeat next; 2.30 ms/token to 50. Lead has no GPU
+  claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -661,15 +670,21 @@ records the tradeoff.
   Window AN closed 17:30 UTC: private GLU scratch + routing first + event wait,
   606 replay/46,564 API, 360 FP32 rows exact, hashes/cache matched; 43.235 ->
   44.849 tok/s (+3.73%, tentative), peaks 85/79.19 C, no throttle; production
-  restored PID 532846. AO reverse + lead live recall next. Cache
+  restored PID 532846. Window AO closed 17:37 UTC: shared-expert overlap
+  confirmed; reverse 44.839 on / 43.165 off, ABBA 43.200 -> 44.844 (+3.81%),
+  12 hashes/cache matched, no throttle; live server 45.94/45.78/46.21, 36,163
+  overlaps, peaks 90/78.22 C, no throttle; T3 recall PASS, 0 clips; lead
+  context trial PASS (3 stop, context trims=1/user drops=0); production
+  restored PID 534769. AP frozen repeat next. Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: AO reverse of shared-expert overlap, then lead
-  preserve-user-turns recall trial; gated norm/alpha/cache remain off; then cache reuse
+  Window I. Next: AP frozen repeat of shared-expert overlap; gated
+  norm/alpha/cache remain off; then cache reuse
   left off, then
-  bounded-GDN stack production decision after soak,
+  bounded-GDN + router norm + shared-expert overlap stack production decision
+  after AP repeat and soak,
   then MoE ID
   reductions; A2 only if ID work stalls. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.
