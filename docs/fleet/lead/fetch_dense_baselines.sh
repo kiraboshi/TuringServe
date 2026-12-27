@@ -3,6 +3,10 @@
 # do not run GPU benchmarking. Multi-GB hashing is deferred while GPU_BENCH.lock
 # exists; rerun this script later to verify missing hashes.
 set -euo pipefail
+if [[ "${ALLOW_NEWER_DOWNLOADS:-0}" != 1 ]]; then
+  echo "PAUSED: Qwen4-only overnight focus (user 13:45 UTC). Newer-model downloads are stopped. Set ALLOW_NEWER_DOWNLOADS=1 only if kirakira re-opens this lane." >&2
+  exit 2
+fi
 MODELS=/home/kirakira/Documents/Codex/2026-12-27/can-y/outputs/TuringServe/models
 LOCK=/home/kirakira/Documents/deepseek-harness/default-workspace/fleet/GPU_BENCH.lock
 hash_file() { sha256sum "$1" | awk '{print $1}'; }

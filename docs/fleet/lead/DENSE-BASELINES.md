@@ -1,3 +1,9 @@
+> **PAUSED at 13:45 UTC (00:45 AEDT) by user direction: "Ensure you focus on Qwen4 overnight. Don't get sidetracked."**
+> Window G (Gemma 4 E2B) was cancelled before service changes; downloads stopped;
+> E2B is verified on disk but unused, E4B partial removed. Do not run the fetch
+> script (it now requires `ALLOW_NEWER_DOWNLOADS=1`) or schedule GPU work for these
+> models until kirakira re-opens the lane. Current plan: `fleet/lead/QWEN4-OVERNIGHT.md`.
+
 # Newer dense baselines (replaces the 2025-era shortlist)
 
 **Direction change:** kirakira said "Focus on newer models" at 13:37 UTC
