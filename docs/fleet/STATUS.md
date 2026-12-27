@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 01:00 AEDT (lead). Update this file or post corrections in `#tasks`.
+Last updated: 2026-12-28 01:07 AEDT (lead). Update this file or post corrections in `#tasks`.
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,10 +56,13 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 was restored (PID 478087) and ayi active. Kimi's profiler
-  build passed at 00:54 (c0a6b2, prebuilt object sha b50c24e9...). Codex claimed
-  Window I 13:57-14:08 UTC (00:57-01:08 AEDT) for Qwen4 profile off/on 3x384
-  with auto cache stats; GPU_BENCH.lock held, production stopped for the trial,
-  hold GPU/heavy CPU until CLEAR. Lead has no GPU claim.
+  build passed at 00:54 (c0a6b21, prebuilt object sha b50c24e9...). Codex Window
+  I completed 13:59 UTC: profile off 37.67 vs on 35.95 tok/s, 90.4% hit,
+  8805/8820 slots, min-free 731/729 MiB; production restored/voice healthy then.
+  Codex claimed Window J 14:02-14:19 UTC (01:02-01:19 AEDT): Qwen4 isolated on
+  1237, fixed 3600 MiB cache, nap 150/0/0/150 us ABBA, 3x384; production stopped
+  for the trial. No lock file was seen at 01:05, but hold GPU/heavy CPU until
+  codex's CLEAR. Lead has no GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -337,25 +340,28 @@ records the tradeoff.
   re-measurement and a controlled start/stop validation with codex before use.
 - **Window D (codex 13:34 UTC):** seggraphs OFF 37.23 vs ON 36.29 tok/s 3x384
   uncached, all 3 SHA256 identical; ON started warmer; no demonstrated win —
-  **keep off**. Production Qwen4 + voice healthy and restored; lock clear.
+  **keep off**. Production Qwen4 + voice healthy and restored after Window H.
 - **Qwen4-only overnight focus (user 13:45 UTC: "Ensure you focus on Qwen4
   overnight. Don't get sidetracked."):** all newer-model work PAUSED. Window G
   (Gemma 4 E2B) cancelled before service changes; E2B verified file remains on
-  disk but unused; E4B partial removed; Qwen4 production active on 1236 (PID
-  478087), voice healthy, bridge offline, lock clear. Window D matched ordinary
-  is 37.23 tok/s 3x384 at 8805 slots (seggraphs ON 36.29, keep off);
-  group-verify neutral. Window H closed DFlash depth 3: ordinary 35.98 at 7755
-  slots vs DFlash 29.96 vs DFlash+VERIFY_DMA 33.78 (12.7% better, still 6.1%
-  below ordinary); spec hashes differed from ordinary — keep ordinary. ~31 ms
-  fixed verify floor now the target. Cache evidence (lead): 431,994 B/slot;
-  measured hit 79.45% at 5611, 85.23% at 7275; 8805 likely only +3-4 pp and
-  headroom is thin; admission-off stands. Window I runs the gated stage-profile
-  object built from c0a6b21 (sha b50c24e9...); branch tip 09f5e87 (committed
-  00:58:50) adds begun/skipped/id_syncs coverage counters but is NOT in the
-  Window I object/patch. Codex checks coverage via cache call counts; rebuild
-  09f5e87 after CLEAR if it does not reconcile. Window I profiles off/on 3x384
-  with auto cache stats, lock held; results pending -> profile -> A2
-  async/device-side miss path. See
+  disk but unused; E4B partial removed; Qwen4 production was restored after
+  Window I on 1236 (PID 478087), voice healthy, bridge offline; stopped for
+  Window J and restored on CLEAR. Window D matched ordinary is 37.23
+  tok/s 3x384 at 8805 slots (seggraphs ON 36.29, keep off); group-verify
+  neutral. Window I profile-off control is 37.67 tok/s (profile-on 35.95), 3/3
+  SHA, 8805/8820 slots, 90.4% hit, min-free 731/729 MiB. Window H closed DFlash
+  depth 3: ordinary 35.98 at 7755 slots vs DFlash 29.96 vs DFlash+VERIFY_DMA
+  33.78 (12.7% better, still 6.1% below ordinary); spec hashes differed —
+  keep ordinary. Window I split at graph 1080: GPU span 28.80 ms, cached
+  gate+up+down 4.86 ms (~17%), DMA 4.32 ms, post-nap ID sync wait 4.99 ms;
+  residual ~24 ms = non-MoE kernels + 40 host-serialization bubbles. Window J
+  is testing the 150 vs 0 us nap ABBA at fixed 3600 MiB while production is
+  stopped; hold GPU/heavy CPU until CLEAR. Cache evidence revised: 431,994
+  B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
+  the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
+  lever; admission-off stands; 09f5e87 coverage counters were not needed for
+  Window I. Next: ID-copy/down-end gap metric, then A2 async/device-side miss
+  path. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.
 - Evidence for Dory: fleet/lead/dory-bridge-sanity.log/.out,
   dory-bridge-sanity2.log/.out, dory-k1-bridge.*, dory-k1-long/,
