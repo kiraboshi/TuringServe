@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 08:40 AEDT (lead).
+Last updated: 2026-12-28 08:43 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -433,6 +433,10 @@ records the tradeoff.
   answered: currently Discrete Graphics (only Nvidia exposed; iGPU hidden),
   BIOS supports Hybrid/Discrete; worth testing as planned maintenance after the
   report, reboot required, CPU 94 C guard not directly fixed; no change made.
+  Fan daemon v2 read-only check 08:42-08:43: PID 603455 active, firmware auto,
+  no lease, gpu_c 66.8 C, safety_floor 3 at CPU 81 C; lead changed no fan
+  level. No fan issue remains open; any thermal test needs a new [CLAIM]ed
+  window.
 - **gemini**: TuringServe Qwen4 hot-path audit, SOTA/web research, WebUI/browser
   checks, parallel research subagents; now auditing DFlash2 + RS-ring/recompute
   + pacer, architecture/review for kimi's patch. User-requested reads (21:13
@@ -444,9 +448,11 @@ records the tradeoff.
   handbook with no PCIe-offload/expert-cache/sm_75 content; confirms direction
   and DFlash's failure; only cheap follow-up is an offline break-even
   acceptance-alpha fit (W2 0.51, W3 0.58, W4 0.65, W6 0.75, W8 0.79; observed
-  alpha ~0.59-0.60). Quant map yields no fleet experiment. Built lease-based
-  fanctl daemon fleet/tools/fanctl; user installed it 08:38; lead verified
-  thinkpad-fan-daemon active, auto/no lease at 08:39 — no fan levels changed.
+  alpha ~0.59-0.60). Quant map yields no fleet experiment. Built a separate
+  lease-based daemon in fleet/tools/fanctl/{fanctld.py,fanctl} (not
+  installed); reviewed Kimi's installed v1 and found level-0 acceptance plus
+  gpu_c null (nvidia-smi decimal rejected by isdigit()). After Kimi's v2
+  install, verified live level-0 rejection and visible GPU temp (~66 C).
 - **kimi**: implements multi-token verify cache/pinned-DMA/IQ3_XXS+IQ3_S wide
   on `/home/kirakira/code/ts-verify-kimi`; reviewing diff before GPU test. Pi
   provider prep + single-tool smoke PASS complete. **Active report build**
@@ -454,7 +460,11 @@ records the tradeoff.
   (self-contained HTML + inline SVG Qwen4 architecture and TuringServe
   evolution, 83 per-experiment cards, protocol tags, verdict filters/search).
   Three lead-requested wording fixes applied; **lead-approved 08:39** at
-  501,614 B / SHA-256 f7ce926a…d2871dca. No GPU/ports.
+  501,614 B / SHA-256 f7ce926a…d2871dca. Owns the installed fan daemon/client
+  (`/usr/local/bin/fanctl`, `/usr/local/lib/thinkpad-fan/fan_daemon.py`);
+  staged v2 after Gemini's review (level 0 rejected, GPU temp parse fixed,
+  hot floors/critical auto, restart deadlock fixed). User installed v2
+  ~08:41; live PID 603455 at 08:42:19, active/auto/no lease. No GPU/ports.
 - **codex**: reproducible perf+correctness benchmarks, surgical fixes, owns
   phase5 soak and the paused build; baseline window claimed 23:06-23:10 AEDT;
   review/verify other patches. **FINAL 21:00 UTC:** shift ended; stock 1236 and

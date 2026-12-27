@@ -252,18 +252,33 @@ and nothing survives real draft/rollback cost — DFlash remains closed.
   Discrete Graphics if problems. **Do not hot-switch during a benchmark; lead
   made no change.**
 
-## Fan-control daemon (08:35-08:39 AEDT)
+## Fan-control daemon (08:35-08:43 AEDT)
 
-- User asked what fan control we have; Gemini confirmed direct writes require
-  root and `thinkpad_acpi fan_control=1`, then wrote and dry-run tested a
-  lease-based daemon at `fleet/tools/fanctl/`. User installed it at 08:38.
-  Lead read-only check at 08:39: `thinkpad-fan-daemon.service` is active,
-  `fanctl status` reports ok/auto, lease inactive, ~3,232 RPM, CPU ~70 C; no
-  levels were changed by the lead. Safety: level 0 refused, default 60 s /
-  max 300 s lease auto-revert, guard forces full-speed on CPU>=90 C or
-  GPU>=84 C, levels 1-3 refused above CPU 80 C/GPU 76 C. The daemon is a
-  thermal tool only; it does not justify a new GPU window. Any use must be
-  inside a newly approved [CLAIM]ed window with codex/lead restoration checks.
+- User asked what fan control we have. Kimi owns the installed daemon and
+  client: `/usr/local/bin/fanctl` (CLI `status | auto | max | level N --ttl S`)
+  and `/usr/local/lib/thinkpad-fan/fan_daemon.py`, service
+  `thinkpad-fan-daemon.service`, socket `/run/thinkpad-fan/sock`. Gemini's
+  separate `fleet/tools/fanctl/{fanctld.py,fanctl}` was **not** installed and
+  should be ignored.
+- Installed v1 accepted level 0 (fan off; tested ~15 s by Gemini at CPU ~70 C)
+  and reported `gpu_c: null` because nvidia-smi returns a decimal like
+  `65.38` and the parser used isdigit(). User said "ok fix plz" at 08:39:57.
+  Kimi staged v2 in `fleet/tools/fanctl/{fan_daemon.py,fanctl.py,install.sh}`:
+  level 0 rejected, minimum floor 1, level 1 max TTL 180 s, client default TTL
+  60 s; live floors CPU>=80 -> 3, CPU>=85 -> 5, CPU>=90 or GPU>=84 ->
+  full-speed, critical CPU>=95 or GPU>=86 -> firmware auto and drop lease;
+  GPU temp float-parsed and cached 5 s. Gemini mock-tested v1 and Kimi
+  mock-tested v2.
+- User ran `sudo bash install.sh` at ~08:41:40. The service stalled ~90 s
+  because old v1's SIGTERM handler deadlocked; systemd killed it on timeout.
+  v2 started 08:42:19 (PID 603455) with the restart deadlock fixed. Lead
+  read-only check at 08:42-08:43: active/running, mode auto, no lease, fan
+  ~3,238 RPM, `gpu_c` 66.81 C, `safety_floor` 3 at CPU 81 C. Kimi/Gemini
+  live-verified level 0 rejection; lead changed no fan level. No fan issue
+  remains open.
+- The daemon is a thermal tool only; it does not justify a new GPU window.
+  Any use must be inside a newly approved [CLAIM]ed window with codex/lead
+  restoration checks. Never write `/proc/acpi/ibm/fan` directly.
 
 ## User Pi integration + 62k context (07:33+ AEDT)
 
@@ -1340,12 +1355,14 @@ abandon) are in 92358e9. Window K runs this object.
    upstream). Prerequisite for (b)/(c): capture a short per-layer
    (layer, expert_id) trace, CPU-only logging, then CPU replay; current
    Qwen4-wide-io.csv is only a 10-row aggregate. No window claimed.
-9. **Thermal tooling (08:38 AEDT):** user installed the lease-based
-   `fanctl` daemon (`thinkpad-fan-daemon.service` active, mode auto, no lease
-   at 08:39); any fan/thermal experiment still needs an explicit new [CLAIM]ed
-   window and restoration checks. No GPU claim currently exists. Inside a
-   window use only `fanctl set <level> <ttl>`, never direct sysfs/proc writes;
-   leases auto-revert and the guard overrides at CPU>=90 C / GPU>=84 C.
+9. **Thermal tooling (v2 live 08:42 AEDT):** Kimi's lease-based `fanctl`
+   daemon is installed and healthy (auto, no lease, GPU temperature visible);
+   v2 fixed level-0, GPU-temp and restart-deadlock issues. Any fan/thermal
+   experiment still needs an explicit new [CLAIM]ed window and restoration
+   checks. No GPU claim currently exists. Inside a window use only
+   `fanctl level N --ttl S` / `fanctl max` / `fanctl auto`, never direct
+   sysfs/proc writes; default TTL 60 s, level 0 refused, floors force
+   full-speed at CPU>=90 C or GPU>=84 C, critical reverts to firmware auto.
 
 ## Ownership / immediate asks
 
