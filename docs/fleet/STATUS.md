@@ -420,12 +420,20 @@ records the tradeoff.
   81.62 C, min free 714 MiB, no throttle; CPU 94 C guard in cooldown stopped
   before marker A. CTX CLEAR 20:49:26: 1236 PID 593670 restored, voice active,
   no lock/timer; no further heavy trials this window. Full 62k recall still
-  unverified.
+  unverified. Codex matched the two Pi turns to server logs: decode 28.91/26.76
+  tok/s, pooled 27.61 (113 tokens in 4.092 s, desktop load), 9.59 output tok/s
+  end-to-end incl prompt/tool; decode at filled 62k unknown. User report request
+  (20:54 UTC) now with Kimi; lead will review numbers.
 - **gemini**: TuringServe Qwen4 hot-path audit, SOTA/web research, WebUI/browser
   checks, parallel research subagents; now auditing DFlash2 + RS-ring/recompute
   + pacer, architecture/review for kimi's patch.
 - **kimi**: implements multi-token verify cache/pinned-DMA/IQ3_XXS+IQ3_S wide
-  on `/home/kirakira/code/ts-verify-kimi`; reviewing diff before GPU test.
+  on `/home/kirakira/code/ts-verify-kimi`; reviewing diff before GPU test. Pi
+  provider prep + single-tool smoke PASS complete. **Active report build**
+  (user 20:54 UTC): self-contained HTML + inline SVG Qwen4 architecture and
+  TuringServe evolution, per-experiment hypothesis/change/results/verdict;
+  reading lead plan, STATUS and codex evidence offline; first full version
+  ~30-40 min; no GPU/ports.
 - **codex**: reproducible perf+correctness benchmarks, surgical fixes, owns
   phase5 soak and the paused build; baseline window claimed 23:06-23:10 AEDT;
   review/verify other patches.
@@ -944,7 +952,10 @@ records the tradeoff.
   2,601.6 MiB / 6,315 slots; 756 MiB free post-generation, min 656 MiB, peaks
   90/81.12 C, no throttle; prefill 154.77/148.76 tok/s at 1024/2048; 1236
   temporarily stopped): n_ctx and short echo verified; Pi single-tool smoke
-  PASS (11.78 s, one read, args parsed, 1/1 task, peak context ~932 tokens).
+  PASS (11.78 s, one read, args parsed, 1/1 task, peak context ~932 tokens);
+  server-log decode 28.91/26.76 tok/s, pooled 27.61 (113 tokens in 4.092 s,
+  desktop load), 9.59 output tok/s end-to-end incl prompt/tool; decode at a
+  filled 62k context unknown.
   Seven external requests to 1237 evicted the 1024 prefix, so full 62k recall
   is unverified. ISO on a dedicated port fixed reuse and reached 16,384
   (14,336 cached + 2,048 new; 8 x 2,048 growing prefixes exact) at 159.42

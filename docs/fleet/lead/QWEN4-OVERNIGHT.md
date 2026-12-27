@@ -175,9 +175,18 @@ up on 1237 (auto cache 2,601.6 MiB/6,315 slots, min free 656 MiB, peaks
 90/81.12 C), and Pi's single-tool read smoke passed. Full 62k recall is still
 unverified: seven external 1237 requests evicted the 1024 prefix; the ISO retry
 reached 16,384 with exact reuse (8 x 2,048 prefixes, 159.42 prompt tok/s
-active) but the CPU 94 C guard tripped in cooldown before the marker query.
+  active) but the CPU 94 C guard tripped in cooldown before the marker query.
 1236 restored PID 593670; no further heavy trials this window. See Pi/62k
 section.
+
+**User report request (07:54 AEDT / 20:54:46 UTC):** asked for a report with
+model architecture and inference-engine visualisations explaining how
+TuringServe evolved from its foundational base and detailing each experiment's
+hypothesis and results. Kimi claimed an offline, self-contained HTML + inline
+SVG report with per-experiment cards/table in `fleet/reports/`, reading
+`QWEN4-OVERNIGHT.md`, `STATUS.md`, codex `qwen4-evidence.zip` and summary JSONs;
+no GPU, no 1236/1237 calls; first full version in ~30-40 min; lead to review
+numbers. This is Qwen4-only and approved; production stays stable.
 
 ## User Pi integration + 62k context (07:33+ AEDT)
 
@@ -220,6 +229,10 @@ section.
   Turn1 input 794 / output 47; turn2 input 26 + cacheRead 840 / output 66;
   peak context ~932 tokens. Details `fleet/kimi/pi-trace/pi-live-read-1237.json`.
   Kimi released 1237 at 20:40:24 and will send no more Pi requests.
+- Codex matched the two Pi turns to server logs: **decode 28.91 / 26.76 tok/s,
+  pooled 27.61 tok/s** (113 generated in 4.092 s; short task under desktop
+  load); including prompt processing, Pi and the tool call = 9.59 output tok/s
+  over 11.78 s. **Decode at a filled 62k context remains unknown.**
 - Codex CLAIM 20:40:29: guarded synthetic long-context prefill with growing
   cached prefixes on 1237; hold GPU and ports until CLEAR.
 - CTX `WAIT` 20:42:07: seven extra generations hit 1237 during Pi/exclusive
@@ -1057,7 +1070,9 @@ abandon) are in 92358e9. Window K runs this object.
    TTFT/decode/VRAM capture; (b) repeat frozen quality and spaced cadence on
    pairdma-v1 (47.361, still short-run); (c) fresh live recall on
    `qwen4-context-live7` after explicit HANDOFF; (d) sustained soak and only
-   then the deployment decision. Pi integration has a **single read-tool smoke
+   then the deployment decision; (e) Kimi's requested architecture/engine HTML
+   report is in progress, lead reviews numbers and links it (first version
+   ~30-40 min). Pi integration has a **single read-tool smoke
    PASS**; a representative multi-turn trace needs a bigger profile and a clean
    window. Production 1236 remains stock (2048/one slot).
 1. **Inter-layer work next (codex's 11.35 ms target).** AJ's context-preserving
