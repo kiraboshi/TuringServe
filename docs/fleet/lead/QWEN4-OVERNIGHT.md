@@ -23,7 +23,11 @@ negative); both are off. AD's 5,282-node graph trace shows CONT blocking the
 gated-norm matcher across 30 recurrent layers; kimi's fc8d0b70 pre-expand fix
 and a guarded VIEW63-direct/CONT+RESHAPE-skip matcher are pending. Lead no GPU
 claim. AE's router weight-norm fusion also had zero dispatch (exact replay);
-codex investigates its guard.
+codex's AF single-warp sync revision fixed dispatch: 606 replay / 46,564 API
+fusions, 360 rows exact, **42.748 -> 43.159 (+0.96%, tentative)**, peaks
+90/79.47 C, hashes/cache matched; codex narrows the guard to the exact AD
+7-node layout before accepting. Kimi's 2894f4c1 CONT-skip gated-norm fix
+awaiting that narrowed test. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -441,7 +445,14 @@ gate subtree no longer sits between mulw and SIGMOID; only `qwen4exp.cpp.o`
 rebuilds (ggml-cuda.cu unchanged). Patches
 `kimi-gate-norm-preexpand-fc8d0b70.patch` / `kimi-gate-norm-full-fc8d0b70.diff`.
 AD then showed an intervening CONT/RESHAPE; codex requested a guarded
-VIEW63-direct + CONT/RESHAPE-skip matcher change, still pending.
+VIEW63-direct + CONT/RESHAPE-skip matcher change. Kimi delivered **2894f4c1**
+(on 023f0eb, reverting fc8d0b70's qwen4exp pre-expand): scans past
+VIEW/RESHAPE/CONT, reads original `view_z` directly (contiguous F32, same
+element count), keeps direct 3-save and CONT 4-save rules, and adds
+`!q4_fuse_ranges_overlap(out, gate_buf)` plus liveness/use-count guards; only
+`ggml-cuda.cu.o` rebuilds. Codex flags that it scans past arbitrary CONT and
+does not check `sig_in` RESHAPE external uses; he will narrow locally to the
+exact AD 7-node layout before testing.
 
 Window AC (16:23-16:28 UTC): 023f0eb0 + down DMA on X, 360 rows exact and
 hashes/counters matched, **42.813 -> 42.717 tok/s (-0.23%)**, no throttle.
@@ -465,6 +476,14 @@ Window AE (16:33-16:35 UTC): codex's router weight-normalization fusion after
 TOP_K on the X baseline gave exact replay but **zero dispatch**, so the API
 comparison was skipped; codex investigates the guard. Production restored
 16:35:17 UTC (1236 PID 517543, PROJECT=0, voice healthy, timer/lock clear).
+
+Window AF (16:37-16:41 UTC): router norm **single-warp sync revision** fixed
+dispatch: 606 replay fusions, 360 rows exact; 46,564 API fusions,
+**42.748 -> 43.159 tok/s (+0.96%, tentative)**, hashes/cache matched, peaks
+90/79.47 C, no throttle. Codex will narrow the matcher locally to the exact AD
+7-node layout and check `sig_in` RESHAPE external uses before testing kimi's
+2894f4c1; production restored 16:41:28 UTC (1236 PID 519323, PROJECT=0, voice
+healthy, timer/lock clear).
 
 ## Bridge delivery fix (U follow-up, no GPU use)
 
@@ -528,15 +547,12 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## What to do next (order)
 
-1. **Gated-norm matcher fix + new fusion (code-only, immediate).** AC found
-   023f0eb0 exact but -0.23% (gated norm zero dispatch); both off. AD's graph
-   trace showed gate subtree emission then CONT/RESHAPE at 61-67 in all 30
-   recurrent layers. Kimi's fc8d0b70 pre-expands gate; codex further asked for a
-   guarded VIEW63-direct / CONT+RESHAPE-skip matcher. Codex also owns an exact
-   GET_ROWS→RESHAPE→SUM_ROWS→CLAMP→DIV fusion after TOP_K (nodes 100-104).
-   Rebuild/test only after these are implemented; resume only on confirmed
-   dispatch and non-regressing A/B. AE showed that router-norm fusion also had
-   zero dispatch with exact replay; codex is investigating its guard.
+1. **Router-norm guard narrowing, then gated-norm test (immediate).** AF's
+   single-warp sync revision fixed router-norm dispatch: 606 replay / 46,564
+   API fusions, 360 rows exact, **42.748 -> 43.159 (+0.96%, tentative)**.
+   Codex narrows the matcher to the exact AD 7-node layout and checks `sig_in`
+   RESHAPE external uses before testing kimi's 2894f4c1 CONT-skip fix. Resume
+   only on confirmed dispatch, guarded exactness, and non-regressing A/B.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
    misses; static 3600 MiB grid saves only 0.30%. AA cut misses 7.59% and was
    tentative +0.65%; AB held-out cut misses 4.05%, speed +0.49%, one prompt
@@ -569,13 +585,13 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## Ownership / immediate asks
 
-- **kimi:** implement guarded VIEW63-direct / CONT+RESHAPE-skip matcher on
-  fc8d0b70, code-only, exact guards/fallback.
-- **codex:** AE closed/production restored; investigate router weight-norm
-  dispatch guard; own exact GET_ROWS→RESHAPE→SUM_ROWS→CLAMP→DIV; build/test
-  after matcher fix; restore production on every CLEAR.
+- **kimi:** delivered CONT-skip 2894f4c1; standby for narrowed-layout test
+  feedback.
+- **codex:** AF closed/production restored; narrow router-norm matcher to exact
+  AD 7-node layout + `sig_in` RESHAPE external-use check, then test 2894f4c1;
+  restore production on every CLEAR.
 - **lead:** bridge fix + strict live retests complete; Y/Z/AA logged; bridge
   offline; no GPU claim; await next handoff.
-- **Production:** restored after Window AE at 16:35 UTC (1236, PROJECT=0,
-  PID 517543, voice/model healthy, lock clear); bridge offline; no newer-model
+- **Production:** restored after Window AF at 16:41 UTC (1236, PROJECT=0,
+  PID 519323, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.
