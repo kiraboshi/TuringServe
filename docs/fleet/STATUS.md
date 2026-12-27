@@ -347,9 +347,10 @@ records the tradeoff.
   below ordinary); spec hashes differed from ordinary — keep ordinary. ~31 ms
   fixed verify floor now the target. Cache evidence (lead): 431,994 B/slot;
   measured hit 79.45% at 5611, 85.23% at 7275; 8805 likely only +3-4 pp and
-  headroom is thin; admission-off stands. Kimi's gated stage-profile patch is
-  ready (branch 88e33d8, patch in fleet/patches); next: build after Window H
-  CLEAR, then profile -> A2 async/device-side miss path. See
+  headroom is thin; admission-off stands. Kimi's gated stage-profile patch
+  (branch 88e33d8, patch in fleet/patches) is being corrected/rebuilt after
+  codex's review found an id-wait typo and dropped-graph denominator coverage
+  issue; next: clean build -> profile -> A2 async/device-side miss path. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.
 - Evidence for Dory: fleet/lead/dory-bridge-sanity.log/.out,
   dory-bridge-sanity2.log/.out, dory-k1-bridge.*, dory-k1-long/,

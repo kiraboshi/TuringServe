@@ -97,6 +97,13 @@ lever, not the 50 t/s path. Next is the stage profile.
      control vs env=1 instrumented, production flags, blocking waits, at least
      2x384 decoded tokens to get 120-graph rows; require identical output and
      wall within noise.
+     - **Review note (codex, 00:53):** before compiling 88e33d8, fix the
+       `prof_id_wait_sum_` vs declared `prof_id_wait_ms_sum_` typo at
+       `moe_cache.cuh:588/990`, and make `prof_graph_begin` track dropped/pending
+       and total begun graphs (stage sums currently remain when a pending graph
+       is dropped, undercounting the denominator); include ID-sync count in the
+       output to check coverage. Kimi is correcting/rebuilding; profile window
+       waits for a clean build + object hash.
 2. **Attack the measured floor with an exact lever.** Kimi's leading candidate
    is A2: device-side miss path / async expert-cache fill, overlapping miss H2D
    DMA with gate/up/down or across layers; this targets the ~31 ms floor with
