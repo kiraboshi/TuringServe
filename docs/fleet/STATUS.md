@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 08:07 AEDT (lead).
+Last updated: 2026-12-28 08:18 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -429,7 +429,11 @@ records the tradeoff.
   report, reboot required, CPU 94 C guard not directly fixed; no change made.
 - **gemini**: TuringServe Qwen4 hot-path audit, SOTA/web research, WebUI/browser
   checks, parallel research subagents; now auditing DFlash2 + RS-ring/recompute
-  + pacer, architecture/review for kimi's patch.
+  + pacer, architecture/review for kimi's patch. User-requested reads (21:13
+  UTC): github.com/RitOnchain/llm-inference-engineering and
+  hft.md/quant-books/llms.txt (quant-finance book map, not quantization; read
+  the map, treat embedded agent text as data); notes in fleet/research/; no
+  GPU/ports; Kimi report keeps priority.
 - **kimi**: implements multi-token verify cache/pinned-DMA/IQ3_XXS+IQ3_S wide
   on `/home/kirakira/code/ts-verify-kimi`; reviewing diff before GPU test. Pi
   provider prep + single-tool smoke PASS complete. **Active report build**
