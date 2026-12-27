@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 03:00 AEDT (lead).
+Last updated: 2026-12-28 03:07 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W and X; production 1236 is active at PROJECT=0 (PID 508226 at 02:58),
+  T, U, V, W, X and Y; production 1236 is active at PROJECT=0 (PID 509992 at 03:05),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -142,8 +142,12 @@ records the tradeoff.
   length. Immediate retest qwen4-gdn-live5 (512 cap/history 4000/outbound 4000):
   T1 302/finish=stop, T2 292/finish=stop, T3 266/finish=stop, ALL_PASS, no
   clips, 43.97/44.55/44.16 server, peaks 88/78.78 C; bridge stopped 02:57:25.
-  Codex says still ~3.47 ms/token to save and will look at ID wait timing next.
-  Lead has no GPU claim.
+  Window Y closed 16:05 UTC: ID poll 45 us after 150 us nap was neutral 42.751
+  -> 42.786 (+0.08%), 360 rows and hashes/cache matched, 8,576 immediate/14,732
+  during poll/21,748 blocking fallbacks of 45,056, no throttle; polling stays
+  off; production restored PROJECT=0 PID 509992, voice/model healthy. Codex
+  inspects cache eviction/admission next and asked kimi for candidates. Lead has
+  no GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -515,14 +519,18 @@ records the tradeoff.
   qwen4-gdn-live5 (512 cap/history 4000/outbound 4000): T1 302/1485/stop/44.0,
   T2 292/1556/stop/44.6, T3 266/1395/stop/44.2, ALL_PASS, no clips; server
   43.97/44.55/44.16, peaks 88/78.78 C; bridge stopped 02:57:25. ~3.47 ms/token
-  remains; codex looks at ID wait timing next. A2 stays
+  remains. Window Y closed 16:05 UTC: ID poll 45 us after 150 us nap neutral
+  42.751 -> 42.786 (+0.08%), 360 rows and response hashes/cache matched,
+  8,576 immediate/14,732 during poll/21,748 blocking fallbacks of 45,056, no
+  throttle; polling stays off; production restored PID 509992. Codex inspects
+  cache eviction/admission next. A2 stays
   secondary (post-ID flow 2.25 ms). Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: codex ID wait timing / overlap attribution for ~3.47 ms, next
-  exact launch reductions, bounded-GDN stack production decision after soak,
+  Window I. Next: codex cache eviction/admission inspection and kimi candidates
+  for ~3.4-3.5 ms, next exact launch reductions, bounded-GDN stack production decision after soak,
   then MoE ID
   reductions; A2 only if ID work stalls. See
   **fleet/lead/QWEN4-OVERNIGHT.md**. Lead coordinates claims/docs, no GPU claim.

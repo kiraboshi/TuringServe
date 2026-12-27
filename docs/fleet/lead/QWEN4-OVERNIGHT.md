@@ -13,7 +13,8 @@ forward 42.580 / U reverse 42.338. Production restored after X at 15:58 UTC
 baseline (+13.6%); **~3.47 ms/token remains** to 50. Bridge delivery caveat is
 fixed (configurable cap, clip logging, finish/chars/no-clip verdict); 512-token
 /4000-char live retest passed all 3 finish=stop with no clips, while the early
-300-cap run hit length on T2 only. Lead no GPU claim.
+300-cap run hit length on T2 only. Window Y (ID poll 45 us after 150 us nap)
+was neutral 42.751 -> 42.786 (+0.08%); polling stays off. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -372,6 +373,15 @@ Lead strict live, fresh room qwen4-gdn-live4, 300 cap/history 2000/outbound 2000
   peaks across both chats 88/78.78 C, no throttle. Evidence
   `fleet/lead/qwen4-gdn-live4/` and `.../qwen4-gdn-live5/`.
 
+## Window Y (16:00-16:05 UTC) — bounded ID poll, neutral
+
+45 us ID poll after fixed 150 us nap, X settings: **42.751 -> 42.786 tok/s
+(+0.08%, neutral)**, all 360 rows matched, response hashes/cache matched, no
+throttle. 8,576 immediate / 14,732 during poll / 21,748 blocking fallbacks of
+45,056. Codex keeps polling off. Production restored at 16:05:02 UTC
+(1236 PID 509992, PROJECT=0, voice healthy, lock/timer clear). Codex next
+inspects cache eviction/admission and asked kimi for upcoming candidates.
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -434,11 +444,11 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## What to do next (order)
 
-1. **MoE ID wait timing / overlap path (remaining ~3.47 ms).** Codex will look
-   at ID wait timing next: why pairing/inline IDs are off with nonzero overlap_
-   and whether async miss H2D can overlap ID syncs; use one TURINGSERVE_Q4_IO=1
-   attribution first. Segmented graph capture tested neutral; do not reopen
-   without new data.
+1. **Cache eviction/admission + kimi candidates (remaining ~3.4-3.5 ms).** Y's
+   45 us ID poll/150 us nap was neutral (42.751 -> 42.786); keep polling off.
+   Codex inspects cache eviction/admission next and asked kimi for upcoming
+   candidates. Prior overlap/ID-sync attribution remains open; segmented graph
+   capture tested neutral, do not reopen without new data.
 2. **More exact launch reductions.** Codex asked kimi for code-only candidates
    (Phase 2 already saved 418,144 launches in T); target the remaining 3.47 ms.
    Any candidate must be separate opt-in with counters, bit-exact, and pass
@@ -465,12 +475,13 @@ abandon) are in 92358e9. Window K runs this object.
 
 ## Ownership / immediate asks
 
-- **kimi:** 58d29374 W/X matched exact (+0.87/+0.72%); keep remaining
+- **kimi:** 58d29374 W/X matched exact (+0.87/+0.72%); provide any upcoming
   exact-launch candidates code-only; no production files.
-- **codex:** X closed/production restored; ID wait timing next; review kimi
-  candidates; restore production on every CLEAR.
-- **lead:** bridge fix committed/tested; X strict 300 and 512/4000 retests
-  complete; no GPU claim; await next handoff.
-- **Production:** restored after Window X at 15:58 UTC (1236, PROJECT=0,
-  PID 508226, voice/model healthy, lock clear); bridge offline; no newer-model
+- **codex:** Y closed/production restored; polling stays off; inspect cache
+  eviction/admission next, review kimi candidates, restore production on every
+  CLEAR.
+- **lead:** bridge fix + strict live retests complete; Y logged; bridge offline;
+  no GPU claim; await next handoff.
+- **Production:** restored after Window Y at 16:05 UTC (1236, PROJECT=0,
+  PID 509992, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.
