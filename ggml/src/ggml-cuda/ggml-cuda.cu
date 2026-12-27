@@ -3926,6 +3926,25 @@ static bool ggml_cuda_can_fuse(const struct ggml_cgraph *                cgraph,
     return false;
 }
 
+struct ggml_cuda_q4_hc_fuse_stats {
+    std::atomic<uint64_t> rms_mul{0};
+    std::atomic<uint64_t> scale_silu_cont{0};
+    std::atomic<uint64_t> scale_silu{0};
+    std::atomic<uint64_t> hc_post_inject{0};
+
+    ~ggml_cuda_q4_hc_fuse_stats() {
+        const uint64_t a = rms_mul.load(std::memory_order_relaxed);
+        const uint64_t b = scale_silu_cont.load(std::memory_order_relaxed);
+        const uint64_t c = scale_silu.load(std::memory_order_relaxed);
+        const uint64_t d = hc_post_inject.load(std::memory_order_relaxed);
+        if (a + b + c + d > 0) {
+            fprintf(stderr, "[q4-hc-fuse] rms_mul=%llu scale_silu_cont=%llu scale_silu=%llu hc_post_inject=%llu stream_ops_saved=%llu\n",
+                    (unsigned long long) a, (unsigned long long) b, (unsigned long long) c, (unsigned long long) d,
+                    (unsigned long long) (a + 2 * b + c + 4 * d));
+        }
+    }
+};
+
 // try and fuse nodes and return the number of nodes to skip
 static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i) {
 
@@ -4356,6 +4375,116 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph 
     if (ggml_cuda_can_fuse(cgraph, i, { GGML_OP_SCALE, GGML_OP_UNARY, GGML_OP_SCALE }, { GGML_UNARY_OP_TANH })) {
         ggml_cuda_op_softcap(*cuda_ctx, cgraph->nodes[i + 2], node);
         return 2;
+    }
+
+    static const bool q4_hc_fuse = [] {
+        const char * v = std::getenv("TURINGSERVE_Q4_HC_FUSE");
+        return v && std::strcmp(v, "1") == 0;
+    }();
+    if (!q4_hc_fuse) {
+        return 0;
+    }
+
+    static ggml_cuda_q4_hc_fuse_stats q4_hc_fuse_stats;
+
+    if (node->op == GGML_OP_CONT &&
+        ggml_can_fuse_subgraph(cgraph, i, { GGML_OP_CONT, GGML_OP_SCALE, GGML_OP_UNARY, GGML_OP_SCALE, GGML_OP_DSV4_HC_POST }, { i + 4 })) {
+        const ggml_tensor * cont = node;
+        const ggml_tensor * s1   = cgraph->nodes[i + 1];
+        const ggml_tensor * sig  = cgraph->nodes[i + 2];
+        const ggml_tensor * s2   = cgraph->nodes[i + 3];
+        ggml_tensor *       post = cgraph->nodes[i + 4];
+        const ggml_tensor * pinj = cont->src[0];
+        const ggml_tensor * x    = post->src[0];
+        const int out_nodes[] = { i + 4 };
+        if (cont->type == GGML_TYPE_F32 && pinj->type == GGML_TYPE_F32 &&
+            s1->type == GGML_TYPE_F32 && sig->type == GGML_TYPE_F32 && s2->type == GGML_TYPE_F32 &&
+            post->type == GGML_TYPE_F32 && x->type == GGML_TYPE_F32 &&
+            post->src[1] && post->src[1]->type == GGML_TYPE_F32 &&
+            cont->ne[0] == 4 && pinj->ne[0] == 4 && pinj->ne[2] == 1 && pinj->ne[3] == 1 &&
+            cont->ne[1] == x->ne[1] && pinj->nb[0] == sizeof(float) && pinj->nb[1] % sizeof(float) == 0 &&
+            post->src[1]->ne[1] == 4 && post->src[1]->ne[3] == 1 &&
+            ggml_get_op_params_f32(s1, 0) == 0.25f && ggml_get_op_params_f32(s1, 1) == 0.0f &&
+            ggml_get_op_params_f32(s2, 0) == 2.0f && ggml_get_op_params_f32(s2, 1) == 0.0f &&
+            ggml_get_unary_op(sig) == GGML_UNARY_OP_SIGMOID &&
+            post->src[3] == nullptr && post->src[2] == s2 &&
+            s1->src[0] == cont && sig->src[0] == s1 && s2->src[0] == sig &&
+            ggml_cuda_check_fusion_memory_ranges(cgraph, i, 5, out_nodes, 1)) {
+            ggml_cuda_op_dsv4_hc_post_inject(*cuda_ctx, post, pinj);
+            q4_hc_fuse_stats.hc_post_inject.fetch_add(1, std::memory_order_relaxed);
+            return 4;
+        }
+    }
+
+    if (node->op == GGML_OP_CONT &&
+        ggml_can_fuse_subgraph(cgraph, i, { GGML_OP_CONT, GGML_OP_SCALE, GGML_OP_UNARY }, { i + 2 })) {
+        const ggml_tensor * cont = node;
+        const ggml_tensor * sc   = cgraph->nodes[i + 1];
+        ggml_tensor *       silu = cgraph->nodes[i + 2];
+        const ggml_tensor * src  = cont->src[0];
+        const int out_nodes[] = { i + 2 };
+        if (src->type == GGML_TYPE_F32 && cont->type == GGML_TYPE_F32 &&
+            sc->type == GGML_TYPE_F32 && silu->type == GGML_TYPE_F32 &&
+            ggml_get_unary_op(silu) == GGML_UNARY_OP_SILU &&
+            src->ne[2] == 1 && src->ne[3] == 1 &&
+            src->nb[0] == sizeof(float) && src->ne[1] <= 65535 &&
+            silu->ne[0] == src->ne[0] && silu->ne[1] == src->ne[1] && ggml_is_contiguous(silu) &&
+            sc->src[0] == cont && silu->src[0] == sc &&
+            ggml_cuda_check_fusion_memory_ranges(cgraph, i, 3, out_nodes, 1)) {
+            ggml_cuda_op_scale_silu_rows(*cuda_ctx, sc, src, silu);
+            q4_hc_fuse_stats.scale_silu_cont.fetch_add(1, std::memory_order_relaxed);
+            return 2;
+        }
+    }
+
+    if (node->op == GGML_OP_SCALE &&
+        ggml_can_fuse_subgraph(cgraph, i, { GGML_OP_SCALE, GGML_OP_UNARY }, { i + 1 })) {
+        const ggml_tensor * sc   = node;
+        ggml_tensor *       silu = cgraph->nodes[i + 1];
+        const ggml_tensor * src  = sc->src[0];
+        const int out_nodes[] = { i + 1 };
+        if (src->type == GGML_TYPE_F32 && sc->type == GGML_TYPE_F32 && silu->type == GGML_TYPE_F32 &&
+            ggml_get_unary_op(silu) == GGML_UNARY_OP_SILU &&
+            src->ne[2] == 1 && src->ne[3] == 1 &&
+            src->nb[0] == sizeof(float) && src->ne[1] <= 65535 &&
+            silu->ne[0] == src->ne[0] && silu->ne[1] == src->ne[1] && ggml_is_contiguous(silu) &&
+            ggml_cuda_check_fusion_memory_ranges(cgraph, i, 2, out_nodes, 1)) {
+            ggml_cuda_op_scale_silu_rows(*cuda_ctx, sc, src, silu);
+            q4_hc_fuse_stats.scale_silu.fetch_add(1, std::memory_order_relaxed);
+            return 1;
+        }
+    }
+
+    if (node->op == GGML_OP_RMS_NORM) {
+        int j = -1;
+        for (int k = i + 1; k < cgraph->n_nodes && k - i <= 16; ++k) {
+            const enum ggml_op op = cgraph->nodes[k]->op;
+            if (op == GGML_OP_NONE || op == GGML_OP_RESHAPE || op == GGML_OP_VIEW) {
+                continue;
+            }
+            if (op == GGML_OP_MUL) {
+                j = k;
+            }
+            break;
+        }
+        if (j > i + 1 && j - i < 32) {
+            const int idxs[] = { i, j };
+            const enum ggml_op ops[] = { GGML_OP_RMS_NORM, GGML_OP_MUL };
+            const int out_nodes[] = { j };
+            ggml_tensor * mul = cgraph->nodes[j];
+            if (ggml_can_fuse_subgraph_ext(cgraph, idxs, 2, ops, out_nodes, 1) &&
+                (mul->src[0] == node || mul->src[1] == node) &&
+                mul->src[0]->type == GGML_TYPE_F32 && mul->src[1]->type == GGML_TYPE_F32 &&
+                mul->type == GGML_TYPE_F32 && node->type == GGML_TYPE_F32 &&
+                !(mul->src[1] == node && !ggml_are_same_shape(mul->src[0], node)) &&
+                ggml_is_contiguous(mul) &&
+                ggml_is_contiguous_rows(mul->src[0]) && ggml_is_contiguous_rows(mul->src[1]) &&
+                ggml_cuda_check_fusion_memory_ranges(cgraph, i, j - i + 1, out_nodes, 1)) {
+                ggml_cuda_op_rms_norm_fused(*cuda_ctx, node, mul);
+                q4_hc_fuse_stats.rms_mul.fetch_add(1, std::memory_order_relaxed);
+                return j - i;
+            }
+        }
     }
 
     return 0;

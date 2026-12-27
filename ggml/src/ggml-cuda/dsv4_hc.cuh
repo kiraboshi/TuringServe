@@ -173,3 +173,104 @@ static void ggml_cuda_op_dsv4_hc_post(ggml_backend_cuda_context & ctx, ggml_tens
             comb ? comb->nb[2] : 0,
             dst->nb[1], dst->nb[2]);
 }
+
+static __global__ void dsv4_hc_post_inject_fused_f32(
+        const char * __restrict__ x,
+        const char * __restrict__ r,
+        const char * __restrict__ pinj,
+        char * __restrict__ dst,
+        const int64_t D,
+        const int64_t T,
+        const size_t x_nb1,
+        const size_t r_nb1, const size_t r_nb2,
+        const size_t pinj_nb1,
+        const size_t dst_nb1, const size_t dst_nb2) {
+    const int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
+    const int64_t t = blockIdx.y;
+
+    __shared__ float s_pt[4];
+    if (threadIdx.x < 4) {
+        const float pv = ((const float *) (pinj + t * pinj_nb1))[threadIdx.x];
+        const float s1 = 0.25f * pv + 0.0f;
+        s_pt[threadIdx.x] = 2.0f * (1.0f / (1.0f + expf(-s1))) + 0.0f;
+    }
+    __syncthreads();
+
+    if (i >= D || t >= T) {
+        return;
+    }
+
+    const float xv = ((const float *) (x + t * x_nb1))[i];
+#pragma unroll
+    for (int c = 0; c < 4; ++c) {
+        const float rv = ((const float *) (r + t * r_nb2 + c * r_nb1))[i];
+        float * dt = (float *) (dst + t * dst_nb2 + c * dst_nb1);
+        dt[i] = xv * s_pt[c] + rv;
+    }
+}
+
+static void ggml_cuda_op_dsv4_hc_post_inject(ggml_backend_cuda_context & ctx, ggml_tensor * dst, const ggml_tensor * pinj) {
+    const ggml_tensor * x = dst->src[0];
+    const ggml_tensor * r = dst->src[1];
+    GGML_ASSERT(x->type == GGML_TYPE_F32 && r->type == GGML_TYPE_F32 && pinj->type == GGML_TYPE_F32 && dst->type == GGML_TYPE_F32);
+
+    const int64_t D = x->ne[0];
+    const int64_t T = x->ne[1];
+    if (D == 0 || T == 0) {
+        return;
+    }
+
+    const int threads = 256;
+    const dim3 blocks((unsigned int) ((D + threads - 1) / threads), (unsigned int) T, 1);
+    cudaStream_t stream = ctx.stream();
+
+    dsv4_hc_post_inject_fused_f32<<<blocks, threads, 0, stream>>>(
+            (const char *) x->data,
+            (const char *) r->data,
+            (const char *) pinj->data,
+            (char *) dst->data,
+            D, T,
+            x->nb[1],
+            r->nb[1], r->nb[2],
+            pinj->nb[1],
+            dst->nb[1], dst->nb[2]);
+}
+
+static __global__ void scale_silu_rows_f32(
+        const char * __restrict__ src,
+        float * __restrict__ dst,
+        const int64_t ne0, const int64_t ne1,
+        const size_t src_nb0, const size_t src_nb1,
+        const float scale, const float bias) {
+    const int64_t j = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
+    const int64_t r = blockIdx.y;
+    if (j >= ne0 || r >= ne1) {
+        return;
+    }
+
+    const float v = *(const float *) (src + r * src_nb1 + j * src_nb0);
+    const float y = scale * v + bias;
+    dst[r * ne0 + j] = y / (1.0f + expf(-y));
+}
+
+static void ggml_cuda_op_scale_silu_rows(ggml_backend_cuda_context & ctx, const ggml_tensor * scale_node, const ggml_tensor * src, ggml_tensor * dst) {
+    GGML_ASSERT(scale_node->type == GGML_TYPE_F32 && src->type == GGML_TYPE_F32 && dst->type == GGML_TYPE_F32);
+    GGML_ASSERT(src->ne[2] == 1 && src->ne[3] == 1 && src->nb[0] == sizeof(float));
+
+    const float scale = ggml_get_op_params_f32(scale_node, 0);
+    const float bias  = ggml_get_op_params_f32(scale_node, 1);
+    const int64_t ne0 = src->ne[0];
+    const int64_t ne1 = src->ne[1];
+    if (ne0 == 0 || ne1 == 0) {
+        return;
+    }
+
+    const int threads = 256;
+    const dim3 blocks((unsigned int) ((ne0 + threads - 1) / threads), (unsigned int) ne1, 1);
+    cudaStream_t stream = ctx.stream();
+
+    scale_silu_rows_f32<<<blocks, threads, 0, stream>>>(
+            (const char *) src->data, (float *) dst->data,
+            ne0, ne1, src->nb[0], src->nb[1],
+            scale, bias);
+}
