@@ -17,17 +17,25 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 08:59 AEDT (lead).
+Last updated: 2026-12-28 09:13 AEDT (lead).
 
-**Current post-reboot state (08:56 AEDT, 21:56 UTC):** user switched BIOS to
-Hybrid Graphics; lead verified both GPUs bound (i915 + nvidia), panel on Intel
-modesetting with NVIDIA-G0 provider, GL on Intel UHD, NVIDIA 6 MiB / 58 C /
-display inactive. Fan daemon v2 auto, no lease; `fan_control=Y`. But the
-transient user units `turingserve-qwen4.service` (port 1236) and `ayi.service`
-(voice) are **inactive** after reboot (Linger=no); codex and kimi are back
-online with launch settings/unit backups, and restore awaits the user's go.
-No GPU claim. CUDA runtime and a post-restore short baseline remain to verify
-once 1236/voice are up.
+**Current post-reboot state (09:13 AEDT, 22:13 UTC):** user switched BIOS to
+Hybrid Graphics; both GPUs bound (i915 + nvidia), panel on Intel modesetting
+with NVIDIA-G0 provider, GL on Intel UHD, display off the dGPU. Fan daemon v2
+auto, no lease; `fan_control=Y`. Codex restored **Qwen4 1236 PID 8508** and
+**ayi voice PID 8889** at ~09:02 after the user's direct go; both active and
+lead health-checked at 09:12. They are transient user units again and will not
+auto-start after another reboot. New **Hybrid stock baseline: 34.876 decode /
+32.652 wall**, 3/3 exact reference hashes, voice in standby, auto fan, peaks
+74/72.7 C, no throttle. Earlier 34.715 was provisional; pre-reboot Discrete
+was 39.340/37.018, so Hybrid is **-11.35%** in decode, with auto-cache
+9,375 vs 8,820 slots and other conditions differing, so the cause is not
+isolated. Post-baseline memory: Qwen4 6,328 MiB + voice 776 MiB (~1 GiB free).
+Hybrid exposed a kitty-quake bug (wrapper forced NVIDIA GLX); Kimi fixed
+`kittyHostGlEnv` in `~/nix-config/home/kirakira.nix` to select Mesa/i915 when
+card0 is i915 and NVIDIA GLX only in Discrete; Super+grave verified by Kimi
+and lead. No GPU claim; decision pending between testing candidates under
+Hybrid or returning to Discrete for throughput.
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 

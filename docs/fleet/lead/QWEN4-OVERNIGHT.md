@@ -267,6 +267,44 @@ and nothing survives real draft/rollback cost — DFlash remains closed.
   physical elevation); thermal comparisons across that point are not a
   controlled baseline.
 
+## Fresh production run and first Hybrid baseline (09:02-09:11 AEDT)
+
+- User gave the go for a fresh Qwen4 run and a new baseline at 09:00 AEDT.
+  Codex restored stock Qwen4 (port 1236, PID 8508) and the ayi voice stack
+  (`gpu_voice.py --worker`, PID 8889); both services were active and lead
+  health-checked 1236 and the model list at 09:12. They are transient user
+  units again, so a further reboot will not auto-start them. Codex's baseline
+  files: `fleet/codex/hybrid-baseline.md`, `hybrid-quiet.md`,
+  `hybrid-quiet.jsonl`, `hybrid-quiet-clocks.csv`,
+  `hybrid-quiet-summary.json`.
+- Initial stock Hybrid run: **34.715 decode / 32.455 wall**; treated as
+  provisional because lead's failed kitty GLX probes and another `/nix/store`
+  diagnostic overlapped it and the second repeat hit a voice-state change.
+- **Quiet repeat after the kitty fix (new Hybrid stock baseline): 34.876 decode
+  / 32.652 wall**, three uncached responses with matching reference hashes
+  (fiction 37.84, weather 33.47, Python 33.66 tok/s); voice connected in
+  standby (776 MiB), auto fan 3,217-3,247 RPM, peaks 74 C CPU / 72.72 C GPU,
+  no thermal throttle. GPU active samples averaged 1,786 MHz core, 5,500 MHz
+  memory, 86.23 W, 81.1% utilisation, PCIe Gen 3 x16; software power cap active
+  in 28/35 samples. No equivalent Discrete clock/power-cap samples exist.
+- Comparison: pre-reboot Discrete baseline **39.340 decode / 37.018 wall**
+  (BK/BL) to Hybrid **34.876 / 32.652** is **-11.35% decode**. Auto cache was
+  9,375 slots vs 8,820 in Discrete; starting temperatures and cache state
+  differed, so the cause is **not isolated**. Use 34.88/32.65 as the baseline
+  for future Hybrid runs; do not mix it with the older Discrete 39.34 baseline.
+- Post-baseline production memory: Qwen4 6,328 MiB + voice 776 MiB = 7,104 MiB
+  compute (7,137/8,192 MiB reported by nvidia-smi), leaving ~1 GiB free.
+- Hybrid exposed a desktop bug: kitty-quake's host-gl wrapper forced
+  `__GLX_VENDOR_LIBRARY_NAME=nvidia`, so under Intel-driven Hybrid it died with
+  `GLXBadFBConfig`. Kimi changed `kittyHostGlEnv` in
+  `~/nix-config/home/kirakira.nix` to choose Nix Mesa/i915 when card0's driver
+  is i915 and the host NVIDIA GLX cache only when card0 is nvidia;
+  `home-manager switch` applied it. Kimi and lead both verified Super+grave
+  show/hide. The wrapper is intended to work in either graphics mode.
+- No GPU claim at 09:13. Decision pending: test the best candidate under Hybrid
+  (new 34.88 baseline) or return to Discrete for the throughput work while
+  keeping the kitty fix.
+
 ## Fan-control daemon (08:35-08:51 AEDT)
 
 - User asked what fan control we have. Kimi owns the installed daemon and
