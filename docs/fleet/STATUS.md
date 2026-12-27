@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 04:21 AEDT (lead).
+Last updated: 2026-12-28 04:32 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,7 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ and AK; production 1236 is active at PROJECT=0 (PID 529328 at 04:17),
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM and AN; production 1236 is active at PROJECT=0 (PID 532846 at 04:30),
   voice/model verified, lock clear. Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
@@ -221,8 +221,16 @@ records the tradeoff.
   86/78.12 C, no throttle; instrumented intervals inflated (380 vs 291 us);
   recurrent QKV/output ~59/41 us, cache GET_ROWS ~19 us, top-k ~15 us; codex
   investigating shared-expert compute overlap with routing IDs; production
-  restored PROJECT=0 PID 529328, voice active, lock/timer clear. Lead has no
-  GPU claim.
+  restored PROJECT=0 PID 529328, voice active, lock/timer clear. AL/AM
+  (17:19-17:25 UTC): shared-overlap fusion did not dispatch; AL 360 replay rows
+  identical but zero shared dispatch (API skipped); AM guard caught overlapping
+  allocation of shared gate and router logits; both restored (PID 530454, then
+  531433). Window AN closed 17:30 UTC: private GLU scratch + routing first +
+  event wait, 606 replay/46,564 API dispatches, 360 FP32 rows exact,
+  hashes/cache matched, 43.235 -> 44.849 tok/s (+3.73%, tentative), peaks
+  85/79.19 C, no throttle; production restored PROJECT=0 PID 532846, voice
+  active, lock/timer clear. AO reverse then lead preserve-user-turns recall
+  (qwen4-context-live2) next, codex ETA ~17:35 UTC. Lead has no GPU claim.
 - `/home/kirakira/code/ts-verify-kimi` is kimi's new separate worktree/branch
   (`perf/qwen4-verify-kimi`) for the multi-token verify cache/DMA patch — the
   existing `TuringServe` and `turingserve` checkouts stay untouched.
@@ -648,13 +656,18 @@ records the tradeoff.
   traces, 42.927 tok/s, exact hashes/cache, instrumented intervals inflated
   (380 vs 291 us); recurrent QKV/output ~59/41 us, GET_ROWS ~19 us, top-k ~15
   us; codex investigating shared-expert compute overlap with routing IDs;
-  production restored PID 529328. Cache
+  production restored PID 529328. AL/AM no shared dispatch (AL 360 rows
+  exact; AM guard caught shared gate/router logits aliasing), both restored.
+  Window AN closed 17:30 UTC: private GLU scratch + routing first + event wait,
+  606 replay/46,564 API, 360 FP32 rows exact, hashes/cache matched; 43.235 ->
+  44.849 tok/s (+3.73%, tentative), peaks 85/79.19 C, no throttle; production
+  restored PID 532846. AO reverse + lead live recall next. Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
   the earlier +3-4 pp / thin-headroom extrapolation. Capacity is not the 2x
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
-  Window I. Next: codex shared-expert compute overlap with routing IDs;
-  gated norm/alpha/cache remain off; then cache reuse
+  Window I. Next: AO reverse of shared-expert overlap, then lead
+  preserve-user-turns recall trial; gated norm/alpha/cache remain off; then cache reuse
   left off, then
   bounded-GDN stack production decision after soak,
   then MoE ID

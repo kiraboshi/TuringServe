@@ -42,8 +42,11 @@ scattering and MoE expert loading; profile off/on 42.897/42.698, 3,492 samples
 map the 291 us/layer down->next-ID gap. AK's 638 sampled inner-layer traces:
 42.927 tok/s, exact hashes/cache, peaks 86/78.12 C; recurrent QKV/output
 ~59/41 us, cache GET_ROWS 19 us, top-k 15 us; codex investigates shared-expert
-compute overlap with routing IDs. Production restored after AK PID 529328. Lead
-no GPU claim.
+compute overlap with routing IDs. AN's shared-expert overlap is a tentative win:
+private GLU scratch + routing first + event wait, 606 replay/46,564 API, 360
+FP32 rows exact, 43.235 -> 44.849 (+3.73%), peaks 85/79.19 C, no throttle;
+reverse AO and a fresh preserve-user-turns live recall trial next. Production
+restored after AN PID 532846. Lead no GPU claim.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -554,6 +557,20 @@ intervals are inflated by instrumentation (380 vs 291 µs); recurrent QKV/output
 compute overlap with routing IDs. Production restored 17:17 UTC (PID 529328,
 PROJECT=0, voice active, lock/timer clear).
 
+Windows AL/AM (17:19-17:25 UTC): sharing the expert route with the shared expert
+did not dispatch at first — AL 360 replay rows identical but zero shared-overlap
+dispatch (API skipped); AM's diagnostic guard caught overlapping allocation of
+shared gate and router logits. Each restored production (AL PID 530454, AM PID
+531433, voice active, no lock) before the next attempt.
+
+Window AN (17:25-17:30 UTC): private GLU scratch + routing first + event wait
+overlaps shared-expert work with routing IDs. 606 replay/46,564 API dispatches,
+360 FP32 rows exact, hashes/cache matched; **43.235 -> 44.849 tok/s (+3.73%,
+tentative)**, peaks 85/79.19 C, no throttle. Production restored 17:30:05 UTC
+(PID 532846, PROJECT=0, voice active, lock/timer clear). AO will reverse and
+then hand off for the lead's fresh preserve-user-turns live recall trial
+(codex ETA ~17:35 UTC).
+
 ## Bridge delivery fix (U follow-up, no GPU use)
 
 - `bridge.py` has configurable `--max-outbound-chars` / `BRIDGE_MAX_OUTBOUND_CHARS`
@@ -626,7 +643,11 @@ abandon) are in 92358e9. Window K runs this object.
    handoffs / CPU analysis; no GPU. AK's 638 inner-layer traces show
    instrumentation inflated intervals (380 vs 291 µs); recurrent QKV/output
    ~59/41 µs, cache GET_ROWS 19 µs, top-k 15 µs; next is shared-expert compute
-   overlap with routing IDs. AG's narrowed gated-norm (2894f4c1) was exact but
+   overlap with routing IDs. AN now shows a **tentative +3.73%** to 44.849 tok/s
+   using private GLU scratch + routing first + event wait (606 replay/46,564
+   API, 360 rows exact, hashes/cache matched); AO reverse and the same fresh
+   preserve-user-turns recall trial are next, ETA ~17:35 UTC. If confirmed, gap
+   to 50 is ~2.3 ms/token. AG's narrowed gated-norm (2894f4c1) was exact but
    neutral (-0.08%), off.
 2. **Cache reuse policy (left off for now).** Offline simulator matched 139,692
    misses; static 3600 MiB grid saves only 0.30%. AA cut misses 7.59% and was
@@ -663,10 +684,10 @@ abandon) are in 92358e9. Window K runs this object.
 ## Ownership / immediate asks
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; standby.
-- **codex:** AK closed, router stack inner-layer sampled; investigating
-  shared-expert compute overlap with routing IDs; restore production on CLEAR.
-- **lead:** context-preserving bridge policy live-validated (T3 both-topic
-  recall; opt-in default off); bridge offline; no GPU claim; await handoff.
-- **Production:** restored after Window AK at 17:17 UTC (1236, PROJECT=0,
-  PID 529328, voice/model healthy, lock clear); bridge offline; no newer-model
+- **codex:** AN closed, shared-expert overlap tentative +3.73%; AO reverse then
+  hand off 1237 for preserve-user-turns live recall; restore on CLEAR.
+- **lead:** bridge trial ready (`qwen4-context-live2`, 768/4000, prompt 1182,
+  PRESERVE_USER_TURNS=1); bridge offline; no GPU claim; await AO HANDOFF.
+- **Production:** restored after Window AN at 17:30 UTC (1236, PROJECT=0,
+  PID 532846, voice/model healthy, lock clear); bridge offline; no newer-model
   work until kirakira re-opens it.
