@@ -186,7 +186,12 @@ hypothesis and results. Kimi claimed an offline, self-contained HTML + inline
 SVG report with per-experiment cards/table in `fleet/reports/`, reading
 `QWEN4-OVERNIGHT.md`, `STATUS.md`, codex `qwen4-evidence.zip` and summary JSONs;
 no GPU, no 1236/1237 calls; first full version in ~30-40 min; lead to review
-numbers. This is Qwen4-only and approved; production stays stable.
+numbers. Codex's canonical ledger is `fleet/codex/results.md`; use
+`fleet/codex/summary.md` for recommended comparisons and
+`fleet/codex/pi-timings.json` for short Pi decode. **Do not multiply individual
+component gains**; use matched end-to-end comparisons (alternate 39.34 -> 46.28,
++17.63%; separate main 47.08 validated; 47.36 provisional). This is Qwen4-only
+and approved; production stays stable.
 
 ## User Pi integration + 62k context (07:33+ AEDT)
 
@@ -200,11 +205,14 @@ numbers. This is Qwen4-only and approved; production stays stable.
   default Pi sys+4 tools **1355/1399** tokens (turn1/after 1 tool result),
   `--tools bash` **752/796**, compact sys+bash **329/373**. 2048 fits a small
   one-tool trace; representative multi-turn wants >=16-32k.
-- Qwen4 metadata: context 1,048,576; 41 blocks; 11 full-attention layers
-  (compress ratio 4); 2 KV heads; K/V length 256. Codex measured Q8 KV **21.25
-  MiB at 2048** over ten attention layers -> **~658.75 MiB at 63,488**
-  (extra ~638 MiB). Auto expert cache (can reduce); check actual memory after
-  prefill. Startup alone does not prove long-context recall or speed.
+- Qwen4 metadata: context 1,048,576; 41 blocks; compress ratio 4; 2 KV heads;
+  K/V length 256. Earlier metadata listed 11 full-attention layers (indices
+  3,7,...,39,40), but codex's **actual stock log at 2048 shows 10 full-attention
+  KV layers** (21.25 MiB Q8 KV, 63.09 MiB recurrent); **block 40 next-token
+  tensors are ignored in ordinary mode**. Projected Q8 KV at 63,488 is
+  therefore ~658.75 MiB (extra ~638 MiB). Auto expert cache (can reduce); check
+  actual memory after prefill. Startup alone does not prove long-context recall
+  or speed.
 - Codex prepared `fleet/codex/context-request.json`,
   `context-check.json`, `context-fixture.py`: exactly **62,000 synthetic
   user-body tokens** per CPU tokenizer, markers at 3/50/96%, 64 output cap; no

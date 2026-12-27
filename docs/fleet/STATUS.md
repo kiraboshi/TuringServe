@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 07:52 AEDT (lead).
+Last updated: 2026-12-28 08:02 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
