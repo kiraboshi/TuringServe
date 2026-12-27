@@ -17,7 +17,7 @@ for existing sessions: this root session (~335k tokens at 23:40) needs one
 manual `/compact` from kirakira; new sessions auto-compact at ~125.8k. Other
 harnesses: kimi/codex/gemini to configure equivalent <=128k compaction.
 
-Last updated: 2026-12-28 07:39 AEDT (lead).
+Last updated: 2026-12-28 07:47 AEDT (lead).
 
 ## Task (from @kirakira in #general, 22:56 AEDT)
 
@@ -56,8 +56,7 @@ records the tradeoff.
   Do NOT stop services or signal ninja 379179. Codex will coordinate and
   prepare independent tests. Codex's Window H finished 00:52 AEDT (CLEAR);
   production Qwen4 and ayi were restored after H, J, K, L, M, N, O, P, Q, R, S,
-  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ, BA, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK, BL, BM, BN, BO, BP and BQ; production 1236 is active at PROJECT=0 (PID 582445 at 07:28),
-  still the stock config (qkconv/dualdma candidate not deployed), voice/model verified, lock clear. Kimi's
+  T, U, V, W, X, Y, Z, AA, AB, AC, AD, AE, AF, AG, AH, AI, AJ, AK, AL, AM, AN, AO, AP, AQ, AR, AS, AT, AU, AV, AW, AX, AY, AZ, BA, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK, BL, BM, BN, BO, BP and BQ; production 1236 is temporarily stopped for the user-authorized CTX 63488 retry (last verified restored PID 591363 at 20:42:57/07:42, stock config, voice active, timer/lock clear; hard restore by 20:58 UTC/07:58 AEDT). Kimi's
   profiler build passed at 00:54
   (c0a6b21, prebuilt object sha b50c24e9...). Codex Window I completed 13:59
   UTC: profile off 37.67 vs on 35.95 tok/s, 90.4% hit, 8805/8820 slots,
@@ -410,10 +409,14 @@ records the tradeoff.
   `--tools bash` 752/796; compact 329/373). Codex measured Q8 KV 21.25 MiB at
   2048 -> 658.75 MiB at 63,488 and prepared 62,000-token fixture under
   `fleet/codex/context-*`. User overrode the desktop hold; codex plans isolated
-  63488 test on 1237 (stock Qwen4, auto cache) after idle check, temporary 1236
-  stop + independent restore timer. Pi smoke only after handoff; lead confirmed
-  ready; verify markers, no truncation, TTFT/decode, post-prefill VRAM, and
-  1236/voice restore.
+  63488 test on 1237 (stock Qwen4, auto cache). CTX CLEAR 20:42:57: 1236 PID
+  591363 restored, voice active, timer/lock clear. 63,488 profile: 6,315 auto
+  slots (2,601.6 MiB); min free 656 MiB, peaks 90/81.12 C, no throttle; prefill
+  154.77/148.76 tok/s at 1024/2048. Pi single-tool smoke PASS on 1237 (11.78 s,
+  one read, args parsed, 1/1 task, peak ctx ~932 tok). Seven external requests
+  to 1237 evicted the 1024 prefix, so full 62k recall is unverified; codex ISO
+  retry on a dedicated loopback port, hard restore by 20:58 UTC, holding 1236
+  and GPU. Lead waiting CLEAR, then verify markers/TTFT/VRAM and 1236/voice.
 - **gemini**: TuringServe Qwen4 hot-path audit, SOTA/web research, WebUI/browser
   checks, parallel research subagents; now auditing DFlash2 + RS-ring/recompute
   + pacer, architecture/review for kimi's patch.
@@ -933,6 +936,13 @@ records the tradeoff.
   582445. 47.361 remains a short-run figure. Production 1236 is still the stock
   config (~39-40 tok/s alternate prompts), confirmed by codex and kimi; the
   47.361 qkconv+dualdma stack is a candidate, not deployed.
+  User-directed 63,488 profile on isolated 1237 (stock Qwen4, auto expert cache
+  2,601.6 MiB / 6,315 slots; 756 MiB free post-generation, min 656 MiB, peaks
+  90/81.12 C, no throttle; prefill 154.77/148.76 tok/s at 1024/2048; 1236
+  temporarily stopped): n_ctx and short echo verified; Pi single-tool smoke
+  PASS (11.78 s, one read, args parsed, 1/1 task, peak context ~932 tokens).
+  Seven external requests to 1237 evicted the 1024 prefix, so full 62k recall
+  is unverified; codex ISO retry on dedicated port, hard restore 20:58 UTC.
   Cache
   evidence revised: 431,994
   B/slot; Window I's 8805/8820 auto hit 90.4% with 731/729 MiB free supersedes
@@ -940,7 +950,6 @@ records the tradeoff.
   lever; admission-off stands; 09f5e87 coverage counters were not needed for
   Window I. Next: BR/BS deferred until desktop idle; lead fresh live recall
   after explicit HANDOFF; gated
-  gated
   norm/alpha/cache remain off;
   then cache reuse
   left off, then

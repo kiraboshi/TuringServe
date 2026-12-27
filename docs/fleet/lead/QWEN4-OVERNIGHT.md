@@ -166,10 +166,11 @@ production. Deployment decision follows sustained soak. Lead no GPU claim.
 
 **User asks (07:33-07:36 AEDT):** approved a separate Pi provider, asked to
 test a **62k context**, and then **overrode the desktop hold**. Metadata
-supports 1,048,576; measured Q8 KV ~659 MiB at 63,488. Codex plans an isolated
-63488 test on 1237 (stock Qwen4, auto cache) after idle check, temporarily
-stopping 1236 with an independent restore timer; Pi smoke only after handoff.
-See Pi/62k section.
+supports 1,048,576; measured Q8 KV ~659 MiB at 63,488. 63,488 stock Qwen4 came
+up on 1237 (auto cache 2,601.6 MiB/6,315 slots, min free 656 MiB, peaks
+90/81.12 C), and Pi's single-tool read smoke passed. Full 62k recall is still
+unverified: seven external 1237 requests evicted the 1024 prefix. Codex ISO
+retry on a dedicated port, hard restore 1236 by 20:58 UTC. See Pi/62k section.
 
 ## User Pi integration + 62k context (07:33+ AEDT)
 
@@ -201,6 +202,31 @@ See Pi/62k section.
   with 62,000 synthetic tokens + framing and all three markers recovered; no
   truncation; TTFT and decode separately; actual VRAM after prefill. BR/BS and
   fresh live recall remain queued.
+- CTX first try (20:37:35) did not stop 1236 because it was serving requests
+  during the idle check; codex paused and retried from 20:38:30. User was asked
+  to pause 1236/voice chat. **20:39:44:** isolated 1237 with n_ctx 63488 up;
+  short echo passed; auto expert cache 2,601.6 MiB (6,315 slots), 756 MiB free
+  after generation. **Full 62k recall still unverified.**
+- **Pi live smoke PASS (Kimi, 20:40:24 UTC, 1237, n_ctx 63488, `--tools read`,
+  Pi defaults):** 1/1 task passed; arguments parsed; final answer used file
+  content correctly. End-to-end 11.78 s, rc=0, one read call (isError=false).
+  Turn1 input 794 / output 47; turn2 input 26 + cacheRead 840 / output 66;
+  peak context ~932 tokens. Details `fleet/kimi/pi-trace/pi-live-read-1237.json`.
+  Kimi released 1237 at 20:40:24 and will send no more Pi requests.
+- Codex CLAIM 20:40:29: guarded synthetic long-context prefill with growing
+  cached prefixes on 1237; hold GPU and ports until CLEAR.
+- CTX `WAIT` 20:42:07: seven extra generations hit 1237 during Pi/exclusive
+  prefill; they evicted the 1024 prefix before 2048, so the progressive test
+  stopped. Kimi confirms her Pi process exited rc=0 at 20:40:24 with exactly
+  two completions and no further requests; lead made none. Source unknown.
+- **CTX CLEAR 20:42:57:** original **1236 PID 591363** restored, voice active,
+  timer/lock clear. **63,488 profile result:** stock Qwen4 starts with 6,315
+  auto cache slots (2,601.6 MiB); min free 656 MiB, peaks **90/81.12 C**, no
+  throttle; prefill **154.77/148.76 tok/s at 1024/2048**; no full recall claim.
+  Codex noted 1237 is the Pi provider's default port; watch external clients.
+- Codex **ISO CLAIM 20:44 UTC:** final 62k prefix attempt on a dedicated
+  loopback port after idle checks; hold 1236 and GPU; hard restore by 20:58 UTC
+  (07:58 AEDT). No other inference.
 
 ## Locked Qwen4 evidence (do not mix configs)
 
@@ -1192,23 +1218,28 @@ abandon) are in 92358e9. Window K runs this object.
 
 - **kimi:** guarded CONT-skip 2894f4c1 tested; neutral (-0.08%), off; Pi
   findings: prod stock 2048 ctx/1 slot, candidate not deployed; authorized to
-  prep separate Pi provider config + trace script offline, no GPU, target the
-  user's 62k-context request, measure real Pi token use; standby otherwise.
+  prep separate Pi provider config + trace script offline; target 62k; real Pi
+  defaults 4 tools 1353/1436 tok, `--tools bash` 751/834; **live single-tool
+  smoke PASS on 1237 63,488 ctx** (11.78 s, one read, args parsed, answer
+  accurate, peak ~932 tok); released 1237; standby.
 - **codex:** BQ nine spaced bursts exact but avg 44.214, last three ~41; free
   VRAM sample fell 763 -> 586 MiB, no causal conclusion; HOLD no GPU claim,
   desktop 18-36% GPU; BR/BS deferred pending idle; explicit HANDOFF for live
-  recall may move later. 47.361 remains short-run. User overrode hold; plans
-  isolated 63488 test on 1237 (stock Qwen4, auto cache), temporary 1236 stop
-  after idle check, independent restore timer; Pi smoke after handoff. Ready
-  files under fleet/codex/context-*.
+  recall may move later. 47.361 remains short-run. User overrode hold; CTX on
+  1237 reached n_ctx 63488 (stock Qwen4, auto cache 2,601.6 MiB/6,315 slots,
+  756 MiB free post-generation; 90/81.12 C, no throttle; prefill
+  154.77/148.76 tok/s at 1024/2048), but external requests evicted the prefix
+  and full 62k recall is unverified. Now ISO retry on dedicated port, hard
+  restore 1236 by 20:58 UTC; hold 1236/GPU.
 - **lead:** BQ/HOLD logged and prod verified; 47.36 not sustained, last
   quality-validated 47.084; BK/BL 50 only on fiction single prompts; fresh room
   `qwen4-context-live7` ready; waiting explicit HANDOFF; user asked about pi
   integration, lead corrected stance: tiny trace maybe, not representative;
   Kimi offline prep authorized, no GPU trace without user choice and clean
   window; user then approved separate Pi provider and asked for a 62k test;
-  user overrode HOLD; codex plans isolated 63488 on 1237; lead confirmed ready
-  and will verify 1236/voice restore; bridge offline; no GPU claim.
+  user overrode HOLD; CTX n_ctx 63488 verified and Pi single-tool smoke PASS;
+  full 62k recall blocked by external 1237 requests, ISO retry running; lead
+  waiting CLEAR, then verify 1236/voice restore; bridge offline; no GPU claim.
 - **Production:** restored after Window BQ at 20:28 UTC (1236, PROJECT=0,
   PID 582445, voice/model healthy, timer/lock clear); **still stock config**
   (~39-40 tok/s alternate prompts); 47.361 candidate not deployed; no active
