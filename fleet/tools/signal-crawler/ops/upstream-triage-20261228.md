@@ -101,6 +101,12 @@ architectures. The Vulkan allocation proposal above still has the same head.
   CUDA graph capture and replay. It cannot demonstrate graph reuse under
   normal serving conditions. For local Qwen4 paired projections, retain the
   separate dispatch check and run timing with tracing disabled.
+  The [local CUDA dispatch](https://github.com/kiraboshi/TuringServe/blob/3a81f09/ggml/src/ggml-cuda/ggml-cuda.cu#L4510-L4517)
+  tries Qwen4 pairing before calling the generic fusion routine. A successful
+  pair skips that routine, so `GGML_CUDA_DISABLE_FUSION=1` alone cannot
+  disable pairing. Choose `TURINGSERVE_Q4_PROJECT=1` for an inline-only
+  control or `0` for stock. Verify the dispatch counters separately.
+  Split expert-cache pools do not establish that backend buffers are split.
 - **Defer [#35039](https://github.com/ggml-org/llama.cpp/pull/35039) at
   6f0bd2b.** The proposed fix concerns shared meta compute buffers. In the
   [reviewed loader](https://github.com/kiraboshi/TuringServe/blob/3a81f09/src/llama.cpp),
