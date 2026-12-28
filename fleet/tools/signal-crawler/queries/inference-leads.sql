@@ -1,5 +1,5 @@
 -- A review queue, never evidence of a performance gain. No social text or handles.
--- Relevance = topic keywords only. Novelty = earliest qualifying current observation age, separate from relevance.
+-- Relevance = topic keywords only. Live age = earliest qualifying current observation age, separate from relevance.
 -- Ambiguous "moe" matches (e.g. anime/name noise) are excluded unless the post
 -- also has technical context; genuine MoE inference posts are retained.
 WITH qualified AS (
@@ -22,10 +22,10 @@ WITH qualified AS (
    AND a.canonical_url ~ '^https://(github[.]com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(/pull/[0-9]+)?|arxiv[.]org/abs/[0-9]{4}[.][0-9]{4,5}(v[0-9]+)?)$'
 )
 SELECT url, max(relevance) AS topic_priority, count(DISTINCT post_uid) AS linked_posts,
-       min(observed_at) AT TIME ZONE 'UTC' AS first_seen_utc,
+       min(observed_at) AT TIME ZONE 'UTC' AS earliest_live_utc,
        max(observed_at) AT TIME ZONE 'UTC' AS latest_observation_utc,
-       CASE WHEN min(observed_at) > now() - interval '6 hours' THEN 'new_6h'
-            WHEN min(observed_at) > now() - interval '24 hours' THEN 'new_24h'
-            ELSE 'older' END AS novelty
+       CASE WHEN min(observed_at) > now() - interval '6 hours' THEN 'under_6h'
+            WHEN min(observed_at) > now() - interval '24 hours' THEN 'under_24h'
+            ELSE 'older' END AS live_age
 FROM qualified GROUP BY url
-ORDER BY topic_priority DESC, first_seen_utc DESC, url LIMIT 40;
+ORDER BY topic_priority DESC, earliest_live_utc DESC, url LIMIT 40;

@@ -15,7 +15,7 @@ SET LOCAL statement_timeout = '15s';
 SET LOCAL timezone = 'UTC';
 SELECT now() AS generated_utc;
 \i freshness.sql
-\echo Ranked discovery links for manual primary-source review. Priority reflects post keywords only.
+\echo Ranked discovery links for manual primary-source review. Priority reflects post keywords only. Age starts at the earliest qualifying live observation. Check prior discovery before claiming novelty.
 \i ../queries/inference-leads.sql
 COMMIT;
 SQL
