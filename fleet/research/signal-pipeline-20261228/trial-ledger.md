@@ -28,3 +28,8 @@ Round S uses open claims, two workers and one verifier each staffed for 60 secon
 | e11 | 40 | T10 | B | REPORT | e10 | | |
 
 Expected result is 2 offered, 2 reported, 1 accepted, 1 pending, 1 correction, 1 competing claim and 1 duplicate execution. T1 took 3 s to pickup, 7 s from claim to initial report and 21 s from eligibility to acceptance. T10 acceptance remains unknown. Duplicate cost is 512 bytes with one unknown duration. One acceptance over 180 staffed seconds gives 20 per staffed hour in this synthetic example. Repeating e3 verbatim changes nothing. Moving e3 to second 3 makes ownership ambiguous and blocks credit until resolved.
+
+Run `python3 trial_ledger.py` in this directory to check the synthetic
+round S table. Run `python3 -m unittest test_trial_ledger` for the regression
+cases. The verifier assumes 180 staffed seconds and a 60-second cutoff.
+These fixed assumptions apply only to the example above.
