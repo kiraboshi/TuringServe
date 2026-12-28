@@ -30,7 +30,7 @@ Exclude each 16-token warmup from timing. All 12 measured requests had 384 gener
 
 Compared with zero sleep, 150 reduced server decode time by 1.55% (0.421 ms/token) in a vs b and 2.19% (0.597 ms/token) in d vs c. All six matched positions favored 150. Sampled CPU peaks were 8 °C lower in each comparison. Starting temperatures differed and the archive lacks process CPU ticks, so CPU time per token and any CPU saving are unknown. The first GPU samples in b, c and d exceeded 65 °C. These were client samples after launch, insufficient to reconstruct the current prelaunch gate. No arm has the complete pressure and identity evidence required for the proposed screen.
 
-Keep these measurements separate from the mode 2 comparisons. The three archives cannot establish a dose-response curve or select a sleep duration for the 4500 MiB profile. The live mode 2 series remains pending. This review used archived evidence only.
+Keep these measurements separate from the mode 2 comparisons. The three archives cannot establish a dose-response curve or select a sleep duration for the 4500 MiB profile. The later [live attempt](#live-attempt-stopped-during-loading) ended before measurement.
 
 ### Earlier 100 versus 50 µs comparison
 
@@ -66,7 +66,7 @@ c++ -O2 -std=c++17 -pthread scripts/q4/nap_clock.cpp -o /tmp/q4-nap-clock
 
 ## Proposed bounded check
 
-No launch performed. The open question is whether the tradeoff persists on the [project2 profile](paired-projection.md#remaining-decode-cost-in-project2) with tracing off. Use four fresh private processes in order 150, 100, 100, 150. The sleep value is cached in a function-local static. Hold the installed binary, mapped libraries, model, command, pinning, power profile and effective environment fixed except for NAP_US. Keep blocking, statistics, tracing and prior experimental overrides unset. Use one slot, no speculation, context 2048, batches 128/128 and CPU expert placement. Require 10920 slots and 12656 MiB registered after warmup.
+The open question is whether the tradeoff persists on the [project2 profile](paired-projection.md#remaining-decode-cost-in-project2) with tracing off. Use four fresh private processes in order 150, 100, 100, 150. The sleep value is cached in a function-local static. Hold the installed binary, mapped libraries, model, command, pinning, power profile and effective environment fixed except for NAP_US. Keep blocking, statistics, tracing and prior experimental overrides unset. Use one slot, no speculation, context 2048, batches 128/128 and CPU expert placement. Require 10920 slots and 12656 MiB registered after warmup.
 
 Limit the entire series to 12 minutes and each arm to 180 seconds including startup and cleanup, with at most 120 seconds from client origin through the last CPU read. No retries or partial scoring. Each arm runs one uncached 16-token lighthouse warmup then lighthouse, cloud and library in fixed order at 384 tokens each. Use [repeat_decode](../../../scripts/q4/repeat_decode.py) settings, seed 42 and temperature zero. Require prompt counts 56, 56, 52, 59, zero cached tokens, matching prompt and visible output SHA-256 references, length termination and complete streams. This checks visible text and counts. Token IDs, logits and numerical parity remain untested.
 
@@ -114,3 +114,11 @@ A follow-up CPU rehearsal exercised the private adapter with real sensor polling
 The offline scorer validates completed arms in order via `summarize_prefix`. Automated checks on pending records require `pending=True` and leave guards_ok false. The CLI still requires four independently attested arms before returning a verdict. Retain the original private records separately.
 
 The private wrapper checks lease ownership throughout sampling, fixes the command settings and file identities across launches except for the requested sleep and per-arm credential path, and checks raw guard evidence before advancing. A final bounded observation after key deletion and release verification uses the prior sensor timestamps. Lost coverage invalidates the series. Synthetic checks exercised a complete four-arm sequence and stopped before a second attempt on missing evidence, changed settings or lease replacement. An intentionally delayed cleanup exceeded its remaining sample budget and was rejected. An authenticated CPU fixture exercised final sampling with hardware telemetry. These checks do not establish loaded cadence or performance.
+
+## Live attempt stopped during loading
+
+The first 150 µs arm stopped during model loading, before authenticated readiness, preflight or warmup. The watchdog signaled the owned process about 21.38 seconds after the supervisor granted startup. At that point the oldest observation in the last complete sensor poll was 1.005 seconds old, exceeding the one-second coverage limit. Across 43 complete polls, the highest recorded CPU and GPU temperatures were 69 °C and 55.12 °C. Those readings cannot establish conditions in the missing interval or explain the stall.
+
+The initial one-second wait for process exit timed out. The credential was removed and the lease stayed reserved. Subsequent independent checks twice found no server process, no listener on the test port, no GPU compute process and 7790 MiB free. The lease was then cleared. Recovery did not restore continuous coverage.
+
+Zero POSTs were dispatched. The three remaining arms were skipped, with no retry or partial score. No comparison of sleep durations or CPU costs is available for this profile. Keep the current setting unchanged. Before any future series, isolate per-sensor latency during loading and verify bounded cleanup independently while retaining the same guard limits.
