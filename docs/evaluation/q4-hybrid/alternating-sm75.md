@@ -48,3 +48,11 @@ Both fresh references passed their input pins, exact visible answers, stream che
 Off 1 passed its pre-start window. After readiness, 5.000362582 seconds contained 1,167 microseconds of memory stalls and 215,025 microseconds of I/O stalls. I/O pressure reached 4.300188%, above the strict 2% gate. The series stopped before the first Off 1 request. Two generations and four input checks ran in total. No comparison turns or retries ran. The three processes exited with status zero and released their keys, listeners and compute resources. The exclusive lock was removed.
 
 The [lineage checker](../../../scripts/q4/alternating_lineage.py) reconciled 62 launches across two historical opener logs. Offline tests covered deletion, recreation at equal positions, capacity eviction and KV resets. These checks do not establish survival in this experiment. No paired latency, checkpoint survival or policy conclusion is available.
+
+### Recheck a partial series offline
+
+Run `python3 scripts/q4/audit_alternating.py /path/to/series` from the repository root. Supply the directory containing the original per-process subdirectories and their private `audit.jsonl` files. The checker reads only those files and prints an aggregate JSON record. It makes no server requests.
+
+The audit requires a consecutive prefix of the frozen order and checks recorded guards, request order, status, input pins, cold comparisons and cleanup for started processes. It applies strict limits directly to microsecond deltas and elapsed seconds before rounding. A documented pressure stop is a valid audit outcome. Missing evidence, unexplained truncation and further calls or arms after a failed gate produce an error. A pre-start pressure failure occurs before process creation and has no server cleanup event.
+
+The recorded series returned `pressure_stop` at `off1/post_ready` for I/O, two accepted cold references, four pin checks and zero comparison table turns. The checker counts observed generations including any pressure-failing request. It leaves latency unassessed even for a complete sequence. It checks event structure without independently authenticating artifacts, proving lock release or reconstructing checkpoint provenance from server logs.
