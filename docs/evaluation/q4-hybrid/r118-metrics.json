@@ -1,0 +1,168 @@
+{
+  "verdict": "inconclusive",
+  "size": 48,
+  "arms": [
+    {
+      "hint": false,
+      "cpu_ticks": 1260,
+      "wall_s": {
+        "warmup": 1.0138078210002277,
+        "opener": 3.929444756999146,
+        "append": 0.5923308130004443,
+        "unrelated": 0.7681876429996919,
+        "truth_opener": 3.7173801150056534,
+        "truth_append": 3.8381823589879787
+      },
+      "ttft_ms": {
+        "warmup": 895.7255830027862,
+        "opener": 3791.1250199977076,
+        "append": 524.3066160037415,
+        "unrelated": 706.3522300013574,
+        "truth_opener": 3628.7400599976536,
+        "truth_append": 3774.7238839947386
+      },
+      "session_s": 4.5217755699995905,
+      "cache_n": {
+        "warmup": 0,
+        "opener": 0,
+        "append": 574,
+        "unrelated": 0,
+        "truth_opener": 0,
+        "truth_append": 0
+      },
+      "clk_tck": 100
+    },
+    {
+      "hint": true,
+      "cpu_ticks": 1260,
+      "wall_s": {
+        "warmup": 0.9984254099981626,
+        "opener": 3.971053323999513,
+        "append": 0.5961995940015186,
+        "unrelated": 0.7766682089859387,
+        "truth_opener": 3.703175343995099,
+        "truth_append": 3.823322760988958
+      },
+      "ttft_ms": {
+        "warmup": 882.0761219976703,
+        "opener": 3831.758283995441,
+        "append": 524.951401996077,
+        "unrelated": 711.2447009858442,
+        "truth_opener": 3615.763720998075,
+        "truth_append": 3759.899974000291
+      },
+      "session_s": 4.5672529180010315,
+      "cache_n": {
+        "warmup": 0,
+        "opener": 0,
+        "append": 574,
+        "unrelated": 0,
+        "truth_opener": 0,
+        "truth_append": 0
+      },
+      "clk_tck": 100
+    },
+    {
+      "hint": true,
+      "cpu_ticks": 1284,
+      "wall_s": {
+        "warmup": 0.984073482992244,
+        "opener": 3.9599790860083885,
+        "append": 0.596410365003976,
+        "unrelated": 0.7673866069962969,
+        "truth_opener": 3.9114856429951033,
+        "truth_append": 3.863437754000188
+      },
+      "ttft_ms": {
+        "warmup": 868.464747996768,
+        "opener": 3811.068842012901,
+        "append": 526.6522610036191,
+        "unrelated": 705.5516109976452,
+        "truth_opener": 3823.817839002004,
+        "truth_append": 3798.8059429917485
+      },
+      "session_s": 4.556389451012365,
+      "cache_n": {
+        "warmup": 0,
+        "opener": 0,
+        "append": 574,
+        "unrelated": 0,
+        "truth_opener": 0,
+        "truth_append": 0
+      },
+      "clk_tck": 100
+    },
+    {
+      "hint": false,
+      "cpu_ticks": 1412,
+      "wall_s": {
+        "warmup": 1.1812927740102168,
+        "opener": 4.434540103000472,
+        "append": 0.674834933000966,
+        "unrelated": 0.863555976000498,
+        "truth_opener": 4.1489182929944945,
+        "truth_append": 4.299270075993263
+      },
+      "ttft_ms": {
+        "warmup": 1044.2049859993858,
+        "opener": 4284.589524002513,
+        "append": 601.5155819914071,
+        "unrelated": 794.6446429996286,
+        "truth_opener": 4051.7981559969485,
+        "truth_append": 4219.923804994323
+      },
+      "session_s": 5.109375036001438,
+      "cache_n": {
+        "warmup": 0,
+        "opener": 0,
+        "append": 574,
+        "unrelated": 0,
+        "truth_opener": 0,
+        "truth_append": 0
+      },
+      "clk_tck": 100
+    }
+  ],
+  "hint_minus_default": [
+    {
+      "session_s": 0.04547734800144099,
+      "ttft_ms": {
+        "warmup": -13.649461005115882,
+        "opener": 40.63326399773359,
+        "append": 0.6447859923355281,
+        "unrelated": 4.892470984486863,
+        "truth_opener": -12.97633899957873,
+        "truth_append": -14.823909994447604
+      },
+      "wall_s": {
+        "warmup": -0.015382411002065055,
+        "opener": 0.04160856700036675,
+        "append": 0.0038687810010742396,
+        "unrelated": 0.008480565986246802,
+        "truth_opener": -0.014204771010554396,
+        "truth_append": -0.01485959799902048
+      },
+      "session_reduction_pct": -1.0057409373248727
+    },
+    {
+      "session_s": -0.5529855849890737,
+      "ttft_ms": {
+        "warmup": -175.74023800261784,
+        "opener": -473.52068198961206,
+        "append": -74.86332098778803,
+        "unrelated": -89.09303200198337,
+        "truth_opener": -227.9803169949446,
+        "truth_append": -421.11786200257484
+      },
+      "wall_s": {
+        "warmup": -0.19721929101797286,
+        "opener": -0.47456101699208375,
+        "append": -0.07842456799698994,
+        "unrelated": -0.09616936900420114,
+        "truth_opener": -0.2374326499993913,
+        "truth_append": -0.4358323219930753
+      },
+      "session_reduction_pct": 10.822959385299624
+    }
+  ]
+}
