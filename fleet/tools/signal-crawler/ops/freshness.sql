@@ -46,3 +46,14 @@ GROUP BY arm_id ORDER BY arm_id;
 SELECT count(*) AS duplicate_current_post_uids
 FROM (SELECT post_uid FROM signal.observations
       WHERE current GROUP BY post_uid HAVING count(*) > 1) AS duplicates;
+
+-- Scope totals to the same eligible live population as the ranked queue.
+SELECT coalesce(o.arm_id, 'live total') AS source,
+       count(*) AS eligible_observations, count(DISTINCT o.post_uid) AS distinct_post_uids
+FROM signal.observations o JOIN signal.live_documents d USING (record_key)
+WHERE o.current AND o.searchable AND o.retention_deadline > now()
+  AND d.retention_deadline > now()
+  AND o.arm_id IN ('live-bsky-search-20261228','live-mastodon-tag-20261228')
+  AND NOT EXISTS (SELECT FROM signal.tombstones t WHERE t.post_uid = o.post_uid
+                  AND (t.record_key IS NULL OR t.record_key = o.record_key))
+GROUP BY ROLLUP(o.arm_id) ORDER BY o.arm_id;
