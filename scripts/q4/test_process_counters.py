@@ -1,9 +1,11 @@
+import select
+import time
 import copy
 import subprocess
 import sys
 import unittest
 
-from process_counters import capture, collect, difference, parse_io, parse_stat
+from process_counters import capture, collect, difference, parse_io, parse_stat, phase_difference, sampler
 
 
 def stat(minor=3, major=1, start=99):
@@ -73,3 +75,51 @@ class Counters(unittest.TestCase):
             del b[part][field]
             with self.assertRaises(ValueError):
                 difference(sample(10, 3, 1, 20), b)
+
+    def test_phase_boundaries(self):
+        a, b = sample(10, 3, 1, 20), sample(30, 6, 2, 30)
+        target = ("touch", 17, 25)
+        events = [("setup", 1, 9), target, ("cleanup", 36, 40)]
+        self.assertEqual(phase_difference(a, b, "touch", events), difference(a, b))
+        for bad in ([], [target, target], [("touch", 15, 25)], [("touch", 17, 30)],
+                    [("touch", 25, 17)], [target, ("other", 20, 22)],
+                    [target, ("other", 11, 13)], [target, ("other", 26, 28)],
+                    [target, ("other", 35, 40)]):
+            with self.subTest(events=bad), self.assertRaises(ValueError):
+                phase_difference(a, b, "touch", bad)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux procfs")
+    def test_synchronized_minor_faults(self):
+        program = """
+import mmap, os
+size = 8 * 1024 * 1024
+pages = mmap.mmap(-1, size, flags=mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS)
+os.write(1, b'R')
+if os.read(0, 1) == b'G':
+    for offset in range(0, size, mmap.PAGESIZE):
+        pages[offset] = 1
+    os.write(1, b'D')
+    os.read(0, 1)
+"""
+        with subprocess.Popen([sys.executable, "-I", "-c", program], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, bufsize=0) as child:
+            def expect(marker):
+                self.assertTrue(select.select([child.stdout], [], [], 5)[0])
+                self.assertEqual(child.stdout.read(1), marker)
+
+            try:
+                expect(b"R")
+                with sampler(child.pid) as snapshot:
+                    a = snapshot()
+                    begin = time.monotonic_ns()
+                    child.stdin.write(b"G")
+                    expect(b"D")
+                    end = time.monotonic_ns()
+                    b = snapshot()
+                delta = phase_difference(a, b, "touch", [("touch", begin, end)])
+                self.assertGreater(delta["minflt"]["lower"], 0)
+                child.stdin.write(b"X")
+                self.assertEqual(child.wait(timeout=5), 0)
+            finally:
+                if child.poll() is None:
+                    child.terminate()

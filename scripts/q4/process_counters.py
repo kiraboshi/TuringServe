@@ -1,5 +1,6 @@
 """Optional Linux process diagnostics. Keep this collector out of timed runs."""
 import argparse
+from contextlib import contextmanager
 import json
 import os
 import re
@@ -90,21 +91,48 @@ def difference(a, b):
     return result
 
 
-def collect(pid, seconds):
-    require(integer(pid) > 0 and 0 < seconds <= 60, "expected positive PID and interval up to 60 s")
+def phase_difference(a, b, target, events):
+    """Require one complete target interval and no other activity in the envelope."""
+    delta = difference(a, b)
+    require(isinstance(target, str) and target, "missing phase name")
+    found = False
+    for name, begin, end in events:
+        require(isinstance(name, str) and name and integer(begin) < integer(end), "invalid event")
+        if name == target:
+            require(not found and a["stat_after"]["end_ns"] < begin
+                    and end < b["stat_before"]["begin_ns"], "ambiguous target phase")
+            found = True
+        else:
+            require(end < a["stat_before"]["begin_ns"] or begin > b["stat_after"]["end_ns"],
+                    "other event overlaps sample envelope")
+    require(found, "missing target phase")
+    return delta
+
+
+@contextmanager
+def sampler(pid):
+    require(integer(pid) > 0, "expected positive PID")
     # Hold one proc directory across both samples to avoid following a recycled PID.
     fd = os.open(f"/proc/{pid}", os.O_DIRECTORY | os.O_RDONLY)
     try:
         def read(name):
+            require(fd is not None, "closed sampler")
             with os.fdopen(os.open(name, os.O_RDONLY, dir_fd=fd), "rb") as stream:
                 return stream.read()
 
-        a = capture(pid, read)
-        time.sleep(seconds)
-        b = capture(pid, read)
-        return dict(before=a, after=b, delta=difference(a, b))
+        yield lambda: capture(pid, read)
     finally:
         os.close(fd)
+        fd = None
+
+
+def collect(pid, seconds):
+    require(0 < seconds <= 60, "expected interval up to 60 s")
+    with sampler(pid) as snapshot:
+        a = snapshot()
+        time.sleep(seconds)
+        b = snapshot()
+        return dict(before=a, after=b, delta=difference(a, b))
 
 
 if __name__ == "__main__":

@@ -110,3 +110,18 @@ Use `python3 scripts/q4/process_counters.py PID --seconds 1` only for an identif
 The collector holds one process directory open, checks PID and start time in clock ticks, and brackets every stat, io and stat read with monotonic nanoseconds. It uses process minor and major faults (fields 10 and 12) and start time (field 22), excluding child counters. Missing records, an exited process, identity changes, decreasing counters and overlapping or ambiguous read intervals fail the check.
 
 The byte delta spans the two io observations. For each fault type the lower bound uses the second sample's first stat minus the first sample's last stat. The upper bound uses the outer stat reads. These bounds reflect asynchronous sampling. A zero value cannot exclude cache hits or prior reads. A positive delta cannot identify a particular file, operation or stall. For future attribution, record workload boundaries on the same monotonic clock and keep unrelated requests outside the observation interval. Do not mix this diagnostic with timed runs.
+
+### Offline phase check and positive control
+
+For a saved pair of samples, use a complete event list from the same monotonic clock. Each event has a unique phase label for the target, begin time and end time in nanoseconds. This synthetic example assumes the first sample spans 10–15 ns and the second spans 30–35 ns. The executable example is in [test_phase_boundaries](../../../scripts/q4/test_process_counters.py).
+
+```python
+events = [("setup", 1, 9), ("touch", 17, 25), ("cleanup", 36, 40)]
+delta = phase_difference(before, after, "touch", events)
+# Raises ValueError because a second event overlaps the observed interval.
+phase_difference(before, after, "touch", events + [("other", 20, 22)])
+```
+
+The target must lie strictly between the complete samples. Other events must lie outside the entire observation envelope, including the reads themselves. Missing or duplicated targets, boundary ties and reversed intervals fail. This check cannot detect omitted activity.
+
+Run `python3 -m unittest discover -s scripts/q4 -p 'test_process_counters.py'` on Linux for the synchronized control. A child reserves 8 MiB of private anonymous memory and waits for the parent to finish sampling. It touches each page, acknowledges completion and waits for the second sample before exiting. The test requires a positive lower bound on minor faults. It makes no assumption about exact counts or storage activity. This tests collection separately from model execution.
