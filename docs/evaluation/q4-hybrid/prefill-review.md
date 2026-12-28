@@ -190,3 +190,20 @@ The diagnostic links kept 138 donor objects and replaced `ggml-cuda.cu.o` with t
 Static ELF inspection found matching SONAME and ordered NEEDED entries for all three. Only the enabled diagnostic contained the runtime switch, staging format and gap markers. All 158 checked input and build metadata hashes were unchanged afterward. Temporary copies and outputs were removed.
 
 **Remaining limits.** Ninja metadata and a matching donor link cannot certify historical compilation provenance. The 138 reused objects were compiled without the target-wide define. A clean build of the complete backend and server, actual library mapping and [guarded capture](staging-capture.md) remain outstanding. No runtime symbol resolution, trace emission, overhead or speedup has been measured.
+
+## Isolated server link
+
+**The server linked against both backend variants in fresh scratch at 8762587.** This was a static inspection of dynamically linked artifacts. No server or generated binary ran, and no GPU, installation or service was involved.
+
+**Compatibility before reuse.** Repeated the [backend checks](#isolated-sm75-backend-link). The donor's current server and public headers matched the test tree. All 281 non-CUDA-backend compile targets in the server graph matched. After path normalization, nine commands differed only in the GGML revision label (`0c06eee-dirty` versus `5b5bedc-dirty`). Ninja recorded valid dependencies for all 281, with no missing or newer inputs. Compared the recorded donor source-tree dependencies outside the build directory byte for byte with the test tree. The generated server link recipes also differed in llama, llama-common and mtmd filenames (0.0.12 versus 0.0.95). Kept the donor set together. Both backend variants retained all 1,149 donor dynamic export names, including the registry's required `ggml_backend_cuda_reg`.
+
+**Link procedure.** Copied the donor inputs into a temporary directory and created local SONAME symlinks. Relinked the backend, then the two registry objects into libggml, then the server from its main object, archives and shared libraries. Used linker maps, `-z defs`, `--no-allow-shlib-undefined` and link-time search paths for the scratch libraries and toolkit. The donor replay reproduced all three original hashes. The two diagnostic arms used `$ORIGIN` RUNPATH for the three relinked outputs. The registry and server retained their original ordered NEEDED entries. Maps identified the local inputs and ELF inspection confirmed the dependency chain `turing-serve → libggml.so.0 → libggml-cuda.so.0`.
+
+| Output | Donor replay SHA-256 | Trace off and trace on SHA-256 |
+|---|---|---|
+| libggml.so.0.13.1 | `757a1f5e190e540024f2ca28a1bee25da9aa443fd7f0fec4aa54355fb9c58788` | `ba11e660b06794fbdc26ee7799c8abf95f95f186363f7bb0a8ea223d1dff90ab` |
+| turing-serve | `6a9315b7c3b4e67534ec8c35ce28754826abc07d6e891ba824a492274331cca3` | `4bc499e557117491fb99773265c9f81add16151a8888cacd3a497468a6022e53` |
+
+The diagnostic server and registry hashes were identical across settings because the changed implementation lives in a separate shared library with the same SONAME. The backend hashes differed as recorded above. All 170 checked donor inputs and metadata files retained their hashes. Temporary outputs were removed.
+
+**Still open.** The donor carries older generated build metadata. Source comparisons, export names and successful links cannot establish historical build provenance, full ABI behavior or which backend a loader would select. A clean build, verified runtime mappings and [guarded capture](staging-capture.md) are still needed before making runtime claims.
