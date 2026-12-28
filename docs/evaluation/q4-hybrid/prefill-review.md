@@ -51,3 +51,20 @@ python3 -m unittest discover -s scripts/q4 -p 'test_prefill_runs.py'
 ```
 
 For private replay use `--input FILE.jsonl` instead of `--synthetic`. Supply one object per staged projection per chunk with a source label in `source`, a unique projection and chunk label in `chunk`, `format` (IQ3_XXS, IQ3_S or IQ4_XS) and flattened integer `ids` in groups of eight. Keep layers and projections separate. The estimator assumes the staging path has already been selected. It does not model cache admission or predict throughput.
+
+## How often could full streaming have occurred?
+
+**Zero through 13 of 39 staged layers** can reproduce the archived 56-token first measured prompt. That means 0, 3, …, 39 full projections among 117. Even the logical weight bytes attributable to copying unselected experts range from zero to 130,351,104 (2.75% of the reported payload). The counters alone do not establish that full streaming occurred.
+
+The loader reported 41 layers including one next-token prediction layer. The [main graph](../../../src/models/qwen4exp.cpp#L452) uses 40. For a single requested output without the all-hidden-state path, [layer 39 selects output rows before the FFN](../../../src/models/qwen4exp.cpp#L533). This agrees with width one at the last down projection, three cached operations and zero misses. The [unique counter](../../../ggml/src/ggml-cuda/moe_cache.cuh#L565) counts distinct gate IDs once per layer. Subtract eight final-layer IDs and zero cache-fill bytes, leaving 3660 layer-local selections and 4,734,001,152 bytes.
+
+This reconstruction assumes the ordinary [shared route path](paired-projection.md#expert-id-layout-from-router-to-cache), eight distinct IDs per token, all first 39 layers staging the 56-token chunk and no additional byte contributors. The [older route archive](../../../scripts/q4/replay_routes.py) places layer 39 in the IQ4_XS down class. Together with the loader counts that leaves 24 IQ3_S and 15 IQ4_XS down layers. This corroborates the model geometry without recovering this prompt's routes.
+
+Let X and Y count copied experts summed by down class, once per layer. Two IQ3_XXS projections plus down cost 306 or 332 units of 4096 bytes per expert. Thus 306X + 332Y = 1,155,762. For a class with L layers and F full layers, its copied count lies between 256F + 8(L−F) and 256F + 191(L−F). Each full layer can copy 0–64 unselected experts. The difference X + Y − 3660 must fit those capacities. The [enumerator](../../../scripts/q4/prefill_bounds.py) checks these integer ranges and allocates excess to both classes to bound bytes.
+
+The [synthetic witnesses](../../../scripts/q4/test_prefill_bounds.py) use 56 rows of eight distinct IDs per layer. One packs all layers. The other uses 248 unique experts in each of 13 IQ3_S down layers, copying eight extra experts per layer. Both reproduce the aggregates exactly. Neither is an observed route distribution. Recovering actual frequency requires per-layer counts or a full-stream counter.
+
+```sh
+python3 scripts/q4/prefill_bounds.py
+python3 -m unittest discover -s scripts/q4 -p 'test_prefill_bounds.py'
+```
