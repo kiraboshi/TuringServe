@@ -90,6 +90,42 @@ int main() {
         appended.push_back(2);
         assert(restore(appended)==target);
         assert(restore(std::vector<int>(len,3))==0);
+        // Simulate two checkpoint slots across a session, including eviction.
+        // This fixture models recurrent rollback only, without live KV or logits.
+        for (bool hint : {false,true}) {
+            auto & points=s.prompt.checkpoints;
+            points={{12,12,13}};
+            auto save=[&](int n) {
+                if(points.size()==2) points.erase(points.begin());
+                points.push_back({n-1,n-1,n});
+            };
+            t.params.shared_prefix_opener=hint;
+            int at=c.opener_boundary(s);
+            c.mark(s,at,target);
+            if(s.opener_saved) save(target);
+            if(c.save_end(s)) save(len);
+            assert(restore(appended)==(hint ? target : len));
+            auto turn=[&](const std::vector<int> & request) {
+                int n=restore(request);
+                while(!points.empty() && points.back().pos_max>=n) points.pop_back();
+                opener=request;
+                t.params.shared_prefix_opener=false;
+                s.opener_saved=false;
+                assert(c.save_end(s));
+                save(int(request.size()));
+                return n;
+            };
+            auto question=opener;
+            question.back()=7;
+            assert(turn(question)==(hint ? target : 13));
+            assert(turn(question)==(hint ? target : 13));
+            auto extension=question;
+            extension.push_back(9);
+            assert(turn(extension)==len);
+            assert(turn(std::vector<int>(len,3))==0);
+            opener.assign(len,1);
+        }
+        t.params.shared_prefix_opener=true;
         c.mark(s,target,13);
         assert(c.save_end(s));
     }
