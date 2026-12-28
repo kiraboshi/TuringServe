@@ -239,3 +239,17 @@ Use current pinned transfers as the baseline. A comparison against an
 assumed pageable source would overstate the opportunity. First correlate
 expert misses with file-backed reads, major faults and wait time. The
 separate HTP reader cannot establish those costs on this CUDA workload.
+
+Across 1,552 q4-io records per arm, all 1,547 decode rows have equal
+direct and total bytes. The five prefill evaluations have a constant
+4,734,001,152 bytes outside the direct counter per row. Direct bytes vary.
+
+| Zero-based prefill index | Split direct bytes | Unsplit direct bytes |
+|---|---:|---:|
+| 0 | 10,878,976 | 10,878,976 |
+| 16 | 0 | 0 |
+| 400, 784, 1168 (each) | 0 | 1,359,872 |
+
+The [layer-zero gate](https://github.com/kiraboshi/TuringServe/blob/8caf5de/ggml/src/ggml-cuda/moe_cache.cuh#L566-L574)
+resets the byte counters for each evaluation. Keep prefill separate when
+comparing wait times. The counters cannot isolate storage latency.
