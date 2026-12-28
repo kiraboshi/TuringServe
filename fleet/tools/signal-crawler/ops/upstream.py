@@ -14,7 +14,7 @@ RULES = [(5, r"\b(qwen[- ]?4|sm_?75|turing)\b"),
          (1, r"\b(server|slot|cache|quantize|gguf)\b")]
 
 
-def summarize(rows, previous):
+def summarize(rows, previous, legacy=None):
     if not isinstance(rows, list) or not 0 < len(rows) <= 30:
         raise ValueError("expected one nonempty page")
     seen = dict(previous)
@@ -38,6 +38,7 @@ def summarize(rows, previous):
         if priority:
             items.append(dict(url=f"https://github.com/{REPO}/pull/{number}", title=title,
                               priority=priority, updated=stamp, state=row["state"],
+                              prior_discovery=None if legacy is None else f"pr:{REPO}#{number}" in legacy,
                               change="first_seen" if not prior else "updated" if prior != stamp else "unchanged"))
     items.sort(key=lambda i: (i["priority"], i["updated"]), reverse=True)
     return dict(seen=dict(sorted(seen.items(), key=lambda x:x[1], reverse=True)[:2000]),
@@ -51,7 +52,14 @@ def main():
     old = json.loads(path.read_text()) if path.exists() else {}
     with urlopen(Request(URL, headers={"User-Agent":"TuringServe-research"}), timeout=15) as response:
         rows = json.loads(response.read(4_000_000))
-    report = summarize(rows, old.get("seen", {}))
+    legacy_path = Path.home()/"Documents/deepseek-harness/default-workspace/fleet/research/state.json"
+    legacy = None
+    if legacy_path.exists():
+        keys = json.loads(legacy_path.read_text())["seen_keys"]
+        if not isinstance(keys, (list, dict)):
+            raise ValueError("invalid legacy discovery index")
+        legacy = set(keys)
+    report = summarize(rows, old.get("seen", {}), legacy)
     report["checked_utc"] = datetime.now(timezone.utc).isoformat()
     with tempfile.NamedTemporaryFile(mode="w", dir=state, delete=False) as tmp:
         json.dump(report, tmp, indent=2)
