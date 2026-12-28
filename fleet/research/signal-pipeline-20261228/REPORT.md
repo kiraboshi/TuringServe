@@ -16,6 +16,21 @@ and model cards. This broader review covers more artifact types than the
 32-link automated GitHub and arXiv queue. The counts measure coverage,
 not the number of new discoveries.
 
+## Refresh at 18:22 UTC
+
+The [second snapshot](aggregate-1822.json) added 432 live posts and
+366 clean posts. Primary links appeared in 179 of 2,487 clean posts
+(7.2%, down from 7.9%). Eight artifact URLs entered the snapshot and
+none dropped out. The 154 distinct links include previously known projects.
+
+**Keep the benchmark model pinned.** One post linked to the highest-scoring
+addition, [Unsloth Qwen4 GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/b068eeccbecff93347583944ec4d42bca763b8ce/UD-Q2_K_XL).
+Its two UD-Q2_K_XL filenames match the [benchmark manifest](https://github.com/kiraboshi/TuringServe/blob/3ddd030057766414d24ba7ae5f9c445922a47040/docs/evaluation/q4-hybrid/identity.json).
+Only shard 2 has the same SHA-256. Shard 1 starts with `ba1ed0ef5fb6`
+upstream and `f24fad17c2c4` in the manifest. This metadata comparison
+does not identify what changed. Record both hashes before pooling runs
+and treat a changed pair as a separate baseline. No model files were fetched.
+
 ## Decisions in priority order
 
 | Source | Decision | Next check |
