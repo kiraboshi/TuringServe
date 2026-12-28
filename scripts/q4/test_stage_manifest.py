@@ -64,7 +64,7 @@ class Manifest(unittest.TestCase):
         saved = self.source/"pair.json"
         saved.write_text(json.dumps(first))
         verify(self.check(), saved)
-        self.assertEqual(first["off"]["files"][SERVER], first["on"]["files"][SERVER])
+        self.assertEqual(first["off"]["files"][SERVER]["sha256"], first["on"]["files"][SERVER]["sha256"])
         (self.on/SERVER).write_bytes(b"replacement")
         with self.assertRaisesRegex(ValueError, "manifest mismatch"):
             verify(self.check(), saved)
@@ -131,3 +131,51 @@ class Manifest(unittest.TestCase):
     def test_same_build(self):
         with self.assertRaisesRegex(ValueError, "overlapping"):
             audit(self.source, self.off, self.off)
+
+    def test_foreign_paths(self):
+        alias = self.source/"alias"
+        alias.symlink_to(self.off)
+        key = self.on, "readelf", "-dW", str(self.on/SERVER)
+        for part in (f"{self.off}/lib:", f"{self.off}/odd/subdirectory",
+                     "$ORIGIN/../../off/lib", "${ORIGIN}/../../off/lib64", f"{alias}/other"):
+            for tag in ("RPATH", "RUNPATH"):
+                with self.subTest(part=part, tag=tag), patch.dict(
+                        self.replies, {key: self.replies[key] + f"({tag}) [{part}]\n"}):
+                    with self.assertRaisesRegex(ValueError, "foreign"):
+                        self.check()
+
+    def test_empty_and_toolkit(self):
+        cuda = self.source/"cuda/lib"
+        cuda.mkdir(parents=True)
+        (cuda/"libcudart.so").touch()
+        with (self.on/"CMakeCache.txt").open("a") as f:
+            f.write(f"CUDA_CUDART:FILEPATH={cuda}/libcudart.so\n")
+        key = self.on, "readelf", "-dW", str(self.on/SERVER)
+        self.replies[key] = self.replies[key].replace(f"{self.on}/bin", f":$ORIGIN::{cuda}:")
+        result = self.check()["on"]
+        self.assertEqual([x["kind"] for x in result["files"][SERVER]["search_paths"]],
+                         ["empty", "local", "empty", "toolkit", "empty"])
+        self.assertEqual(len(result["warnings"]), 3)
+        self.assertIn("RUNPATH[4] empty", result["warnings"][-1])
+
+    def test_unknown_external(self):
+        key = self.on, "readelf", "-dW", str(self.on/SERVER)
+        self.replies[key] += "(RPATH) [/unverified/cuda/lib]\n"
+        with self.assertRaisesRegex(ValueError, "unrecognized external"):
+            self.check()
+
+    def test_other_cuda_object_newer_than_backend(self):
+        other = OBJECT.replace("ggml-cuda.cu.o", "acc.cu.o")
+        for build in (self.off, self.on):
+            key = build, "ninja", "-t", "commands", SERVER
+            self.replies[key] += self.replies[key].splitlines()[0].replace(OBJECT, other) + "\n"
+            self.replies[build, "ninja", "-t", "deps"] += f"\n{other}: #deps (VALID)\n    {self.cu}\n"
+            (build/other).write_bytes(b"acc")
+            stamp = (build/OBJECT).stat().st_mtime_ns
+            os.utime(build/other, ns=(stamp, stamp))
+        self.check()
+        stamp = (self.on/SERVER).stat().st_mtime_ns + 10**10
+        for path in (self.on/other, self.on/SERVER):
+            os.utime(path, ns=(stamp, stamp))
+        with self.assertRaisesRegex(ValueError, "backend predates"):
+            self.check()

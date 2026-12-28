@@ -3,6 +3,8 @@
 python3 scripts/q4/stage_manifest.py SOURCE OFF_BUILD ON_BUILD > pair.json
 Repeat with --verify pair.json against the same builds to detect replacement.
 Requires Git, Ninja and GNU readelf. Never loads or runs a build product.
+Schema 2 reports empty RPATH/RUNPATH components as current-directory warnings.
+Only the local bin and CUDA library directories identified by CMake are accepted.
 Hashes and timestamps detect drift, not provenance or actual runtime selection.
 """
 import argparse
@@ -48,7 +50,13 @@ def check_cache(source, build, enabled):
                        "BUILD_SHARED_LIBS": "ON", "GGML_BACKEND_DL": "OFF",
                        "GGML_CUDA": "ON", TRACE: "ON" if enabled else "OFF"}.items():
         require(re.findall(rf"^{key}:[^=\n]+=(.*)$", data, re.M) == [value], key)
-    return digest(data.encode())
+    toolkit = set()
+    for value in re.findall(r"^CUDA_(?:CUDART|cudart_LIBRARY|cublas_LIBRARY|cublasLt_LIBRARY)"
+                            r":FILEPATH=(.+)$", data, re.M):
+        library = Path(value)
+        if library.is_absolute() and library.is_file() and library.parent.name != "stubs":
+            toolkit.add(library.parent.resolve())
+    return digest(data.encode()), toolkit
 
 
 def objects(source, build, enabled):
@@ -91,10 +99,34 @@ def markers(path, expected):
     return digest(data)
 
 
-def inspect(source, build, enabled):
-    cache = check_cache(source, build, enabled)
+def search_paths(dynamic, build, peer, toolkit, name):
+    entries, warnings = [], []
+    for tag, entry in re.findall(r"\((RUNPATH|RPATH)\).*?\[(.*?)\]", dynamic):
+        for index, part in enumerate(re.split("[:;]", entry)):
+            if not part:
+                kind = "empty"
+                warnings.append(f"{name} {tag}[{index}] empty component may search current directory")
+            else:
+                expanded = re.sub(r"^\$(?:ORIGIN|\{ORIGIN\})(?=/|$)", lambda _: str(build/"bin"), part)
+                raw = Path(expanded)
+                require(raw.is_absolute() and "$" not in expanded, f"relative or unknown {tag}: {part}")
+                path = raw.resolve()
+                require(not raw.is_relative_to(peer) and not path.is_relative_to(peer),
+                        f"foreign build search path: {part}")
+                if path == build/"bin":
+                    kind = "local"
+                else:
+                    require(path in toolkit and not path.is_relative_to(build) and path.name != "stubs",
+                            f"unrecognized external {tag}: {part}")
+                    kind = "toolkit"
+            entries.append(dict(tag=tag, component=part, kind=kind))
+    return entries, warnings
+
+
+def inspect(source, build, enabled, peer):
+    cache, toolkit = check_cache(source, build, enabled)
     flags, hashes = objects(source, build, enabled)
-    obj = local(build, OBJECT)
+    warnings = []
     files = {}
     paths = []
     for i, name in enumerate((SERVER, *("bin/"+x for x in CHAIN))):
@@ -107,29 +139,31 @@ def inspect(source, build, enabled):
         require(soname == ([CHAIN[i-1]] if i else []), f"SONAME: {name}")
         if i < len(CHAIN):
             require(needed.count(CHAIN[i]) == 1, f"missing dependency: {name}")
-        for entry in re.findall(r"\((?:RUNPATH|RPATH)\).*?\[(.*?)\]", dynamic):
-            for part in entry.split(":"):
-                if part.rstrip("/").endswith("/bin") or part.startswith("$ORIGIN"):
-                    require(part in ("$ORIGIN", str(build/"bin")), "foreign build search path")
-        files[name] = dict(file=path.name, needed=needed, sha256=markers(path, enabled and i == 2))
+        require(all("/" not in dep for dep in needed), f"path in NEEDED: {name}")
+        search, issues = search_paths(dynamic, build, peer, toolkit, name)
+        warnings.extend(issues)
+        files[name] = dict(file=path.name, needed=needed, search_paths=search,
+                           sha256=markers(path, enabled and i == 2))
     server, registry, backend, base = paths
+    latest_cuda = max((build/n).stat().st_mtime_ns for n in hashes if "/ggml-cuda.dir/" in n)
+    require(backend.stat().st_mtime_ns >= latest_cuda, "backend predates CUDA object")
     require(server.stat().st_mtime_ns >= registry.stat().st_mtime_ns >= backend.stat().st_mtime_ns
-            >= max(base.stat().st_mtime_ns, obj.stat().st_mtime_ns), "stale link")
+            >= base.stat().st_mtime_ns, "stale link")
     require(server.stat().st_mtime_ns >= max((build/n).stat().st_mtime_ns for n in hashes),
             "server predates object")
-    return dict(trace=enabled, cache_sha256=cache, flags_sha256=flags, objects=hashes, files=files)
+    return dict(trace=enabled, warnings=warnings, cache_sha256=cache, flags_sha256=flags, objects=hashes, files=files)
 
 
 def audit(source, off, on):
     require(off != on and off not in on.parents and on not in off.parents, "overlapping builds")
     require(not tool(source, "git", "status", "--porcelain"), "dirty checkout")
     revision = tool(source, "git", "rev-parse", "HEAD").strip()
-    a, b = inspect(source, off, False), inspect(source, on, True)
+    a, b = inspect(source, off, False, on), inspect(source, on, True, off)
     require(a["flags_sha256"] == b["flags_sha256"], "mixed compiler flags")
     for name in a["files"]:
         require(a["files"][name]["needed"] == b["files"][name]["needed"]
                 and a["files"][name]["file"] == b["files"][name]["file"], "mixed library set")
-    return dict(schema=1, revision=revision, off=a, on=b)
+    return dict(schema=2, revision=revision, off=a, on=b)
 
 
 def verify(result, path):
