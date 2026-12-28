@@ -118,3 +118,19 @@ For alternating-session prompt reuse, see the separate
 [regression design](https://github.com/kiraboshi/TuringServe/commit/3a81f09)
 for [#35981](https://github.com/ggml-org/llama.cpp/pull/35981). A cache
 search alone cannot prove that the server installed a saved branch.
+
+## 14:10 UTC update · chat token boundaries and MoE steering
+
+The upstream feed surfaced [#36122](https://github.com/ggml-org/llama.cpp/pull/36122)
+at 99890ca3dc14. It proposes preserving literal user control-token strings
+under `--no-chat-input-special` while parsing template delimiters. If this
+option enters the local test matrix, compare ordered task token IDs around
+user boundaries as well as rendered bytes. The existing three plain-text
+fixtures do not exercise the proposed control-token behavior.
+
+The social queue added [ela2342/sglang](https://github.com/ela2342/sglang)
+from one linked post. Its repository description identifies a fork of
+[sgl-project/sglang](https://github.com/sgl-project/sglang) that adds
+pre-attention steering and activation capture. Defer for the local decode
+study. Steering changes model activations and would need its own quality
+evaluation. The queue entry establishes discovery in this feed only.
