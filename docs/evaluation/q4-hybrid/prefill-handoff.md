@@ -11,6 +11,8 @@ Branch `test/codex-prefill-staging`. Run commands from the repository root. The 
 
 ## Diagnostic build and open questions
 
+Start with the [installed-profile differences](staging-capture.md#remaining-differences-from-the-installed-profile) before planning a live capture.
+
 The [trace switch](prefill-review.md#opt-in-staging-diagnostic-on-the-test-branch) defaults off. The [SM75 build check](prefill-review.md#sm75-compile-check) compiled one CUDA translation unit in both configurations. The [backend](prefill-review.md#isolated-sm75-backend-link) and [server links](prefill-review.md#isolated-server-link) passed in both configurations with reused objects. A clean full build, runtime capture and speed effects remain unverified. [Synthetic bounds](prefill-review.md#how-often-could-full-streaming-have-occurred) permit 0–13 full layers. [Gap counters](prefill-review.md#internal-gap-counters) cannot establish a speedup. Any future measurement needs the [capture protocol](staging-capture.md) and [benchmark review](benchmark-review.md).
 
 ## Clean paired builds and schema 2
