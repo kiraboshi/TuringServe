@@ -13,7 +13,8 @@ STAGE = re.compile(r"q4-stage layer=(\d+) projection=(gate|up|down) tokens=56 un
 FIELDS = "width unique bytes reads wait_us cached misses bypass direct stage_us naps_total inline_ids pairs".split()
 
 
-def validate(lines, *, project2=False, warmup=False):
+def validate(lines, *, project2=False, warmup=False, trace=True):
+    require(trace or project2, "OFF requires project2")
     require(not warmup or project2, "warmup requires project2")
     allocation = status = False
     direct = 10878976 if warmup else 0
@@ -29,7 +30,7 @@ def validate(lines, *, project2=False, warmup=False):
         require(state != "done", "extra record after release")
         if line.startswith("q4-stage"):
             match = STAGE.fullmatch(line)
-            require(state == "stage" and match and len(layers) < 117, "unexpected staging record")
+            require(trace and state == "stage" and match and len(layers) < 117, "unexpected staging record")
             layer, op, unique, policy, unit, size, runs, one, two = match.groups()
             one, two = int(one), int(two)
             layer, unique, unit, size, runs = map(int, (layer, unique, unit, size, runs))
@@ -56,15 +57,17 @@ def validate(lines, *, project2=False, warmup=False):
             calls += runs
             excess += size - unique*unit
         elif line.startswith("q4-io "):
-            require(state in ("stage", "io") and len(layers) == 117, "early or late IO record")
+            require(state in ("stage", "io") and len(layers) == (117 if trace else 0), "early or late IO record")
             row = counters(line)
             require(list(row) == FIELDS and row["reads"] == 40 and row["bypass"] == 0
                     and row["direct"] == (row["bytes"] if io else direct), "unexpected IO profile")
             if not io:
                 require((row["width"], row["cached"], row["misses"]) ==
                         (1, 3, 24 if warmup else 0) and (warmup or row["stage_us"] == 0), "final layer cache")
-                require(row["unique"] == 8 + sum(n for n, *_ in layers[::3]) == 3668
-                        and row["bytes"] - direct == weight == 4734001152, "prefill totals")
+                require(row["unique"] == 3668 and row["bytes"] - direct == 4734001152, "prefill totals")
+                if trace:
+                    require(row["unique"] == 8 + sum(n for n, *_ in layers[::3])
+                            and row["bytes"] - direct == weight, "prefill totals")
                 mode = (row["inline_ids"], row["pairs"])
                 if project2:
                     require(mode == (3, 1) and row["naps_total"] == (1 if warmup else 602),
@@ -132,6 +135,8 @@ def validate(lines, *, project2=False, warmup=False):
     if project2:
         require(http and (allocation or not warmup), "missing POST or allocation")
         require(len(io) == (16 if warmup else 384), "project2 request length")
+    if not trace:
+        return dict(excluded_decode_rows=len(io)-1)
     full_count = sum(n >= 192 for n, *_ in layers[::3])
     return dict(projection_gaps=gaps, packed_bridge_bytes=added,
                 full_layers=full_count, packed_layers=39-full_count, weight_bytes=weight,

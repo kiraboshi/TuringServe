@@ -17,7 +17,8 @@ GAP = re.compile(
     r"|\t(?:repeat_last_n|dry_multiplier|top_k|mirostat) = .*")
 
 
-def intervals(lines):
+def intervals(lines, *, count=2):
+    require(count in (0, 1, 2), "invalid capture phase")
     spans = []
     start = None
     last = -1
@@ -25,7 +26,7 @@ def intervals(lines):
     for i, line in enumerate(lines):
         slot = SLOT.fullmatch(line)
         if slot and slot[2] == "processing task, is_child = 0":
-            require(start is None and int(slot[1]) > last and len(spans) < 2, "unexpected task")
+            require(start is None and int(slot[1]) > last and len(spans) < count, "unexpected task")
             start, last = i, int(slot[1])
         if start is not None:
             if slot and slot[2].startswith("stop processing:"):
@@ -41,7 +42,7 @@ def intervals(lines):
                 require(GAP.fullmatch(line), "unexpected record between requests")
         elif "q4-pin:" in line or "initializing slots" in line or "listening at" in line:
             startup.append(line)
-    require(len(spans) == 2 and start is None, "expected exactly two requests")
+    require(len(spans) == count and start is None, "unexpected request count or incomplete release")
     require(len(startup) == 3 and startup[0] == "q4-pin: 120 tensors, 12656 MiB registered, budget 12900 MiB"
             and startup[1].endswith("initializing slots, n_slots = 1")
             and startup[2].startswith("TuringServe listening at http://127.0.0.1:"), "startup profile")
