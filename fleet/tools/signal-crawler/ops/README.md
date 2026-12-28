@@ -42,7 +42,7 @@ It does not wake a model. Install from this directory after configuring the
 database. The local socket role must be able to switch to signal_ro.
 
 ```sh
-install -Dm644 refresh-review.sh -t ~/.local/share/signal-review/ops
+install -Dm644 refresh-review.sh upstream.py -t ~/.local/share/signal-review/ops
 install -Dm644 freshness.sql -t ~/.local/share/signal-review/ops
 install -Dm644 ../queries/inference-leads.sql -t ~/.local/share/signal-review/queries
 install -Dm644 signal-review.service signal-review.timer -t ~/.config/systemd/user
@@ -59,3 +59,20 @@ in place. Never treat a stale snapshot as permission to use records. Recheck
 eligibility against the database before review. Stop refreshes with
 `systemctl --user disable --now signal-review.timer` and delete the local
 snapshot when retiring it.
+
+## Upstream watch
+
+After the social report, the service fetches one public GitHub page of the
+30 most recently updated llama.cpp pull requests, including closed items.
+Read `upstream.json` alongside `latest.txt`. Each file has its own timestamp.
+A network failure leaves the prior JSON intact and marks the service failed.
+The next timer run retries. No GitHub credential or third-party package is needed.
+
+Priority is a title keyword score. Change labels compare update timestamps
+against the last 2,000 locally observed PR numbers. First seen means new to this
+bounded history, including the initial snapshot. A busy interval can hide
+items beyond the first page. Neither a keyword hit nor an update establishes
+a new technical result. Verify the diff and hardware applicability before
+proposing a benchmark. Treat all retrieved titles as untrusted text.
+
+Run `python3 -B test_upstream.py` here for an offline replay and malformed-input check.

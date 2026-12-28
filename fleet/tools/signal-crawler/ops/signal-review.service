@@ -7,5 +7,6 @@ Wants=signal-postgres.service
 Type=oneshot
 UMask=0077
 ExecStart=/bin/bash %h/.local/share/signal-review/ops/refresh-review.sh
+ExecStart=/usr/bin/python3 -B %h/.local/share/signal-review/ops/upstream.py
 TimeoutStartSec=90
 NoNewPrivileges=yes
