@@ -43,6 +43,25 @@ The bi/bj archive used mode 2 with the same 3600 MiB cap, blocking waits, cache 
 
 With 100 first, 50 reduced aggregate decode time by 0.83% and used 0.556 fewer CPU ms per generated token. With 50 first, it increased time by 0.49% and used 0.191 more CPU ms per token. Only the second prompt favored 50 in both orders. CPU differences use the recorded completion totals divided by 1152 generated tokens, including server work outside decode. The archive lacks the new per-read process identity and timing evidence. Both aggregate metrics reversed direction and these two pairs give no consistent reason to prefer 50.
 
+## Host sleep granularity
+
+One standalone [C++17 probe](../../../scripts/q4/nap_clock.cpp) timed the [same sleep call](../../../ggml/src/ggml-cuda/moe_cache.cuh#L547) on Linux 6.12.122+deb13-amd64 with GCC 14.2.0. CLOCK_MONOTONIC reported 1 ns resolution. The probe thread reported 50,000 ns timer slack via PR_GET_TIMERSLACK. No scheduling or timer settings changed.
+
+| Requested µs | Median elapsed µs | p95 µs | p99 µs | Maximum µs |
+|---:|---:|---:|---:|---:|
+| 50 | 102.6865 | 105.340 | 111.642 | 394.347 |
+| 100 | 152.7150 | 155.866 | 163.036 | 420.473 |
+| 150 | 202.7620 | 206.380 | 213.135 | 477.298 |
+
+Each round visits all six permutations of the three durations. Discard ten warmup rounds and retain 1000 rounds, giving 6000 observations per duration. The median averages the central two samples. The upper percentiles use nearest ranks. The probe stops on a clock error or a ten-second budget overrun.
+
+Median elapsed time exceeded each request by about 53 µs. Adjacent medians remained about 50 µs apart. Clock resolution describes the reported clock tick. Wakeup latency also depends on scheduling and timer handling. This run cannot isolate the contribution of slack or establish the server thread's settings. The host interval includes wakeup and clock read overhead. In the model path queued GPU work can progress during sleep before stream synchronization, so these values cannot predict a decode saving. The live comparison remains pending.
+
+```sh
+c++ -O2 -std=c++17 -pthread scripts/q4/nap_clock.cpp -o /tmp/q4-nap-clock
+/tmp/q4-nap-clock
+```
+
 ## Proposed bounded check
 
 No launch performed. The open question is whether the tradeoff persists on the [project2 profile](paired-projection.md#remaining-decode-cost-in-project2) with tracing off. Use four fresh private processes in order 150, 100, 100, 150. The sleep value is cached in a function-local static. Hold the installed binary, mapped libraries, model, command, pinning, power profile and effective environment fixed except for NAP_US. Keep blocking, statistics, tracing and prior experimental overrides unset. Use one slot, no speculation, context 2048, batches 128/128 and CPU expert placement. Require 10920 slots and 12656 MiB registered after warmup.
