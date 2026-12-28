@@ -344,6 +344,15 @@ headers yielded the following expert tensors, all from shard 1.
 | Up | 2048 × 512 × 256 | 40 IQ3_XXS, 1 Q4_K |
 | Down | 512 × 2048 × 256 | 24 IQ3_S, 16 IQ4_XS, 1 Q4_K |
 
+**Only 120 of the 123 stored expert tensors participated in these runs.**
+The three Q4_K tensors belong to optional multi-token prediction block 40.
+The [loader](https://github.com/kiraboshi/TuringServe/blob/754046f47b7df3a8559394ec685609f8ca84e745/src/models/qwen4exp.cpp#L142-L149)
+can skip that block. All four cross-prompt logs explicitly ignored its gate,
+up and down tensors (144 MiB each) and reported 120 tensors registered
+in 12,656 MiB of pinned host memory. The active set contained 80 IQ3_XXS,
+24 IQ3_S and 16 IQ4_XS tensors. Recheck this accounting if multi-token
+prediction is enabled.
+
 For fusion diagnostics such as [#36126](https://github.com/ggml-org/llama.cpp/pull/36126),
 keep local pairing separate from generic fusion. The
 [mode 2 pair check](https://github.com/kiraboshi/TuringServe/blob/754046f47b7df3a8559394ec685609f8ca84e745/ggml/src/ggml-cuda/moe_cache.cuh#L413-L439)
