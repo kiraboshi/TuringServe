@@ -525,3 +525,34 @@ Use the client once per guarded server, then score the four local directories, e
 
     python3 scripts/q4/cross_project.py run --port 1248 crossA1/results
     python3 scripts/q4/cross_project.py score crossA1 crossB1 crossB2 crossA2
+
+### Session-only reproduction and rollback
+
+For a supervised local experiment on the tested SM75 laptop, use the [identity manifest](identity.json) and the single-slot command under Reproduction. The installed launcher resolves a sibling TuringServe checkout. [The repository launcher](../../../scripts/serve-qwen4.sh) resolves its parent checkout and accepts a model directory override. Both inherit PROJECT, default to automatic cache sizing and use 92/84 °C pacing targets unless overridden. The tested launch appended `--port 1248 -lv 4` to override 1236. Verify the effective listener is private loopback 1248. Use the matching CUDA libraries and both original GGUF shards. The installed build's full source provenance remains unknown.
+
+These are the recorded server tuning variables for B. Pass them only to the test process in a clean environment. Leave speculative decoding, route bonus, Q4_IO, blocking overrides, extra tracing and other engine overrides unset.
+
+```text
+TURINGSERVE_Q4_PROJECT=2
+TURINGSERVE_EXPERT_CACHE_MB=4500
+TURINGSERVE_Q4_CACHE_LAYERS=40
+TURINGSERVE_Q4_POOLS=1
+TURINGSERVE_Q4_SLABS=1
+TURINGSERVE_Q4_ADMIT=0
+TURINGSERVE_Q4_DMA=0
+TURINGSERVE_Q4_PIN_MB=12900
+TURINGSERVE_Q4_NAP_US=150
+TURINGSERVE_CPU_TARGET_C=87
+TURINGSERVE_GPU_TARGET_C=78
+TURINGSERVE_FUSE_EXPERTS=1
+```
+
+Hold the exclusive GPU lock on AC. Start below 79 °C CPU and 65 °C GPU with over 7000 MiB free. Require a clean five-second preflight below 1% memory and 2% I/O pressure before warmup. Verify 12656 MiB registered, more than 5340.1 MiB free before allocation and 10920 slots. Stop on clipping, identity or output drift, contention, AC loss, thermal slowdown, throttle increase, CPU ≥94 °C or GPU ≥83 °C. Pacing targets alone cannot enforce these guards.
+
+Mode 2 pairs eligible adjacent gate/up operations with shared activation and eight route IDs, compatible contiguous IQ3_XXS weights, disjoint outputs and a usable split cache. A rejected pair can still use individual inline projections. Verify dispatch separately with Q4_IO enabled only for diagnostics. Zero pairs alone cannot verify rollback. Stop the private process, verify port and GPU release, then start a fresh process with PROJECT explicitly set to 0 for the reference, or discard all session overrides to restore ordinary launcher settings. Keep configured defaults unchanged. Visible parity on fixed prompts does not establish general quality, sustained speed or energy efficiency.
+
+### Separating inline slots from pairing
+
+An older 2880 MiB screen used 6990 slots. Mode 1 versus 0 measured 27.28 versus 30.84 tokens/s on one prompt and 26.95 versus 26.68 on another. Mode 2 measured 34.11 and 29.65 respectively. The trial switched prompts between forward and reverse order, and thermal conditions varied. Separate archived diagnostics showed inline tables / pairs of 0/0, 120/0 and 120/40 on 32 full decode rows per mode. These validate the distinction between mechanisms. The current 4500 MiB comparison measures their combined effect.
+
+A minimal follow-up would use one fixed lighthouse fixture, fresh processes in order 0–1–2 then 2–1–0, the same 16-token warmup and one measured 384-token response per launch. Verify mode 1 dispatch separately first. Keep tracing off for timing and apply the same guards, exact hash and unrounded pressure rules. Compare signed 1−0 and 2−1 ms/token separately in each order, requiring two clean agreeing comparisons per contrast. Mode 1 always occupies the middle position, so this is an exploratory screen. No follow-up was launched for this assessment.
