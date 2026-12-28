@@ -21,7 +21,7 @@ For rank 1, use the [session settings and rollback](README.md#session-only-repro
 * **Keep correctness separate.** The [uncached coding baseline](coding1.jsonl) chose C instead of B before any reuse. Visible hash matches on the library prompt do not resolve that failure.
 * **No alternating-session conclusion.** The installed renderer returned 404 before generation. The [isolated smoke](https://github.com/kiraboshi/TuringServe/blob/151ddbabf2613cd512fc6b2aeed5da2548624303/docs/evaluation/q4-hybrid/route-sm75.md) verified six input pairs. The [isolated alternating series](https://github.com/kiraboshi/TuringServe/blob/151ddbabf2613cd512fc6b2aeed5da2548624303/docs/evaluation/q4-hybrid/alternating-sm75.md) passed two cold references and stopped before the first comparison at 4.300188% I/O pressure. Neither run demonstrates checkpoint survival through a return or displaced-branch recovery from RAM.
 
-## Next distinct test, proposed only
+## Rotated prompt test, stopped during warmup
 
 **Does mode 2 still improve uncached decode when prompt position changes?** Every earlier cross-prompt launch ran lighthouse, cloud guide, library code in that order. Prompt reuse was disabled, but previous prompts could still affect expert residency. Change the sequence while preserving the same three reference hashes.
 
@@ -29,11 +29,11 @@ For rank 1, use the [session settings and rollback](README.md#session-only-repro
 2. Freeze the installed identity, original warmup and sampling parameters, split cap, 10,920 slots, trace-off settings and zero prompt reuse. Bind references and prompt counts to fixture identity independently of position. Validate the reordered scorer offline first. Bound the study to eight warmups and 24 measured responses with no retries. Use the [existing process guards](README.md#session-only-reproduction-and-rollback), exclusive lock and cleanup checks. Require strict unrounded memory and I/O PSI some below 1% and 2% respectively on preflight, warmups and measured requests.
 3. Compare server decode ms/token within each pair and report first-visible and wall time separately. Require all 12 paired contrasts to favor mode 2, exact visible hashes, matching token counts and clean guards for a positive screen. Stop on a failed gate. Mixed directions or missing pairs leave the claim unresolved. Even a pass covers these rotations only. Nonlinear launch drift, unseen prompts and pairing attribution remain open.
 
-No new benchmark was launched and no defaults were changed for this decision review.
+The initial review was offline. The later guarded run below left defaults unchanged.
 
 ### Frozen rotation preflight and scoring contract
 
-Plan only. Keep the installed profile and the isolated route experiment separate. The [offline scorer](../../../scripts/q4/rotated_project.py) accepts one root with the eight fresh launch directories below. No historical launch can fill a missing arm.
+The frozen plan keeps the installed profile and the isolated route experiment separate. The [offline scorer](../../../scripts/q4/rotated_project.py) accepts one root with the eight fresh launch directories below. No historical launch can fill a missing arm.
 
 | Directories in time order | PROJECT | Measured fixture order after the lighthouse warmup |
 |---|---|---|
@@ -55,3 +55,17 @@ Run `python3 scripts/q4/rotated_project.py ROOT` offline. The scorer rejects inc
 The [single-arm client](../../../scripts/q4/rotated_client.py) accepts the arm name, private port, output stream and one preflight observation. It checks that observation before contacting the server. The collector flushes each parsed row before invoking the scorer's validator synchronously. A failed warmup hash, pressure limit or impossible duration raises before the next POST. The external runner remains responsible for the actual preflight measurement, monitoring, allocation and cleanup. Synthetic tests mock the transport and parsed responses.
 
 The server records `predicted_ms` from a microsecond clock divided by 1000. Compare it to `1000 × (end_s − start_s)` with a 0.001 ms allowance for clock precision. Across 68 archived timed, cross, incremental and inline rows including warmups, the smallest client duration minus server decode duration was 594.755626 ms. The largest absolute difference between `predicted_ms × predicted_per_second / 1000` and predicted tokens was below 6 × 10⁻¹⁴ tokens. These checks establish historical units. They do not substitute for new launch evidence.
+
+### Rotation stop record
+
+The first launch (r1_1, mode 2) passed the 5.001464333-second readiness gate with 3,205 µs of memory stalls and 12,031 µs of I/O stalls. The original lighthouse warmup matched its reference hash with 56 evaluated tokens, zero cached and 16 generated. The subsequent row check stopped collection immediately.
+
+| Warmup interval | Memory PSI some | I/O PSI some |
+|---|---|---|
+| 1.443758703 s | 47,297 µs (3.275963%, fails <1%) | 21,546 µs (1.492355%, passes <2%) |
+
+One slot check and one authenticated completion were issued on private loopback. UI and lab were disabled. The installed executable and mapped libraries matched the reference manifest. Tracing was off. The allocator reported 10,920 slots, 4498.8 MiB allocated, 5415.2 MiB free beforehand and 12,656 MiB registered.
+
+The 38 samples showed no throttle increment. Two fell inside the warmup. A 6.003-second gap during model loading exceeded the runner's 3.5-second retrospective coverage limit. That check normally runs after a complete arm and was identified separately during offline review of this partial run. Guard coverage is incomplete for that interval. The server exited with code zero, and key, port, process and lock cleanup were verified.
+
+**No measured responses or paired contrasts.** The warmup pressure failure ended the series without a retry. No rotated prompt was submitted. The fixed-order results above remain the only evidence for the three-prompt mode 2 versus 0 comparison.
