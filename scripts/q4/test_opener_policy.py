@@ -14,6 +14,7 @@ class OpenerPolicy(unittest.TestCase):
 
         boundary = section("    int32_t opener_boundary(", "    void try_create_post_prefill_checkpoint")
         usable = section("    bool is_checkpoint_usable(", "    // Compute the lossless")
+        lookup = section("const bool allow_exact_tail = (n_swa == 0 && n_past", ";")
         skip = section("if (slot.opener_saved &&", "        // If we already placed")
         saved = section("slot.opener_saved = opener > 0", ";")
         self.assertIn("slot.opener_saved = false;", section("slot.n_prompt_tokens_cache = n_past;", "slot.prompt.tokens.keep_first(n_past)"))
@@ -44,6 +45,10 @@ struct Server {
     int llama_n_ubatch(int) const {return 128;}
     bool server_swa_sink_checkpoint_usable(int,int,int,int,int) const { std::abort(); }
 """ + boundary + usable + """
+    bool exact_tail(const server_slot & slot, int n_past) const {
+        """ + lookup + """;
+        return allow_exact_tail;
+    }
     bool save_end(server_slot & slot) {
         """ + skip.replace("return;", "return false;") + """
         return true;
@@ -58,8 +63,48 @@ int main() {
     server_slot s{&t,{}};
     assert(c.opener_boundary(s)==-1);
     t.params.shared_prefix_opener=true;
-    for (int len : {570,922}) {
+    // Isolate each exclusion from an otherwise eligible request. No restore
+    // length follows from ineligibility alone.
+    assert(c.opener_boundary(s)==442);
+    t.tokens.media=true; assert(c.opener_boundary(s)==-1); t.tokens.media=false;
+    s.prompt.tokens.media=true; assert(c.opener_boundary(s)==-1); s.prompt.tokens.media=false;
+    c.n_swa=128; assert(c.opener_boundary(s)==-1); c.n_swa=0;
+    t.params.n_before_gen_think=566; assert(c.opener_boundary(s)==-1); t.params.n_before_gen_think=-1;
+    t.params.cache_prompt=false; assert(c.opener_boundary(s)==-1); t.params.cache_prompt=true;
+    c.params_base.n_ctx_checkpoints=1; assert(c.opener_boundary(s)==-1); c.params_base.n_ctx_checkpoints=2;
+    assert(c.opener_boundary(s)==442);
+    for (int len : {397,398,570,922}) {
         t.len=len;
+        std::vector<int> opener(len,1);
+        auto restore=[&](std::vector<int> request) {
+            int lcp=std::mismatch(opener.begin(),opener.end(),request.begin(),request.end()).first-opener.begin();
+            Task next;
+            next.len=int(request.size());
+            server_slot lookup_slot{&next,{}};
+            bool exact=c.exact_tail(lookup_slot,lcp);
+            for(auto it=s.prompt.checkpoints.rbegin();it!=s.prompt.checkpoints.rend();++it) {
+                if(c.is_checkpoint_usable(*it,lcp,std::max(0,lcp-1),exact)) {
+                    assert(it->n_tokens<=lcp);
+                    return it->n_tokens;
+                }
+            }
+            return 0;
+        };
+        // Immediate repeat, before any intervening turn can change the slots.
+        // Model framing plus either a pre-tail checkpoint or a prompt-end save.
+        for (bool hint : {false,true}) {
+            t.params.shared_prefix_opener=hint;
+            const int expected=hint && len>397 ? len-128 : -1;
+            const int at=c.opener_boundary(s);
+            assert(at==expected);
+            s.prompt.checkpoints={{12,12,13}};
+            c.mark(s,at,len-128);
+            if (s.opener_saved) s.prompt.checkpoints.push_back({at-1,at-1,at});
+            if (c.save_end(s)) s.prompt.checkpoints.push_back({len-1,len-1,len});
+            assert(s.prompt.checkpoints.size()==2);
+            assert(restore(opener)==(expected>0 ? expected : 13));
+        }
+        if (len<=398) continue;
         int target=c.opener_boundary(s);
         assert(target==len-128);
         s.prompt.checkpoints={{12,12,13},{target-1,target-1,target}};
@@ -67,17 +112,6 @@ int main() {
         assert(c.save_end(s)); // matching preexisting checkpoint
         c.mark(s,target,target);
         assert(!c.save_end(s));
-        std::vector<int> opener(len,1);
-        auto restore=[&](std::vector<int> request) {
-            int lcp=std::mismatch(opener.begin(),opener.end(),request.begin(),request.end()).first-opener.begin();
-            for(auto it=s.prompt.checkpoints.rbegin();it!=s.prompt.checkpoints.rend();++it) {
-                if(c.is_checkpoint_usable(*it,lcp,std::max(0,lcp-1),lcp<int(request.size()))) {
-                    assert(it->n_tokens<=lcp);
-                    return it->n_tokens;
-                }
-            }
-            return 0;
-        };
         assert(restore(opener)==target);
         auto changed=opener;
         changed.back()=2;
@@ -129,9 +163,6 @@ int main() {
         c.mark(s,target,13);
         assert(c.save_end(s));
     }
-    t.len=397; assert(c.opener_boundary(s)==-1);
-    t.len=398; assert(c.opener_boundary(s)==270);
-    c.params_base.n_ctx_checkpoints=1; assert(c.opener_boundary(s)==-1);
 }
 """
         with tempfile.TemporaryDirectory() as tmp:
