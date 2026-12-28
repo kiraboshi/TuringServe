@@ -1,0 +1,202 @@
+{
+  "strict_adjacent_pairs": [
+    [
+      "slotB2",
+      "slotA2"
+    ]
+  ],
+  "envelopes": {
+    "timedA1": {
+      "startup_samples": 26,
+      "startup_bytes": 15119896576,
+      "startup_seconds": 33.44333481788635,
+      "startup_max_gap_s": 3.7563467025756836,
+      "warmup_samples": 1,
+      "bracket_bytes": 9052160,
+      "bracket_lead_s": 0.4080491065979004,
+      "bracket_lag_s": 0.18334531784057617,
+      "overlaps_next": true,
+      "interior_bytes": null
+    },
+    "timedB1": {
+      "startup_samples": 19,
+      "startup_bytes": 4368244736,
+      "startup_seconds": 27.49941897392273,
+      "startup_max_gap_s": 3.15970516204834,
+      "warmup_samples": 2,
+      "bracket_bytes": 15675392,
+      "bracket_lead_s": 0.824993371963501,
+      "bracket_lag_s": 0.814098596572876,
+      "overlaps_next": true,
+      "interior_bytes": 2420736
+    },
+    "timedB2": {
+      "startup_samples": 17,
+      "startup_bytes": 2847019008,
+      "startup_seconds": 25.41193675994873,
+      "startup_max_gap_s": 3.4124059677124023,
+      "warmup_samples": 1,
+      "bracket_bytes": 0,
+      "bracket_lead_s": 0.42551374435424805,
+      "bracket_lag_s": 0.3085947036743164,
+      "overlaps_next": true,
+      "interior_bytes": null
+    },
+    "timedA2": {
+      "startup_samples": 16,
+      "startup_bytes": 8135233536,
+      "startup_seconds": 15.998828172683716,
+      "startup_max_gap_s": 1.5252292156219482,
+      "warmup_samples": 2,
+      "bracket_bytes": 15532032,
+      "bracket_lead_s": 0.8172216415405273,
+      "bracket_lag_s": 0.8502483367919922,
+      "overlaps_next": true,
+      "interior_bytes": 0
+    },
+    "crossA1": {
+      "startup_samples": 19,
+      "startup_bytes": 10707820544,
+      "startup_seconds": 18.565510511398315,
+      "startup_max_gap_s": 1.125885248184204,
+      "warmup_samples": 1,
+      "bracket_bytes": 532480,
+      "bracket_lead_s": 0.28459668159484863,
+      "bracket_lag_s": 0.3706655502319336,
+      "overlaps_next": true,
+      "interior_bytes": null
+    },
+    "crossB1": {
+      "startup_samples": 22,
+      "startup_bytes": 9876602880,
+      "startup_seconds": 29.225677251815796,
+      "startup_max_gap_s": 2.5430517196655273,
+      "warmup_samples": 1,
+      "bracket_bytes": 21028864,
+      "bracket_lead_s": 0.5879812240600586,
+      "bracket_lag_s": 0.05184006690979004,
+      "overlaps_next": true,
+      "interior_bytes": null
+    },
+    "crossB2": {
+      "startup_samples": 21,
+      "startup_bytes": 3645382656,
+      "startup_seconds": 24.529932022094727,
+      "startup_max_gap_s": 2.478120803833008,
+      "warmup_samples": 2,
+      "bracket_bytes": 0,
+      "bracket_lead_s": 0.9773876667022705,
+      "bracket_lag_s": 0.7728779315948486,
+      "overlaps_next": true,
+      "interior_bytes": 0
+    },
+    "crossA2": {
+      "startup_samples": 13,
+      "startup_bytes": 1903628288,
+      "startup_seconds": 16.05363392829895,
+      "startup_max_gap_s": 3.0077033042907715,
+      "warmup_samples": 1,
+      "bracket_bytes": 0,
+      "bracket_lead_s": 0.21336865425109863,
+      "bracket_lag_s": 0.49602818489074707,
+      "overlaps_next": true,
+      "interior_bytes": null
+    },
+    "incA1": {
+      "startup_samples": 30,
+      "startup_bytes": 12718796800,
+      "startup_seconds": 33.493420362472534,
+      "startup_max_gap_s": 2.748598337173462,
+      "warmup_samples": 2,
+      "bracket_bytes": 15695872,
+      "bracket_lead_s": 0.8564238548278809,
+      "bracket_lag_s": 0.7642767429351807,
+      "overlaps_next": true,
+      "interior_bytes": 10948608
+    },
+    "incB1": {
+      "startup_samples": 23,
+      "startup_bytes": 5087686656,
+      "startup_seconds": 28.187278270721436,
+      "startup_max_gap_s": 2.3116908073425293,
+      "warmup_samples": 1,
+      "bracket_bytes": 5611520,
+      "bracket_lead_s": 0.6521987915039062,
+      "bracket_lag_s": 0.04915308952331543,
+      "overlaps_next": true,
+      "interior_bytes": null
+    },
+    "incB2": {
+      "startup_samples": 16,
+      "startup_bytes": 5192712192,
+      "startup_seconds": 19.840463638305664,
+      "startup_max_gap_s": 3.04247784614563,
+      "warmup_samples": 1,
+      "bracket_bytes": 15663104,
+      "bracket_lead_s": 0.4697751998901367,
+      "bracket_lag_s": 0.20801258087158203,
+      "overlaps_next": true,
+      "interior_bytes": null
+    },
+    "incA2": {
+      "startup_samples": 14,
+      "startup_bytes": 2109202432,
+      "startup_seconds": 16.48075032234192,
+      "startup_max_gap_s": 2.615565061569214,
+      "warmup_samples": 2,
+      "bracket_bytes": 0,
+      "bracket_lead_s": 0.7880141735076904,
+      "bracket_lag_s": 0.9271566867828369,
+      "overlaps_next": true,
+      "interior_bytes": 0
+    },
+    "slotA1": {
+      "startup_samples": 27,
+      "startup_bytes": 11477471232,
+      "startup_seconds": 30.136455059051514,
+      "startup_max_gap_s": 2.634195566177368,
+      "warmup_samples": 1,
+      "bracket_bytes": 18776064,
+      "bracket_lead_s": 0.6881506443023682,
+      "bracket_lag_s": 0.021306991577148438,
+      "overlaps_next": true,
+      "interior_bytes": null
+    },
+    "slotB1": {
+      "startup_samples": 30,
+      "startup_bytes": 7714373632,
+      "startup_seconds": 38.12673473358154,
+      "startup_max_gap_s": 2.7580037117004395,
+      "warmup_samples": 2,
+      "bracket_bytes": 5992448,
+      "bracket_lead_s": 0.8758232593536377,
+      "bracket_lag_s": 0.6689131259918213,
+      "overlaps_next": true,
+      "interior_bytes": 3854336
+    },
+    "slotB2": {
+      "startup_samples": 13,
+      "startup_bytes": 4063510528,
+      "startup_seconds": 14.490981817245483,
+      "startup_max_gap_s": 2.539034605026245,
+      "warmup_samples": 2,
+      "bracket_bytes": 65536,
+      "bracket_lead_s": 0.8056392669677734,
+      "bracket_lag_s": 0.918344259262085,
+      "overlaps_next": true,
+      "interior_bytes": 0
+    },
+    "slotA2": {
+      "startup_samples": 12,
+      "startup_bytes": 2428149760,
+      "startup_seconds": 12.372819900512695,
+      "startup_max_gap_s": 2.0372304916381836,
+      "warmup_samples": 1,
+      "bracket_bytes": 15560704,
+      "bracket_lead_s": 0.4279944896697998,
+      "bracket_lag_s": 0.2490556240081787,
+      "overlaps_next": true,
+      "interior_bytes": null
+    }
+  }
+}

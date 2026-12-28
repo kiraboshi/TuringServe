@@ -87,3 +87,18 @@ The approximate startup interval runs from the last prelaunch sample to the last
 For the completed series, five of 21 preflight windows failed before a later pass. Of seven failing warmups, three exceeded only memory and four exceeded both limits. Of four failing measured requests, one exceeded only memory, two only I/O and one both. The stopped rotation adds one memory-only warmup failure. These are system-wide stall observations and cannot identify a responsible operation.
 
 Reproduce the [aggregate and per-arm classifications](projection-pressure.json) with `python3 scripts/q4/projection_pressure.py ROOT`, where ROOT contains the original private night and rotation1 directories. Historical preflights use archived percentages. Requests and the rotation preflight use counter deltas divided by elapsed time, requiring memory below 1% and I/O below 2% before rounding. Counts are per request, not paired contrasts. The breakdown preserves the earlier studies' measured-row decisions and explains why their results cannot guarantee completion under the newer stop rule.
+
+### Retrospective sensitivity and host reads
+
+**Historical acceptance.** The four completed studies allowed preflight waits, excluded warmups from timing and compared eligible measured rows at matched positions. Under those rules the fixed-order three-prompt mode 2 versus 0 study retained all six comparisons.
+
+**Stricter retrospective filter.** Require both launches of each original adjacent pair to pass the first preflight, warmup and every measured row. Do not form new pairs across launches. Only slotB2 and slotA2 survive among eight pairs. That is one direction of inline mode 1 versus stock 0. It cannot independently validate mode 2 or establish a two-direction inline effect. This sensitivity analysis leaves the historical scores intact.
+
+**Host-cache evidence.** The [process read breakdown](projection-reads.json) uses the 16 completed projection launches. Run `python3 scripts/q4/projection_reads.py ROOT` on the same archive as the pressure breakdown. The stopped rotation has no corresponding process read samples.
+
+* From the first available server process sample to the last before warmup, process `read_bytes` increased by 1.77–14.08 GiB per launch. These intervals include startup and readiness waits, omit any earlier reads, and have 12–30 samples each. The largest gap was 3.76 seconds.
+* Between the last sample before warmup and first sample after it, 12 of 16 intervals recorded increased reads, ranging up to 20.05 MiB. All 16 brackets overlapped the next measured request. Sampling extended 0.21–0.98 seconds before warmup and 0.02–0.93 seconds past it.
+* Nine warmups contained only one timestamped process sample, yielding no internal delta. Seven contained two. Three of those seven showed a positive partial delta. Sample timestamps precede collection of the process counters. Neither a positive nor a zero delta isolates the warmup, a specific file or a particular expert miss.
+* The archive contains process `io` and `statm`, with no process `stat` minor or major fault counts. System disk counters and PSI cannot fill that gap.
+
+The largest observed read volumes occurred during startup. The evidence cannot establish that file-backed stalls limit decode or justify adding a host cache. A future diagnostic would need synchronized process byte and fault counters bracketing prefill and decode separately, plus file-level and miss-time evidence. Keep logical pinned transfers separate from storage reads.
