@@ -264,3 +264,16 @@ record allocation separately for each configuration. The temporary CI
 step records and checks a baseline in the same job. That checks repeatability
 within the job and cannot detect drift from a previous build on its own.
 Local Qwen4 pair counts still require separate instrumentation.
+
+### 15:20 UTC · two proposals outside the current benchmark
+
+- [#36132 at c28abf2](https://github.com/ggml-org/llama.cpp/pull/36132/commits/c28abf242523486beaa1b0b0dbdfcb7579e9e182)
+  proposes reading experts into shared Metal slots on Apple unified memory.
+  The current discrete SM75 system uses pinned host sources and separate
+  device memory. Exclude this change from the CUDA host-cache comparison.
+- [#36133 at d64ee94](https://github.com/ggml-org/llama.cpp/pull/36133/commits/d64ee94e9cc95032a66629760f9125539dc28148)
+  addresses media marker compatibility between /apply-template and
+  /completion. The isolated Qwen4 checks use text-only fixtures and chat
+  completions. Revisit for multimodal round trips, where the rendered
+  marker and the receiving endpoint must agree. This does not resolve
+  the missing route on the installed server.
