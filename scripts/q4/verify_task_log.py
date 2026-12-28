@@ -105,7 +105,7 @@ def _typed_list(row, key, where):
     return val
 
 
-def verify(log_path, evidence_rows):
+def verify(log_path, evidence_rows, *, expected_tasks=EXPECTED_TASKS):
     launches, created, restored, problems = parse_log(log_path)
     issues = list(problems)
 
@@ -122,8 +122,8 @@ def verify(log_path, evidence_rows):
         if not isinstance(row, dict) or not re.fullmatch(r"[0-9]+", str(row.get("task"))):
             raise FailClosed(f"row {index}: expected an object with a numeric task ID")
     ev_tasks = [str(r["task"]) for r in evidence_rows]
-    if len(ev_tasks) != EXPECTED_TASKS:
-        raise FailClosed(f"evidence: expected {EXPECTED_TASKS} rows, got {len(ev_tasks)}")
+    if len(ev_tasks) != expected_tasks:
+        raise FailClosed(f"evidence: expected {expected_tasks} rows, got {len(ev_tasks)}")
 
     # no duplicate launches at all
     dups = sorted({t for t in launches if launches.count(t) > 1})

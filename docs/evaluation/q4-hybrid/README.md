@@ -123,3 +123,8 @@ Use the server log from the same run as the enriched evidence file. The raw serv
     python3 scripts/q4/verify_task_log.py --log "$LENGTHS1_LOG" --evidence docs/evaluation/q4-hybrid/lengths1.jsonl
 
 Exit 0 means the records agree. Exit 1 reports discrepancies. Exit 2 indicates missing or invalid input. Run score_lengths.py separately to check the answers and request flags.
+
+For the matched opener run use the separate verifier below. It checks the warmup, 30 measured launches, six reset requests, opener and reuse flags, and agreement between cached counts and restored checkpoints. This check assumes the single-slot opener fixture with at most one restore per request. Use score_openers.py for the prompt and answer checks.
+
+    python3 scripts/q4/verify_opener_log.py --selftest
+    python3 scripts/q4/verify_opener_log.py --log "$OPENER1_LOG" --evidence docs/evaluation/q4-hybrid/opener1.jsonl
