@@ -24,7 +24,12 @@ def lookup(port, index, reuse):
 
 
 def query(port, index, reuse, prompt, expected):
-    payload = dict(model=MODEL, messages=[dict(role="user", content=prompt)],
+    messages = [dict(role="user", content=prompt)]
+    return query_messages(port, index, reuse, messages, expected, prompt)
+
+
+def query_messages(port, index, reuse, messages, expected, prompt):
+    payload = dict(model=MODEL, messages=messages,
                    temperature=0, seed=42, max_tokens=16, stream=True, cache_prompt=reuse)
     first = timing = None
     chunks, stops = [], []

@@ -216,8 +216,18 @@ Across the two fixed-budget launch orders, four of eight pairs qualified. All fo
 
 ### Offline multi-turn coding fixture
 
-Generate one JSON line per request with `python3 scripts/q4/coding_fixture.py cold-opener`. The other policies are `cold` and `always`. Only send the messages and cache_prompt fields to the server with the standard deterministic settings. Keep turn and expected in the evaluator. This fixture has only been tested offline.
+Generate one JSON line per request with `python3 scripts/q4/coding_fixture.py cold-opener`. The other policies are `cold` and `always`. Only send the messages and cache_prompt fields to the server with the standard deterministic settings. Keep turn and expected in the evaluator. The first live attempt is recorded below.
 
 The first four turns select a Python range check. Each user change flips exactly one boundary, invalidating the previous answer. A reference set of accepted integers identifies the unique correct option. Prior assistant turns contain the canonical answer to keep inputs identical across arms. Stop on a wrong, missing or extra character before continuing history. The final request retains the identical system message on the same slot and replaces all prior user and assistant turns with a list-reversal task. Its oracle checks order and mutation across 27 lists. No model output is executed.
 
 For a live comparison, start each policy from the same uncached reset. Compare each turn with its matching cold request, including exact visible text, prompt hash, finish reason, token counts and cached versus processed prompt tokens. Check actual checkpoint restores against logs. Keep the unrelated question separate. This tests following changing constraints in a fixed conversation, with no claim about free-form code generation or timing.
+
+### Code-selection baseline failure
+
+The [first attempt](coding1.jsonl) stopped at turn 0 of the cold policy. The separate uncached reset returned 120. The model then selected C, accepting 10, although the prompt explicitly rejects 10. The reference B accepts 0 through 9. The response finished normally with stop and the stream terminator, 144 prompt tokens, two predicted tokens and zero cached tokens. No later turn ran. This is a baseline correctness failure. It provides no evidence for or against cache reuse.
+
+The client constructs each request from the ordered role/content messages and records the SHA-256 of that list serialized as compact, key-sorted UTF-8 JSON. Offline reconstruction matched the recorded hash. The server reported peg-native chat formatting. The wire payload and rendered template were not captured independently. The exact-letter test is unchanged.
+
+The runner uses the two-checkpoint server and records each completed response before checking correctness. It exits on the first mismatch. The recorded launch used an external warmup and pressure monitor. To reproduce the warmup and pressure gate in the client use the following command on a private Linux server.
+
+    python3 scripts/q4/coding_screen.py --port 1248 --warm-psi coding-attempt.jsonl
