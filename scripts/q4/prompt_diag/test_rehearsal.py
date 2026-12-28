@@ -115,3 +115,28 @@ class Rehearsal(unittest.TestCase):
         with patch('rehearsal.collect_report',side_effect=change),patch('integrate.score') as score:
             with self.assertRaisesRegex(ValueError,'counters differ'):self.run_layers()
             score.assert_not_called()
+
+    def test_failed_null_preserves_safety_only_primed(self):
+        self.prepare(extra=False,slow=True)
+        out=self.run_layers()
+        self.assertFalse(out['null']['overhead_pass'])
+        self.assertEqual(len(out['null']['shifts']),16)
+        self.assertEqual(len(out['null']['counter_coverage']),16)
+        self.assertEqual(out['primed']['tier'],'safety-only')
+        self.assertIsNone(out['primed']['null_review_pins'])
+        self.assertEqual(len(out['primed']['shifts']),16)
+        self.assertEqual([r['sample_pairs'] for r in out['primed']['counter_coverage']],[0]*16)
+
+    def test_different_boot_with_matching_digest(self):
+        self.prepare()
+        launch=self.args['primed_launch']
+        record=json.loads(launch['roster'].read_bytes())
+        record['boot_id']='second-boot'
+        raw=json.dumps(record).encode()
+        launch['roster'].write_bytes(raw)
+        launch['trusted_pin']=(*launch['trusted_pin'][:2],record['boot_id'],sha256(raw).hexdigest())
+        with patch('integrate.score') as score,patch('rehearsal.analyze') as analyze:
+            with self.assertRaisesRegex(ValueError,'different boot clocks'):
+                self.run_layers()
+            score.assert_not_called()
+            analyze.assert_not_called()

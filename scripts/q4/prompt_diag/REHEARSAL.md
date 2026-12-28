@@ -30,3 +30,5 @@ null tier retains its coverage and shifts and suppresses the instrumented
 primed report. Safety-only primed timings do not depend on that optional
 tier. No timing is pooled across layers. This exercise does not authorize
 a launch, identify a cause or issue a pilot decision.
+
+See [Evidence prerequisites](PREREQUISITES.md) for external trust and snapshot requirements.
