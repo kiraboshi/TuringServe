@@ -49,6 +49,8 @@ def score(path):
         entries = [validate(rows[i], i, fixture, rows[i-1]["end_s"] if i else 0)
                    for i, fixture in enumerate((0, 0, 1, 2))]
         for row in rows:
+            require(number(row["send_s"]) and row["start_s"] <= row["send_s"] < row["end_s"]
+                    and row["send_s"] - row["start_s"] <= 0.1, "invalid dispatch timestamp")
             last_wall = check_clock(wall, row, last_wall)
         a, b = arm["before"], arm["after"]
         for sample in (a, b):
@@ -62,7 +64,7 @@ def score(path):
         require(rows[0]["end_s"] < a["begin_s"] and a["end_s"] < rows[1]["start_s"]
                 and rows[-1]["end_s"] < b["begin_s"]
                 and b["end_s"] - rows[-1]["end_s"] <= 0.1
-                and rows[1]["start_s"] - a["begin_s"] <= 0.1
+                and rows[1]["send_s"] - a["begin_s"] <= 0.1
                 and b["end_s"] <= 120, "CPU coverage or deadline")
         require(origin + b["end_s"] < end, "cleanup order")
         last_end = end

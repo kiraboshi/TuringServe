@@ -18,7 +18,7 @@ class NapScreen(unittest.TestCase):
         for i, nap in enumerate((150, 100, 100, 150)):
             rows = copy.deepcopy(data)
             for pos, row in enumerate(rows):
-                row.update(position=pos, start_s=pos*11, end_s=pos*11+10,
+                row.update(position=pos, start_s=pos*11, send_s=pos*11+0.01, end_s=pos*11+10,
                            wall=1000+i*200+pos*11, memory_some_us=0, io_some_us=0)
                 row["timings"]["predicted_ms"] = 8000 + nap + 10*i
             env = {"TURINGSERVE_Q4_"+k: str(v) for k,v in dict(FIXED, NAP_US=nap).items()}
@@ -83,7 +83,7 @@ class NapScreen(unittest.TestCase):
                 (("after", "pid"), 444), (("after", "stime"), 90),
                 (("after", "utime"), True), (("after", "begin_s"), 42.9),
                 (("preflight", "memory_some_us"), 50000), (("rows", 0, "io_some_us"), 200000),
-                (("rows", 3, "text_sha256"), "wrong"), (("rows", 2, "done"), False)]:
+                (("rows", 1, "send_s"), 11.08), (("rows", 3, "text_sha256"), "wrong"), (("rows", 2, "done"), False)]:
             arms = copy.deepcopy(self.arms)
             obj = arms[3]
             for key in path[:-1]:

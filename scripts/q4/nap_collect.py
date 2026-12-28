@@ -80,7 +80,7 @@ class Monitor:
 
 def collect(pid, start_ticks, monitor, request, allocation, save, *,
             arm_deadline, clock=time.monotonic, wall=time.time, read=psi, sleep=time.sleep):
-    """Call after verified readiness. request(payload) returns a context-managed SSE stream."""
+    """Call after verified readiness. request(payload, before_send) returns a context-managed SSE stream."""
     hz = os.sysconf("SC_CLK_TCK")
     require(hz == 100 and integer(pid) and pid and integer(start_ticks) and start_ticks, "identity or Hz")
     monitor.check()
@@ -117,7 +117,17 @@ def collect(pid, start_ticks, monitor, request, allocation, save, *,
                 and stamp > last_wall, "request deadline or clock")
         require(stat["end_s"] < start-origin and start-origin-stat["begin_s"] <= 0.1,
                 "CPU read gap")
-        with request(payload) as stream:
+        sends = []
+
+        def before_send():
+            monitor.check()
+            elapsed = clock() - origin
+            require(not sends and start-origin <= elapsed < 120
+                    and elapsed-stat["begin_s"] <= 0.1, "dispatch deadline or CPU gap")
+            sends.append(elapsed)
+
+        with request(payload, before_send) as stream:
+            require(len(sends) == 1, "missing dispatch check")
             row = parse_stream(stream, start, limit)
         end = clock()
         after = cpu(pid, start_ticks, origin, clock)
@@ -127,7 +137,7 @@ def collect(pid, start_ticks, monitor, request, allocation, save, *,
                 and after["end_s"] <= 120, "response deadline or CPU read gap")
         delta = {k: v-initial[k] for k, v in read().items()}
         row.update(position=pos, prompt_sha256=digest(PROMPTS[fixture]), wall=stamp,
-                   start_s=start-origin, end_s=end-origin, **delta,
+                   start_s=start-origin, send_s=sends[0], end_s=end-origin, **delta,
                    match=row["text_sha256"] == EXPECTED[fixture] if pos else None)
         save("row", row)
         monitor.check()

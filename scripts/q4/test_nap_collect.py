@@ -12,6 +12,7 @@ class Collector(unittest.TestCase):
     def setUp(self):
         self.now = 100
         self.sent = 0
+        self.delay = 0
         self.deadline = Mock()
         self.frozen = False
         self.guard = Mock()
@@ -24,7 +25,9 @@ class Collector(unittest.TestCase):
         self.now += 0.0001
         return self.now
 
-    def request(self, payload):
+    def request(self, payload, before_send):
+        self.now += self.delay
+        before_send()
         self.deadline.assert_called_once()
         self.sent += 1
         self.assertEqual(payload["max_tokens"], 16 if self.sent == 1 else 384)
@@ -56,6 +59,12 @@ class Collector(unittest.TestCase):
         self.frozen = True
         with self.assertRaisesRegex(ValueError, "empty measured CPU"):
             self.run_arm()
+
+    def test_delayed_verification(self):
+        self.delay = 0.101
+        with self.assertRaisesRegex(ValueError, "dispatch deadline"):
+            self.run_arm()
+        self.assertEqual(self.sent, 0)
 
     def test_warmup_stop(self):
         self.rows[0]["text_sha256"] = "bad"
