@@ -1,6 +1,6 @@
 # Alternating table lookups on the isolated SM75 build
 
-**Proposal only. No launch.** Does opening item 17 with cache reuse disabled preserve a useful active-slot checkpoint through 34 → 17 → 34, and reduce first-visible latency on both returns? The [installed experiment](README.md) remains closed at zero generations after its 404. Keep all new records separate. The [renderer smoke](route-sm75.md) passed independent review of all six fixture pairs. It provides input pins only.
+**Stopped at the first comparison pressure gate.** Does opening item 17 with cache reuse disabled preserve a useful active-slot checkpoint through 34 → 17 → 34, and reduce first-visible latency on both returns? The [installed experiment](README.md) remains closed at zero generations after its 404. Keep all new records separate. The [renderer smoke](route-sm75.md) passed independent review of all six fixture pairs. It provides input pins only.
 
 ## Fixed budget and order
 
@@ -35,3 +35,16 @@ Measure monotonic time from chat dispatch to first nonempty visible content and 
 Hold the GPU lock throughout. Require AC, no other compute process, free GPU memory above 7000 MiB, CPU below 79 °C and GPU below 65 °C at startup. Monitor continuously and stop at CPU ≥94 °C, GPU ≥83 °C, throttle counter increase, thermal slowdown, AC loss, another compute process or 260 seconds per process. Require a clean five-second pressure window before each start and after readiness, and again after the explicit warmup settles for eight seconds. Use unrounded Linux PSI some deltas over every generation including references and controls. Require memory below 1% and I/O below 2% in every window. Save raw counter differences and elapsed times. No rounding into eligibility.
 
 Always stop the owned process, verify clean exit, listener and compute PID release and remove its key before any next start. Release the lock on every series exit. Keep private logs local. Publish only reviewed aggregate outcomes and guard evidence.
+
+## Partial result under protocol ca3b04d
+
+Both fresh references passed their input pins, exact visible answers, stream checks and pressure gates. Each evaluated 570 tokens, reused zero and predicted five. The two processes each allocated 11,100 expert slots. These isolated cold starts do not estimate an opener effect.
+
+| Reference | Answer | Memory PSI some | I/O PSI some |
+| --- | ---: | ---: | ---: |
+| Item 17 | 1629 | 0.1963% | 0.9102% |
+| Item 34 | 2258 | 0.7264% | 0.8368% |
+
+Off 1 passed its pre-start window. After readiness, 5.000362582 seconds contained 1,167 microseconds of memory stalls and 215,025 microseconds of I/O stalls. I/O pressure reached 4.300188%, above the strict 2% gate. The series stopped before the first Off 1 request. Two generations and four input checks ran in total. No comparison turns or retries ran. The three processes exited with status zero and released their keys, listeners and compute resources. The exclusive lock was removed.
+
+The [lineage checker](../../../scripts/q4/alternating_lineage.py) reconciled 62 launches across two historical opener logs. Offline tests covered deletion, recreation at equal positions, capacity eviction and KV resets. These checks do not establish survival in this experiment. No paired latency, checkpoint survival or policy conclusion is available.
