@@ -61,3 +61,32 @@ lists a separate n-gram table. The local [split loader](../../../src/llama-model
 checks split naming and indices. The [Qwen4 model](../../../src/models/qwen4exp.cpp#L75-L87)
 reads PLE metadata. Confirm table pairing, tensor layout and available
 memory before a load test. This review used metadata only.
+
+### Split-pool compatibility under the measured settings
+
+The fixed-budget runs used 40 cache layers, split pools enabled and
+project mode 0. [Generic MMVQ](../../../ggml/src/ggml-cuda/mmvq.cu)
+and [MMQ](../../../ggml/src/ggml-cuda/mmq.cu) contain dispatch cases for
+all six types. The [decode cache](../../../ggml/src/ggml-cuda/moe_cache.cuh#L493-L509)
+adds a separate requirement. With split pools enabled, expert bytes must
+equal the selected [pool stride](../../../ggml/src/ggml-q4-pools.h#L19-L31).
+
+Assuming contiguous 2,048 × 512 expert matrices with 256 values per
+[quantization block](../../../ggml/src/ggml-common.h), each matrix
+contains 4,096 blocks. The table compares calculated bytes to the selected
+pool. Verify the actual GGUF dimensions and runtime nb[2] before a trial.
+
+| Type | Bytes per block | Calculated expert bytes | Pool stride | Size match |
+|---|---:|---:|---:|---|
+| IQ3_S | 110 | 450,560 | 450,560 | Yes |
+| IQ3_XXS | 98 | 401,408 | 401,408 | Yes |
+| IQ2_S | 82 | 335,872 | 401,408 | No |
+| IQ2_XS | 74 | 303,104 | 401,408 | No |
+| IQ2_XXS | 66 | 270,336 | 401,408 | No |
+| IQ1_S | 50 | 204,800 | 401,408 | No |
+
+Under those assumptions, 49 of 120 projections pass this size test and
+71 would bypass the split-pool decode cache. This count cannot predict
+traffic or latency. Before allocating a GPU window, check the unsplit
+layout and staging fallback for the smaller projections. Keep this
+candidate separate from comparisons that assume equal cache coverage.
