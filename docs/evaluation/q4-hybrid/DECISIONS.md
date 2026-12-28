@@ -15,6 +15,22 @@ Scope is the two-shard Qwen4-35B-A3B-UD-Q2_K_XL [installed configuration](identi
 
 For rank 1, use the [session settings and rollback](README.md#session-only-reproduction-and-rollback). The tested allocation was 10,920 expert slots at 4500 MiB. Stop the process and remove overrides to return to ordinary settings. For rank 2, restore the original client flags when the table session ends. A changed answer or failed safety guard ends the comparison.
 
+### When does mode 2 help the client?
+
+**For long responses, the archived advantage appeared at completion.** Across six historical comparisons, PROJECT=2 finished 198–455 ms earlier over 384 tokens. First visible text improved in three comparisons and regressed in three. For library code the first text arrived slightly later in both orders. There is no basis here to select mode 2 for short answers or faster first text.
+
+| Fixture | First text saved AB / BA (ms) | Completion saved AB / BA (ms) | Completion reduction AB / BA |
+|---|---:|---:|---:|
+| Lighthouse | 3.8 / 7.7 | 455 / 310 | 4.77% / 3.29% |
+| Cloud guide | 15.2 / −7.6 | 374 / 198 | 3.76% / 2.01% |
+| Library code | −2.7 / −7.4 | 305 / 261 | 2.92% / 2.49% |
+
+Positive values mean less time with mode 2. AB subtracts B1 from A1 and BA subtracts B2 from A2. Client completion uses monotonic end minus start for each streamed request, excluding process startup and warmup. First text is part of that interval. The [server decode comparison](README.md#cross-prompt-replication-results) uses a different clock and denominator.
+
+All 12 measured requests passed their pressure bands. **Neither adjacent launch pair qualifies under the stricter retrospective filter.** B1 exceeded both bands during warmup and B2 needed a second preflight. Keep the fixed-order results descriptive and the default unchanged. No short-response crossover or rotated-order conclusion follows.
+
+To reproduce with the private trace-off archive, run `python3 scripts/q4/cross_latency.py ROOT` where ROOT contains crossA1, crossB1, crossB2 and crossA2. The [reader](../../../scripts/q4/cross_latency.py) checks the fixed references, mode, timing and recorded pressure windows. It does not establish runtime provenance. No staging diagnostics enter this comparison.
+
 ## Regressions and unresolved questions
 
 * **Avoid blocking CUDA waits.** [B2 versus A2](README.md#results) fell from 39.801 to 37.682 decode tokens/s, about 5.3% slower, with higher temperatures. B1 was contended.
