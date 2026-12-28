@@ -67,6 +67,15 @@ steps recorded 13,421 misses in 367,680 expert lookups and zero bypasses.
 Perfect residency could avoid at most 5,771,984,896 logical weight bytes
 in this trace, averaging 14.37 MiB per step.
 
+Use rows 18–400 of the 400-row trace for this calculation. Filtering
+by 120 inline projections alone would include 15 warmup steps. The first
+of 384 output tokens came from prefill. Over the remaining 383 steps,
+the cumulative sleep counter increased by 15,320, exactly 40 per step.
+At 150 microseconds per request to sleep, this sums to 6 ms per step.
+Reducing that setting to 100 would lower requested sleep by 2 ms per step.
+Queued GPU work can continue during the sleep. The stopped comparison
+yielded no measured latency effect for this profile.
+
 The [host staging timer](https://github.com/kiraboshi/TuringServe/blob/754046f47b7df3a8559394ec685609f8ca84e745/ggml/src/ggml-cuda/moe_cache.cuh#L705-L717)
 totaled 58.821 ms around copy submission. Device transfers can overlap
 other work, and the 3,908.101 ms of ID waits include other stream activity.
