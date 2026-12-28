@@ -15,10 +15,18 @@ class Cases(unittest.TestCase):
             self.assertNotIn('shared_prefix_opener', second)
             self.assertEqual(first.get('shared_prefix_opener'), True if hint else None)
             off = index[kind, length, False]
+            expected_first = dict(off['requests'][0])
+            self.assertNotIn('shared_prefix_opener', expected_first)
+            if hint:
+                expected_first['shared_prefix_opener'] = True
+            self.assertEqual(first, expected_first)
+            self.assertEqual(second, off['requests'][1])
             self.assertEqual(row['message_hashes'], off['message_hashes'])
             self.assertEqual(row['answers'], off['answers'])
             e = row['expected']
             self.assertEqual(e['created'], [13, length-128 if hint else length])
+            if kind != 'edit':
+                self.assertEqual(e['lcp'], length + (4 if kind == 'append' else 0))
             self.assertLessEqual(e['cache_n'], e['lcp'])
             if kind == 'edit':
                 self.assertEqual(row['answers'], ['2369', '8369'])
