@@ -69,3 +69,21 @@ One slot check and one authenticated completion were issued on private loopback.
 The 38 samples showed no throttle increment. Two fell inside the warmup. A 6.003-second gap during model loading exceeded the runner's 3.5-second retrospective coverage limit. That check normally runs after a complete arm and was identified separately during offline review of this partial run. Guard coverage is incomplete for that interval. The server exited with code zero, and key, port, process and lock cleanup were verified.
 
 **No measured responses or paired contrasts.** The warmup pressure failure ended the series without a retry. No rotated prompt was submitted. The fixed-order results above remain the only evidence for the three-prompt mode 2 versus 0 comparison.
+
+### Pressure eligibility across projection runs
+
+A clean final preflight did not guarantee a clean warmup. Across the four completed trace-off series, 12 of 16 launches passed their first window and all 16 passed their last. Nine warmups and 48 of 52 measured requests passed. Only seven launches passed on the first window, warmup and every measured request. No four-launch block cleared all three stages under that stricter retrospective rule.
+
+| Series | First preflight | Final preflight | Warmups | Measured requests | All stages on first attempt |
+|---|---:|---:|---:|---:|---:|
+| Repeated lighthouse 0220 | 4/4 | 4/4 | 3/4 | 14/16 | 2/4 |
+| Three prompts 0220 | 3/4 | 4/4 | 3/4 | 12/12 | 2/4 |
+| Pairing increment 1221 | 3/4 | 4/4 | 1/4 | 11/12 | 1/4 |
+| Inline only 0110 | 2/4 | 4/4 | 2/4 | 11/12 | 2/4 |
+| Stopped rotation, first launch only | 1/1 | 1/1 | 0/1 | None attempted | 0/1 |
+
+The approximate startup interval runs from the last prelaunch sample to the last sample before warmup, including model loading and preflight waits. All 16 historical intervals exceeded both thresholds. These sampled intervals overlap preflight and were never eligibility gates. The rotation audit lacks equivalent startup PSI counters. Its monitoring gap remains a separate limitation.
+
+For the completed series, five of 21 preflight windows failed before a later pass. Of seven failing warmups, three exceeded only memory and four exceeded both limits. Of four failing measured requests, one exceeded only memory, two only I/O and one both. The stopped rotation adds one memory-only warmup failure. These are system-wide stall observations and cannot identify a responsible operation.
+
+Reproduce the [aggregate and per-arm classifications](projection-pressure.json) with `python3 scripts/q4/projection_pressure.py ROOT`, where ROOT contains the original private night and rotation1 directories. Historical preflights use archived percentages. Requests and the rotation preflight use counter deltas divided by elapsed time, requiring memory below 1% and I/O below 2% before rounding. Counts are per request, not paired contrasts. The breakdown preserves the earlier studies' measured-row decisions and explains why their results cannot guarantee completion under the newer stop rule.

@@ -1,0 +1,386 @@
+{
+  "timed": {
+    "counts": {
+      "startup_envelope": {
+        "both": 4
+      },
+      "first_preflight": {
+        "pass": 4
+      },
+      "all_preflights": {
+        "pass": 4
+      },
+      "final_preflight": {
+        "pass": 4
+      },
+      "warmup": {
+        "memory": 1,
+        "pass": 3
+      },
+      "measured": {
+        "memory": 1,
+        "pass": 14,
+        "io": 1
+      }
+    },
+    "arms": [
+      {
+        "arm": "timedA1",
+        "mode": 0,
+        "startup": "both",
+        "gates": [
+          "pass"
+        ],
+        "warmup": "memory",
+        "measured": [
+          "memory",
+          "pass",
+          "pass",
+          "pass"
+        ]
+      },
+      {
+        "arm": "timedB1",
+        "mode": 2,
+        "startup": "both",
+        "gates": [
+          "pass"
+        ],
+        "warmup": "pass",
+        "measured": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ]
+      },
+      {
+        "arm": "timedB2",
+        "mode": 2,
+        "startup": "both",
+        "gates": [
+          "pass"
+        ],
+        "warmup": "pass",
+        "measured": [
+          "io",
+          "pass",
+          "pass",
+          "pass"
+        ]
+      },
+      {
+        "arm": "timedA2",
+        "mode": 0,
+        "startup": "both",
+        "gates": [
+          "pass"
+        ],
+        "warmup": "pass",
+        "measured": [
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ]
+      }
+    ],
+    "clean_launches": 2
+  },
+  "cross": {
+    "counts": {
+      "startup_envelope": {
+        "both": 4
+      },
+      "first_preflight": {
+        "pass": 3,
+        "both": 1
+      },
+      "all_preflights": {
+        "pass": 4,
+        "both": 1
+      },
+      "final_preflight": {
+        "pass": 4
+      },
+      "warmup": {
+        "pass": 3,
+        "both": 1
+      },
+      "measured": {
+        "pass": 12
+      }
+    },
+    "arms": [
+      {
+        "arm": "crossA1",
+        "mode": 0,
+        "startup": "both",
+        "gates": [
+          "pass"
+        ],
+        "warmup": "pass",
+        "measured": [
+          "pass",
+          "pass",
+          "pass"
+        ]
+      },
+      {
+        "arm": "crossB1",
+        "mode": 2,
+        "startup": "both",
+        "gates": [
+          "pass"
+        ],
+        "warmup": "both",
+        "measured": [
+          "pass",
+          "pass",
+          "pass"
+        ]
+      },
+      {
+        "arm": "crossB2",
+        "mode": 2,
+        "startup": "both",
+        "gates": [
+          "both",
+          "pass"
+        ],
+        "warmup": "pass",
+        "measured": [
+          "pass",
+          "pass",
+          "pass"
+        ]
+      },
+      {
+        "arm": "crossA2",
+        "mode": 0,
+        "startup": "both",
+        "gates": [
+          "pass"
+        ],
+        "warmup": "pass",
+        "measured": [
+          "pass",
+          "pass",
+          "pass"
+        ]
+      }
+    ],
+    "clean_launches": 2
+  },
+  "inc": {
+    "counts": {
+      "startup_envelope": {
+        "both": 4
+      },
+      "first_preflight": {
+        "memory": 1,
+        "pass": 3
+      },
+      "all_preflights": {
+        "memory": 2,
+        "pass": 4
+      },
+      "final_preflight": {
+        "pass": 4
+      },
+      "warmup": {
+        "memory": 1,
+        "both": 2,
+        "pass": 1
+      },
+      "measured": {
+        "pass": 11,
+        "both": 1
+      }
+    },
+    "arms": [
+      {
+        "arm": "incA1",
+        "mode": 1,
+        "startup": "both",
+        "gates": [
+          "memory",
+          "memory",
+          "pass"
+        ],
+        "warmup": "memory",
+        "measured": [
+          "pass",
+          "pass",
+          "pass"
+        ]
+      },
+      {
+        "arm": "incB1",
+        "mode": 2,
+        "startup": "both",
+        "gates": [
+          "pass"
+        ],
+        "warmup": "both",
+        "measured": [
+          "pass",
+          "both",
+          "pass"
+        ]
+      },
+      {
+        "arm": "incB2",
+        "mode": 2,
+        "startup": "both",
+        "gates": [
+          "pass"
+        ],
+        "warmup": "pass",
+        "measured": [
+          "pass",
+          "pass",
+          "pass"
+        ]
+      },
+      {
+        "arm": "incA2",
+        "mode": 1,
+        "startup": "both",
+        "gates": [
+          "pass"
+        ],
+        "warmup": "both",
+        "measured": [
+          "pass",
+          "pass",
+          "pass"
+        ]
+      }
+    ],
+    "clean_launches": 1
+  },
+  "slot": {
+    "counts": {
+      "startup_envelope": {
+        "both": 4
+      },
+      "first_preflight": {
+        "memory": 1,
+        "both": 1,
+        "pass": 2
+      },
+      "all_preflights": {
+        "memory": 1,
+        "pass": 4,
+        "both": 1
+      },
+      "final_preflight": {
+        "pass": 4
+      },
+      "warmup": {
+        "memory": 1,
+        "both": 1,
+        "pass": 2
+      },
+      "measured": {
+        "pass": 11,
+        "io": 1
+      }
+    },
+    "arms": [
+      {
+        "arm": "slotA1",
+        "mode": 0,
+        "startup": "both",
+        "gates": [
+          "memory",
+          "pass"
+        ],
+        "warmup": "memory",
+        "measured": [
+          "pass",
+          "io",
+          "pass"
+        ]
+      },
+      {
+        "arm": "slotB1",
+        "mode": 1,
+        "startup": "both",
+        "gates": [
+          "both",
+          "pass"
+        ],
+        "warmup": "both",
+        "measured": [
+          "pass",
+          "pass",
+          "pass"
+        ]
+      },
+      {
+        "arm": "slotB2",
+        "mode": 1,
+        "startup": "both",
+        "gates": [
+          "pass"
+        ],
+        "warmup": "pass",
+        "measured": [
+          "pass",
+          "pass",
+          "pass"
+        ]
+      },
+      {
+        "arm": "slotA2",
+        "mode": 0,
+        "startup": "both",
+        "gates": [
+          "pass"
+        ],
+        "warmup": "pass",
+        "measured": [
+          "pass",
+          "pass",
+          "pass"
+        ]
+      }
+    ],
+    "clean_launches": 2
+  },
+  "rotation": {
+    "counts": {
+      "startup_envelope": {
+        "unavailable": 1
+      },
+      "first_preflight": {
+        "pass": 1
+      },
+      "all_preflights": {
+        "pass": 1
+      },
+      "final_preflight": {
+        "pass": 1
+      },
+      "warmup": {
+        "memory": 1
+      },
+      "measured": {}
+    },
+    "arms": [
+      {
+        "arm": "r1_1",
+        "mode": 2,
+        "startup": "unavailable",
+        "gates": [
+          "pass"
+        ],
+        "warmup": "memory",
+        "measured": []
+      }
+    ],
+    "clean_launches": 0
+  }
+}
