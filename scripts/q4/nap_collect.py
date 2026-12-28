@@ -53,6 +53,7 @@ class Monitor:
             self.baseline = row["throttle"]
         require(row["throttle"] == self.baseline, "throttling")
         self.last = now
+        return row
 
     def start(self):
         self.poll()

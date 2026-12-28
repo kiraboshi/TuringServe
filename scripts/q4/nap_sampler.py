@@ -4,6 +4,7 @@ Inject read(phase, timeout_s) returning the named fields, deliver(row, timeout_s
 and abort(event). No hardware access, launch command or automatic retry.
 """
 from concurrent.futures import Future
+from copy import copy, deepcopy
 from threading import Thread
 import time
 
@@ -82,8 +83,7 @@ class Sampler:
         self.limit = self.cutoff
         require(type(row["free_mb"]) is int and row["free_mb"] >= 0
                 and all(number(row[k]) for k in ("cpu", "gpu")), "invalid sensor value")
-        self.row = dict(row, sampled_s=stamps)
-        return self.row
+        return dict(row, sampled_s=stamps)
 
     def poll(self):
         require(self.failure is None, "sampler stopped")
@@ -98,11 +98,15 @@ class Sampler:
                 if delay:
                     self.sleep(delay)
                     require(self.now() < self.cutoff, "late wake")
-            self.monitor.poll()
-            oldest = min(self.monitor.stamps.values())
-            self.phase("delivery", lambda budget: self.deliver(self.row, budget))
+            # Monitor.poll updates its stamps before the delivery is acknowledged.
+            # Keep the accepted monitor untouched until the complete poll succeeds.
+            candidate = copy(self.monitor)
+            row = candidate.poll()
+            oldest = min(candidate.stamps.values())
+            self.phase("delivery", lambda budget: self.deliver(deepcopy(row), budget))
+            self.monitor = candidate
             self.origin = oldest
-            return self.row
+            return deepcopy(row)
         except Exception as exc:
             try:
                 detected = self.now()
