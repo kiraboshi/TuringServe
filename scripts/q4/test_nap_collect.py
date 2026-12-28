@@ -12,6 +12,8 @@ class Collector(unittest.TestCase):
     def setUp(self):
         self.now = 100
         self.sent = 0
+        self.deadline = Mock()
+        self.frozen = False
         self.guard = Mock()
         stock = Path(__file__).resolve().parents[2]/"docs/evaluation/q4-hybrid/stock3.json"
         self.rows = json.loads(stock.read_text())["stream"][:4]
@@ -23,6 +25,7 @@ class Collector(unittest.TestCase):
         return self.now
 
     def request(self, payload):
+        self.deadline.assert_called_once()
         self.sent += 1
         self.assertEqual(payload["max_tokens"], 16 if self.sent == 1 else 384)
         return nullcontext(self.sent-1)
@@ -36,18 +39,23 @@ class Collector(unittest.TestCase):
     def run_arm(self):
         def stat(pid, ticks, origin, clock):
             return dict(begin_s=clock()-origin, end_s=clock()-origin, pid=pid,
-                        start_ticks=ticks, utime=self.sent, stime=0)
+                        start_ticks=ticks, utime=0 if self.frozen else self.sent, stime=0)
 
         with patch("nap_collect.os.sysconf", return_value=100), patch("nap_collect.cpu", stat), \
                 patch("nap_collect.parse_stream", self.parse):
             return collect(42, 99, self.guard, self.request, lambda: self.alloc, Mock(),
-                           clock=self.clock, wall=lambda: self.now+900, read=self.psi.copy,
+                           arm_deadline=self.deadline, clock=self.clock, wall=lambda: self.now+900, read=self.psi.copy,
                            sleep=lambda s: setattr(self, "now", self.now+s))
 
     def test_endpoints(self):
         arm = self.run_arm()
         self.assertEqual((arm["before"]["utime"], arm["after"]["utime"]), (1, 4))
         self.assertEqual(len(arm["rows"]), 4)
+
+    def test_empty_cpu(self):
+        self.frozen = True
+        with self.assertRaisesRegex(ValueError, "empty measured CPU"):
+            self.run_arm()
 
     def test_warmup_stop(self):
         self.rows[0]["text_sha256"] = "bad"
@@ -77,12 +85,20 @@ class Collector(unittest.TestCase):
 
     def test_monitor_limits(self):
         base = dict(cpu=70, gpu=60, throttle=1, slow=False, other=False, ac=True, free_mb=7100)
+        def sample(row):
+            return dict(row, sampled_s={k: self.clock() for k in row})
+
+        m = Monitor(lambda: dict(sample(base), sampled_s=dict(sample(base)["sampled_s"], gpu=0)),
+                    Mock(), 200, self.clock)
+        with self.assertRaisesRegex(ValueError, "stale sensor"):
+            m.poll()
         for key, value in dict(cpu=94, gpu=83, throttle=2, slow=True, other=True, ac=False).items():
-            m = Monitor(Mock(side_effect=[base, dict(base, **{key: value})]), Mock(), 200, self.clock)
+            rows = iter([base, dict(base, **{key: value})])
+            m = Monitor(lambda: sample(next(rows)), Mock(), 200, self.clock)
             m.poll()
             with self.subTest(key=key), self.assertRaises(ValueError):
                 m.poll()
-        m = Monitor(lambda: base, Mock(), 200, self.clock)
+        m = Monitor(lambda: sample(base), Mock(), 200, self.clock)
         m.poll()
         self.now += 1.01
         with self.assertRaises(ValueError):

@@ -38,6 +38,11 @@ class Monitor:
         now = self.clock()
         first = self.last is None
         require(now < self.deadline and now - (start if first else self.last) <= 1, "monitor gap")
+        stamps = row["sampled_s"]
+        for key in ("cpu", "gpu", "ac", "other", "slow", "throttle", "free_mb"):
+            require(number(stamps[key]) and start <= stamps[key] <= now
+                    and (first or stamps[key] - self.stamps[key] <= 1), "stale sensor")
+        self.stamps = dict(stamps)
         require(row["ac"] is True and row["other"] is False and row["slow"] is False,
                 "power, competing work or thermal slowdown")
         require(number(row["cpu"]) and 0 < row["cpu"] < (79 if first else 94)
@@ -74,7 +79,7 @@ class Monitor:
 
 
 def collect(pid, start_ticks, monitor, request, allocation, save, *,
-            clock=time.monotonic, wall=time.time, read=psi, sleep=time.sleep):
+            arm_deadline, clock=time.monotonic, wall=time.time, read=psi, sleep=time.sleep):
     """Call after verified readiness. request(payload) returns a context-managed SSE stream."""
     hz = os.sysconf("SC_CLK_TCK")
     require(hz == 100 and integer(pid) and pid and integer(start_ticks) and start_ticks, "identity or Hz")
@@ -90,6 +95,7 @@ def collect(pid, start_ticks, monitor, request, allocation, save, *,
     origin = clock()
     anchor = wall()
     require(clock()-origin <= 0.001, "clock pairing")
+    arm_deadline(origin + 120)
     previous = None
     rows = []
     last_wall = 0
@@ -132,5 +138,7 @@ def collect(pid, start_ticks, monitor, request, allocation, save, *,
             slots, pinned = allocation()
             require((slots, pinned) == (10920, 12656), "allocation")
     save("after", after)
+    require(after["utime"] + after["stime"] > before["utime"] + before["stime"],
+            "empty measured CPU interval")
     return dict(origin_s=origin, origin_wall=anchor, clk_tck=hz, before=before, after=after,
                 slots=slots, pinned_mib=pinned, rows=rows, preflight=pre)
