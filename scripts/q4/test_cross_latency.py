@@ -23,6 +23,7 @@ class Latency(unittest.TestCase):
                 row.update(position=i, start_s=i*20, end_s=i*20+10-mode/2, wall=100+j*100+i*20,
                            ttft_ms=500+mode, memory_some_us=0, io_some_us=0,
                            memory_full_us=0, io_full_us=0)
+                row["timings"]["prompt_ms"] = {"A1": 470, "B1": 467, "B2": 481, "A2": 474}[arm]
                 row["timings"]["predicted_ms"] = 8000 if i else 500
             (path/"results").write_text("\n".join(map(json.dumps, records)))
 
@@ -46,3 +47,23 @@ class Latency(unittest.TestCase):
             f.write("TURINGSERVE_Q4_IO=1\n")
         with self.assertRaises(ValueError):
             summarize(self.root)
+
+    def test_stock_minus_mode2_in_both_orders(self):
+        report = summarize(self.root)
+        self.assertEqual([r["order"] for r in report], ["AB"]*3 + ["BA"]*3)
+        for r in report:
+            saved = r["saved_ms"]
+            # A1-B1 and A2-B2 have opposite prompt signs despite equal TTFT deltas.
+            prompt, residual = (3, -5) if r["order"] == "AB" else (-7, 5)
+            self.assertEqual(saved["prompt_ms"], prompt)
+            self.assertEqual(saved["residual_ms"], residual)
+            self.assertEqual(saved["ttft_ms"], prompt + residual)
+
+    def test_invalid_prompt(self):
+        path = self.root/"crossB2/results"
+        rows = list(map(json.loads, path.read_text().splitlines()))
+        for bad in (None, True, 0, -1, float("nan"), 9001):
+            rows[1]["timings"]["prompt_ms"] = bad
+            path.write_text("\n".join(map(json.dumps, rows)))
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "invalid prompt timing"):
+                summarize(self.root)

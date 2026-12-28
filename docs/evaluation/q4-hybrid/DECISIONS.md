@@ -27,6 +27,8 @@ For rank 1, use the [session settings and rollback](README.md#session-only-repro
 
 Positive values mean less time with mode 2. AB subtracts B1 from A1 and BA subtracts B2 from A2. Client completion uses monotonic end minus start for each streamed request, excluding process startup and warmup. First text is part of that interval. The [server decode comparison](README.md#cross-prompt-replication-results) uses a different clock and denominator.
 
+The reader reports server prompt time and the unattributed residual (client time to first visible text minus server prompt time) under `saved_ms.prompt_ms` and `saved_ms.residual_ms`. Both use A minus B. Across six contrasts, mean first-text savings of 1.495 ms split arithmetically into 1.929 ms of prompt savings and −0.435 ms of residual savings, rounded independently. In the AB library comparison, first text arrived 2.716 ms later despite 1.654 ms less server prompt time. The 4.370 ms increase in the residual cannot identify a cause because the clocks cover different intervals.
+
 All 12 measured requests passed their pressure bands. **Neither adjacent launch pair qualifies under the stricter retrospective filter.** B1 exceeded both bands during warmup and B2 needed a second preflight. Keep the fixed-order results descriptive and the default unchanged. No short-response crossover or rotated-order conclusion follows.
 
 To reproduce with the private trace-off archive, run `python3 scripts/q4/cross_latency.py ROOT` where ROOT contains crossA1, crossB1, crossB2 and crossA2. The [reader](../../../scripts/q4/cross_latency.py) checks the fixed references, mode, timing and recorded pressure windows. It does not establish runtime provenance. No staging diagnostics enter this comparison.

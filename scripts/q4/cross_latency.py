@@ -5,7 +5,7 @@ from pathlib import Path
 
 from cross_project import ARMS, check
 from projection_pressure import classify, interval
-from review_decode_screen import load_jsonl
+from review_decode_screen import load_jsonl, number
 from review_io import require
 from rotated_project import NAMES, check_timing
 
@@ -42,13 +42,18 @@ def summarize(root):
             passed = interval(duration, row["memory_some_us"], row["io_some_us"]) == "pass"
             clean[arm] &= passed
             if i:
-                rows[arm].append(dict(ttft_ms=row["ttft_ms"], wall_ms=1000*duration,
+                prompt = row["timings"].get("prompt_ms")
+                require(number(prompt) and 0 < prompt <= 1000*duration + 0.001, "invalid prompt timing")
+                rows[arm].append(dict(ttft_ms=row["ttft_ms"], prompt_ms=prompt,
+                                      residual_ms=row["ttft_ms"]-prompt, wall_ms=1000*duration,
                                       decode_ms=decode, passed=passed))
+    # Savings are stock minus mode 2 even when mode 2 launched first.
     for order, a, b in (("AB", "A1", "B1"), ("BA", "A2", "B2")):
         for name, x, y in zip(NAMES, rows[a], rows[b]):
             report.append(dict(order=order, fixture=name, measured_pass=x["passed"] and y["passed"],
                                strict_pair_pass=clean[a] and clean[b],
-                               saved_ms={k: x[k]-y[k] for k in ("ttft_ms", "wall_ms", "decode_ms")},
+                               saved_ms={k: x[k]-y[k] for k in (
+                                   "ttft_ms", "prompt_ms", "residual_ms", "wall_ms", "decode_ms")},
                                wall_reduction_pct=100*(1-y["wall_ms"]/x["wall_ms"])))
     return report
 
