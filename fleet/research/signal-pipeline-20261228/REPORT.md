@@ -42,6 +42,13 @@ already differs on shard 1. Use the matching revision and verify both
 hashes for reproduction. Multiple revisions share the same pair, so the
 hashes alone cannot identify the original download revision.
 
+The archived local digest record from 11:38 UTC matches both full hashes
+in the benchmark manifest. The later cross-prompt launch checks verified
+that the shards were mapped and the backing inodes matched. They did
+not recompute the full shard hashes. Use the original digest record for
+historical identity and avoid inferring current file contents from the
+upstream repository head.
+
 ### What changed between shard revisions
 
 The installed first shard and the first shard at 4227bd6 both contain
