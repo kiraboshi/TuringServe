@@ -1,0 +1,26 @@
+# CUDA review for Qwen4 on sm_75, 28 December 2026
+
+Both proposals were open at review time. The coordinator checked each PR
+description and source diff against the revisions below after Fireworks
+triaged the upstream feed. Neither warrants GPU time at this revision.
+
+## 1. Watch the Turing configuration
+
+[llama.cpp PR 36068](https://github.com/ggml-org/llama.cpp/pull/36068)
+introduces per-architecture MMVQ configuration. The
+[Turing configuration](https://github.com/ggml-org/llama.cpp/blob/5abf8dfa80e87a0cb0bedab013e5266aea194937/ggml/src/ggml-cuda/mmvq-config-turing.cuh)
+includes Q2_K. The author intends to preserve existing behavior. Watch for
+parameter changes affecting the dispatched local kernel. Confirm dispatch
+on the hybrid path before comparing matched decode runs and output parity.
+Fireworks found earlier crawler mentions despite a miss in the discovery
+index. Treat this as previously seen.
+
+## 2. Skip the pipelined MoE kernel on this host
+
+[llama.cpp PR 34310](https://github.com/ggml-org/llama.cpp/pull/34310)
+adds a pipelined quantized MoE path. Its
+[compile guard](https://github.com/ggml-org/llama.cpp/blob/e6bc5a3e91d8ab03a43578d131a501c6d8b352dd/ggml/src/ggml-cuda/mmq.cuh)
+requires Blackwell or newer within the supported architecture range.
+The local sm_75 GPU cannot execute that kernel. Revisit only if a compatible
+implementation appears. Fireworks found no earlier match in the checked
+local indexes or reports. Coverage is incomplete.
