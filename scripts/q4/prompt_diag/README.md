@@ -39,3 +39,5 @@ ownership, log chronology, safety, telemetry, overhead and timing analysis
 require separate auditing. No causal inference from the predicted events.
 
 See [VALIDATION.md](VALIDATION.md) for offline evidence checks and their limits.
+
+See [COUNTERS.md](COUNTERS.md) for the separate optional counter contract.
