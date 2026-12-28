@@ -18,7 +18,7 @@ WITH qualified AS (
                    AND (t.record_key IS NULL OR t.record_key=o.record_key))
    AND (d.body ~* '(llama[.]cpp|qwen[- ]?4|turingserve|sm_?75|2070|expert cach|offload|speculative decoding|kv cach)'
         OR (d.body ~* '(^|[^a-z])moe([^a-z]|$)'
-            AND d.body ~* '(inference|model|expert|quant|gguf|vllm|sglang|offload|cache|memory|gpu|sparse|routing|precision|\mbits?\M|llama|qwen|deepseek|turingserve|sm_?75|2070)'))
+            AND d.body ~* '(inference|\mmodels?\M|expert|quant|gguf|vllm|sglang|offload|cache|memory|gpu|sparse|routing|precision|\mbits?\M|llama|qwen|deepseek|turingserve|sm_?75|2070)'))
    AND a.canonical_url ~ '^https://(github[.]com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(/pull/[0-9]+)?|arxiv[.]org/abs/[0-9]{4}[.][0-9]{4,5}(v[0-9]+)?)$'
 )
 SELECT url, max(relevance) AS topic_priority, count(DISTINCT post_uid) AS linked_posts,

@@ -7,7 +7,10 @@ fixture = """
 WITH examples(id, body) AS (VALUES
   (1,'Moe rabbit'), (2,'Moe habit'), (3,'MoE 4-bit'),
   (4,'MoE inference'), (5,'MoE routing'), (6,'Moe'), (7,'Qwen4'),
-  (8,'MoE GPU'), (9,'MoE quant'), (10,'MoE bits')),
+  (8,'MoE GPU'), (9,'MoE quant'), (10,'MoE bits'),
+  (11,'Moe won the cosplay modeling contest'), (12,'MoE models'),
+  (13,'MoE model'), (14,'MoE modeling for GPU inference'),
+  (15,'Moe remodeling project')),
 observations AS (
  SELECT id AS post_uid, id AS record_key, true AS current, true AS searchable,
         now() + interval '1 day' AS retention_deadline,
@@ -32,7 +35,8 @@ rows = subprocess.run(["psql", "-XwqAt", "-v", "ON_ERROR_STOP=1"],
 actual = [(url.split("item")[-1], priority, age)
           for url, priority, count, first, latest, age in (r.split("|") for r in rows)]
 expected = [("7", "3", "under_24h"), ("3", "1", "under_6h"), ("4", "1", "under_6h"),
-            ("5", "1", "under_6h"), ("10", "1", "under_24h")]
+            ("5", "1", "under_6h"), ("10", "1", "under_24h"),
+            ("12", "1", "under_24h"), ("13", "1", "under_24h"), ("14", "1", "under_24h")]
 if actual != expected:
     raise SystemExit(f"Unexpected review queue: {actual}")
 print("PASS: technical context, ambiguous MoE, expiry, tombstone, priority and live age")
