@@ -37,3 +37,5 @@ Repeated opener hashes are expected, so bind by arm and row index too.
 The check function compares normalized fixture fields only. Actual task
 ownership, log chronology, safety, telemetry, overhead and timing analysis
 require separate auditing. No causal inference from the predicted events.
+
+See [VALIDATION.md](VALIDATION.md) for offline evidence checks and their limits.
