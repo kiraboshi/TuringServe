@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from nap_screen import FIXED, score
+from nap_screen import FIXED, score, summarize_prefix
 
 
 class NapScreen(unittest.TestCase):
@@ -74,6 +74,19 @@ class NapScreen(unittest.TestCase):
             self.arms[1]["after"]["utime"] = 1200 + ticks
             self.assertEqual(self.evaluate(self.arms)["delta_100_minus_150"][0]["cpu_increase"],
                              ticks == 4)
+
+    def test_prefix_validation(self):
+        for n in range(1, 5):
+            self.assertEqual(len(summarize_prefix(self.arms[:n])), n)
+        pending = [dict(a, guards_ok=False) for a in self.arms]
+        self.assertEqual(len(summarize_prefix(pending, pending=True)), 4)
+        with self.assertRaises(ValueError):
+            self.evaluate(pending)
+        for bad in ([], self.arms*2, self.arms[:1]*2, self.arms[1:2]):
+            with self.assertRaises(ValueError):
+                summarize_prefix(bad)
+        with self.assertRaises(ValueError):
+            self.evaluate(self.arms[:2])
 
     def test_rejections(self):
         for path, value in [

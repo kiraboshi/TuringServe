@@ -23,6 +23,28 @@ def check_clock(wall, row, previous):
 def score(path):
     arms = load_jsonl(path)
     require(len(arms) == 4, "need complete ABBA")
+    results = summarize_prefix(arms)
+    contrasts = []
+    for i, j in ((1, 0), (2, 3)):
+        x, y = results[i], results[j]
+        delta = x["cpu_ticks"] - y["cpu_ticks"]
+        contrasts.append(dict(cpu_ticks=delta, cpu_increase=delta >= 4,
+                              decode_ms=x["decode_ms"]-y["decode_ms"],
+                              cpu_ms=x["cpu_ms"]-y["cpu_ms"],
+                              by_prompt_ms=[a-b for a,b in zip(x["by_prompt_ms"], y["by_prompt_ms"])]))
+    signs = [v for pair in contrasts for v in pair["by_prompt_ms"]]
+    verdict = "inconclusive"
+    if all(v < 0 for v in signs):
+        verdict = "all favor 100"
+    elif all(v > 0 for v in signs):
+        verdict = "all favor 150"
+    return dict(verdict=verdict, per_generated_token=results, delta_100_minus_150=contrasts,
+                cpu_tick_ms_per_token=10/1152, external_review_required=True)
+
+
+def summarize_prefix(arms, *, pending=False):
+    """Validate completed arms in order before advancing. No partial verdict."""
+    require(1 <= len(arms) <= 4, "invalid prefix length")
     seen, results = set(), []
     last_end = last_wall = 0
     offset = None
@@ -31,7 +53,7 @@ def score(path):
         expected["TURINGSERVE_EXPERT_CACHE_MB"] = "4500"
         require(arm["env"] == expected and arm["slots"] == 10920 and arm["pinned_mib"] == 12656,
                 "profile or allocation mismatch")
-        require(arm["guards_ok"] is True and arm["clk_tck"] == 100, "guard or clock mismatch")
+        require(arm["guards_ok"] is (not pending) and arm["clk_tck"] == 100, "guard or clock mismatch")
         pre = arm["preflight"]
         require(number(pre["seconds"]) and pre["seconds"] >= 5, "short preflight")
         pressure(pre, pre["seconds"])
@@ -73,22 +95,7 @@ def score(path):
         times = [entry["ms_per_token"] for entry in entries[1:]]
         results.append(dict(nap_us=nap, decode_ms=sum(times)/3, by_prompt_ms=times,
                             cpu_ticks=sum(ticks), cpu_ms=sum(ticks)*1000/arm["clk_tck"]/1152))
-    contrasts = []
-    for i, j in ((1, 0), (2, 3)):
-        x, y = results[i], results[j]
-        delta = x["cpu_ticks"] - y["cpu_ticks"]
-        contrasts.append(dict(cpu_ticks=delta, cpu_increase=delta >= 4,
-                              decode_ms=x["decode_ms"]-y["decode_ms"],
-                              cpu_ms=x["cpu_ms"]-y["cpu_ms"],
-                              by_prompt_ms=[a-b for a,b in zip(x["by_prompt_ms"], y["by_prompt_ms"])]))
-    signs = [v for pair in contrasts for v in pair["by_prompt_ms"]]
-    verdict = "inconclusive"
-    if all(v < 0 for v in signs):
-        verdict = "all favor 100"
-    elif all(v > 0 for v in signs):
-        verdict = "all favor 150"
-    return dict(verdict=verdict, per_generated_token=results, delta_100_minus_150=contrasts,
-                cpu_tick_ms_per_token=10/1152, external_review_required=True)
+    return results
 
 
 if __name__ == "__main__":
