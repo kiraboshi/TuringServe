@@ -75,6 +75,8 @@ The reviewer's job is to separate **measured**, **projected**, **self-reported**
 - Signal the owned process before waiting for workers. Verify exit, listener closure, GPU release and removal of temporary credentials even when telemetry has expired. Keep the resource reserved if release is uncertain. Confirmed release can free the resource while missing telemetry still invalidates the run.
 - Record what the rehearsal could establish. A CPU fixture cannot demonstrate loaded GPU polling cadence or actual VRAM recovery.
 
+For a worked example, use the [Qwen4 benchmark review checklist](https://github.com/kiraboshi/TuringServe/blob/8bfe183/docs/evaluation/q4-hybrid/benchmark-review.md). Its offline tests cover collection, loopback transport and scoring. Choose pressure and timing limits for the target workload before running a new comparison.
+
 ### Claims
 
 - Is each number labeled measured, projected, vendor-reported, self-reported, or independent?
