@@ -4884,6 +4884,12 @@ private:
                                     pos_min == pos_next - 1 &&
                                     llama_memory_seq_pos_max(llama_get_memory(ctx_tgt), slot.id) == pos_next - 1;
 
+                                if (exact_recr_tail) {
+                                    SLT_INF(slot, "r118 direct live=%d next=%d min=%d max=%d\n",
+                                            int(slot.prompt.n_tokens()), int(pos_next), int(pos_min),
+                                            int(llama_memory_seq_pos_max(llama_get_memory(ctx_tgt), slot.id)));
+                                }
+
                                 const bool need_ckpt_or_reset = server_swa_sink_needs_ckpt_or_reset(
                                     pos_min, pos_max_tgt, pos_next, n_swa, n_swa_sink);
                                 if (need_ckpt_or_reset && !exact_recr_tail) {
