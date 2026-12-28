@@ -253,3 +253,14 @@ direct and total bytes. The five prefill evaluations have a constant
 The [layer-zero gate](https://github.com/kiraboshi/TuringServe/blob/8caf5de/ggml/src/ggml-cuda/moe_cache.cuh#L566-L574)
 resets the byte counters for each evaluation. Keep prefill separate when
 comparing wait times. The counters cannot isolate storage latency.
+
+### Fusion diagnostic update · 15:10 UTC
+
+The [two new commits on #36126](https://github.com/ggml-org/llama.cpp/compare/57649fa949a5e27b8bc56ce5a9370b941a0b92f7...88ac59203ad7e3f66e29e56a7b7dc9d756d7b337)
+add group size to the quantized matrix-vector fusion label and move test
+context creation after fusion state selection because buffer reservations
+can depend on that state. Pin the revision for count comparisons and
+record allocation separately for each configuration. The temporary CI
+step records and checks a baseline in the same job. That checks repeatability
+within the job and cannot detect drift from a previous build on its own.
+Local Qwen4 pair counts still require separate instrumentation.
