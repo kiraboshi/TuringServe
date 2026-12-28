@@ -39,6 +39,8 @@
 #include <cfloat>
 #include <cinttypes>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <cmath>
 #include <functional>
@@ -1740,6 +1742,41 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
     GGML_ASSERT(!(output && tok_embd &&
             strcmp(output->name, tok_embd->name) == 0 &&
             output->type == GGML_TYPE_NVFP4));
+    // Host scopes only. Never force completion of asynchronous work for a timestamp.
+    struct startup_trace {
+        bool enabled;
+        const char * phase = nullptr;
+        int64_t start = 0;
+
+        void begin(const char * name) {
+            if (enabled) {
+                phase = name;
+                std::fprintf(stderr, "q4-startup scope=host phase=%s event=begin\n", phase);
+                start = ggml_time_us();
+            }
+        }
+
+        void finish(const char * status = "ok", size_t count = 0, size_t bytes = 0) {
+            if (phase) {
+                const int64_t elapsed = ggml_time_us() - start;
+                std::fprintf(stderr, "q4-startup scope=host phase=%s event=end status=%s host_us=%" PRId64
+                        " pinned_count=%zu pinned_bytes=%zu\n", phase, status, elapsed, count, bytes);
+                phase = nullptr;
+            }
+        }
+
+        void skip(const char * name) const {
+            if (enabled) {
+                std::fprintf(stderr, "q4-startup scope=host phase=%s event=skip\n", name);
+            }
+        }
+
+        ~startup_trace() { finish("failed"); }
+    };
+    const char * trace_env = std::getenv("TURINGSERVE_Q4_STARTUP_TRACE");
+    startup_trace trace{trace_env && std::strcmp(trace_env, "1") == 0};
+
+    trace.begin("index");
     // populate tensors_by_name
     for (auto & [_, ctx_ptr] : ml.ctx_map) {
         for (auto * cur = ggml_get_first_tensor(ctx_ptr.get()); cur != NULL; cur = ggml_get_next_tensor(ctx_ptr.get(), cur)) {
@@ -1747,9 +1784,13 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
         }
     }
 
+    trace.finish();
+
     // On early return these locks must be released before the loader drops its mappings.
     llama_mlocks mlock_mmaps;
+    trace.begin("init_mappings");
     ml.init_mappings(!demand_page_ple, use_mlock ? &mlock_mmaps : nullptr);
+    trace.finish();
     pimpl->mappings.reserve(ml.mappings.size());
 
     // create the backend buffers
@@ -1759,6 +1800,8 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
     // Ensure we have enough capacity for the maximum backend buffer we will potentially create
     const size_t n_max_backend_buffer = ml.ctx_map.size() * ml.files.size();
     pimpl->ctxs_bufs.reserve(n_max_backend_buffer);
+
+    trace.begin("buffer_setup");
 
     for (auto & [buft, ctx_ptr] : ml.ctx_map) {
         ggml_context * ctx = ctx_ptr.get();
@@ -1858,6 +1901,7 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
 
         ctx_buf_maps.emplace_back(ctx, buf_map);
     }
+    trace.finish();
 
     if (llama_supports_gpu_offload()) {
         // Recurrent passes share weights. Count the placements assigned above,
@@ -1878,15 +1922,21 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
     }
 
     if (ml.no_alloc) {
+        trace.skip("load_all_data");
+        trace.skip("pin");
         return true;
     }
 
+    trace.begin("load_all_data");
     // load tensor data
     for (auto & [ctx, buf_map] : ctx_buf_maps) {
         if (!ml.load_all_data(ctx, buf_map, use_mlock ? &mlock_mmaps : nullptr, params.progress_callback, params.progress_callback_user_data)) {
+            trace.finish("failed");
             return false;
         }
     }
+
+    trace.finish();
 
     // Validate shortlist token IDs after tensor data is loaded so corrupted/malicious GGUFs
     // cannot cause out-of-bounds GET_ROWS indexing into full-vocab Markov/selector tables.
@@ -1961,6 +2011,7 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
         }
     }
 
+    bool pin_scanned = false;
 #if defined(__linux__)
     // Pin only file-backed expert matrices. Keep the ordinary staging path
     // for unsupported drivers, partial budgets and failed registrations.
@@ -1981,6 +2032,9 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
             size_t used = 0;
             int failures = 0;
             pimpl->pinned.reserve(layers.size() * 3);
+            pin_scanned = true;
+            bool pin_failed = false;
+            trace.begin("pin");
             for (const auto & layer : layers) {
                 for (auto * t : {layer.ffn_gate_exps, layer.ffn_up_exps, layer.ffn_down_exps}) {
                     if (!pin || !pimpl->unpin || failures >= 4 || !t || !t->data) { continue; }
@@ -1995,16 +2049,22 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
                             failures = 0;
                         } else {
                             ++failures;
+                            pin_failed = true;
                         }
                         break;
                     }
                 }
             }
+            trace.finish(pin_failed ? (used ? "partial" : "failed") : (used ? "ok" : "skipped"),
+                         pimpl->pinned.size(), used);
             std::fprintf(stderr, "q4-pin: %zu tensors, %zu MiB registered, budget %zu MiB\n",
                     pimpl->pinned.size(), used / 1048576, budget / 1048576);
         }
     }
 #endif
+    if (!pin_scanned) {
+        trace.skip("pin");
+    }
 
     if (!hparams.vocab_only && !hparams.no_alloc && hparams.n_layer > 0 && hparams.n_embd > 0) {
         auto loaded = llama_residual_proj::from_params_or_env(
