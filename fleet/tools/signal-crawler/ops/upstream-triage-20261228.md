@@ -289,3 +289,14 @@ Local Qwen4 pair counts still require separate instrumentation.
   The proposed CI workflow checks a committed CUDA baseline recorded on
   a T4. This permits count regression checks across builds. Local paired
   projection dispatch still needs its own counters.
+
+### 18:31 UTC · single-token MoE on SYCL
+
+[PR 36050](https://github.com/ggml-org/llama.cpp/pull/36050)
+targets single-token expert matrix-vector operations. At
+[revision d6ecbf2](https://github.com/ggml-org/llama.cpp/blob/d6ecbf228152b1541dc8653a97d60641d409f504/ggml/src/ggml-sycl/moe-mv-esimd.cpp)
+all three changed files are under `ggml/src/ggml-sycl`. The proposed
+gate and up projection fusion with SwiGLU is relevant to decode, but the
+local SM75 server dispatches CUDA. This patch leaves that path unchanged.
+Skip a local run. Revisit if a CUDA implementation supports the installed
+expert types and the hybrid dispatch path.
