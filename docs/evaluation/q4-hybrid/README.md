@@ -102,6 +102,8 @@ The earlier 442-token restoration depended on the opener being uncached. A two-c
 
 ### Matched opener policy
 
+See the [offline replay breakdown](opener-replay.md) for server prefill, client latency, pressure exclusions and unrelated-question costs.
+
 The [30-request replication](opener1.jsonl) puts the same unrelated, uncached question before each sequence (index −1). This matches the immediately preceding request without restarting the process. Only the table opener's cache flag varies within a size. Both policies enable caching for the next three requests. The 48-row test reverses the order of policies. Use the same warmup and server as the length sweep.
 
     python3 scripts/q4/opener_screen.py --port 1248 opener.jsonl
