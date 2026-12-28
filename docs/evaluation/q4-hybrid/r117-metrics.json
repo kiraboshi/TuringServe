@@ -1,0 +1,174 @@
+{
+  "verdict": "hint faster in both orders",
+  "size": 80,
+  "arms": [
+    {
+      "hint": false,
+      "cpu_ticks": 1789,
+      "wall_s": {
+        "warmup": 1.0563945619942388,
+        "opener": 5.868338282001787,
+        "changed": 5.496955765003804,
+        "repeat": 5.46183778399427,
+        "append": 0.5827951389946975,
+        "unrelated": 0.7640261440101312
+      },
+      "ttft_ms": {
+        "warmup": 939.0247499977704,
+        "opener": 5730.421372994897,
+        "changed": 5402.03187300358,
+        "repeat": 5379.8850269959075,
+        "append": 515.2827379934024,
+        "unrelated": 701.9697760115378
+      },
+      "session_s": 17.409926969994558,
+      "secondary_three_s": 16.82713183099986,
+      "cache_n": {
+        "warmup": 0,
+        "opener": 0,
+        "changed": 13,
+        "repeat": 13,
+        "append": 926,
+        "unrelated": 0
+      },
+      "clk_tck": 100
+    },
+    {
+      "hint": true,
+      "cpu_ticks": 940,
+      "wall_s": {
+        "warmup": 1.0318420059920754,
+        "opener": 6.113251879010932,
+        "changed": 1.0487450299988268,
+        "repeat": 1.0959379550040467,
+        "append": 0.6585005999950226,
+        "unrelated": 0.785335461012437
+      },
+      "ttft_ms": {
+        "warmup": 914.283209000132,
+        "opener": 5974.311310012126,
+        "changed": 938.1672159943264,
+        "repeat": 1004.1822719940683,
+        "append": 589.2976169998292,
+        "unrelated": 723.7756460090168
+      },
+      "session_s": 8.916435464008828,
+      "secondary_three_s": 8.257934864013805,
+      "cache_n": {
+        "warmup": 0,
+        "opener": 0,
+        "changed": 794,
+        "repeat": 794,
+        "append": 926,
+        "unrelated": 0
+      },
+      "clk_tck": 100
+    },
+    {
+      "hint": true,
+      "cpu_ticks": 895,
+      "wall_s": {
+        "warmup": 1.0058660179929575,
+        "opener": 5.962136444999487,
+        "changed": 0.9560695390100591,
+        "repeat": 0.9466623319895007,
+        "append": 0.5950485369976377,
+        "unrelated": 0.7714826369920047
+      },
+      "ttft_ms": {
+        "warmup": 886.7165139963618,
+        "opener": 5823.724817004404,
+        "changed": 860.2164100011578,
+        "repeat": 860.2218469895888,
+        "append": 527.0633470063331,
+        "unrelated": 707.9548289912054
+      },
+      "session_s": 8.459916852996685,
+      "secondary_three_s": 7.864868315999047,
+      "cache_n": {
+        "warmup": 0,
+        "opener": 0,
+        "changed": 794,
+        "repeat": 794,
+        "append": 926,
+        "unrelated": 0
+      },
+      "clk_tck": 100
+    },
+    {
+      "hint": false,
+      "cpu_ticks": 1786,
+      "wall_s": {
+        "warmup": 1.030806794995442,
+        "opener": 5.833316720003495,
+        "changed": 5.472648913011653,
+        "repeat": 5.4527847610006575,
+        "append": 0.5876546740037156,
+        "unrelated": 0.7699357910023537
+      },
+      "ttft_ms": {
+        "warmup": 914.4427040009759,
+        "opener": 5696.216944008484,
+        "changed": 5375.240218010731,
+        "repeat": 5370.08321499161,
+        "append": 519.797468004981,
+        "unrelated": 707.9518160026055
+      },
+      "session_s": 17.34640506801952,
+      "secondary_three_s": 16.758750394015806,
+      "cache_n": {
+        "warmup": 0,
+        "opener": 0,
+        "changed": 13,
+        "repeat": 13,
+        "append": 926,
+        "unrelated": 0
+      },
+      "clk_tck": 100
+    }
+  ],
+  "hint_minus_default": [
+    {
+      "session_s": -8.49349150598573,
+      "ttft_ms": {
+        "warmup": -24.741540997638367,
+        "opener": 243.88993701722939,
+        "changed": -4463.864657009253,
+        "repeat": -4375.702755001839,
+        "append": 74.01487900642678,
+        "unrelated": 21.80586999747902
+      },
+      "wall_s": {
+        "warmup": -0.024552556002163328,
+        "opener": 0.24491359700914472,
+        "changed": -4.448210735004977,
+        "repeat": -4.365899828990223,
+        "append": 0.07570546100032516,
+        "unrelated": 0.02130931700230576
+      },
+      "secondary_three_s": -8.569196966986055,
+      "session_reduction_pct": 48.78533678299735
+    },
+    {
+      "session_s": -8.886488215022837,
+      "ttft_ms": {
+        "warmup": -27.726190004614182,
+        "opener": 127.50787299592048,
+        "changed": -4515.023808009573,
+        "repeat": -4509.861368002021,
+        "append": 7.265879001352005,
+        "unrelated": 0.003012988599948585
+      },
+      "wall_s": {
+        "warmup": -0.024940777002484538,
+        "opener": 0.12881972499599215,
+        "changed": -4.516579374001594,
+        "repeat": -4.506122429011157,
+        "append": 0.007393862993922085,
+        "unrelated": 0.0015468459896510467
+      },
+      "secondary_three_s": -8.893882078016759,
+      "session_reduction_pct": 51.229567049637836
+    }
+  ]
+}
