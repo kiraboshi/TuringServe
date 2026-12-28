@@ -1,0 +1,11 @@
+[Unit]
+Description=Build a private inference triage report from current social records
+After=signal-postgres.service
+Wants=signal-postgres.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/bin/bash %h/.local/share/signal-review/ops/refresh-review.sh
+TimeoutStartSec=90
+NoNewPrivileges=yes

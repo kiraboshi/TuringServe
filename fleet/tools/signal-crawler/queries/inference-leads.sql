@@ -5,7 +5,7 @@ WITH qualified AS (
              WHEN d.body ~* '(expert cach|offload|speculative decoding|kv cach)' THEN 2
              ELSE 1 END AS relevance
  FROM signal.observations o
- JOIN signal.documents d USING (record_key)
+ JOIN signal.live_documents d USING (record_key)
  JOIN signal.edges e ON e.src_id=o.record_key AND e.src_type='record'
    AND e.dst_type='artifact' AND e.edge_kind='LINKS_TO' AND e.valid_to IS NULL
  JOIN signal.artifacts a ON a.artifact_id=e.dst_id

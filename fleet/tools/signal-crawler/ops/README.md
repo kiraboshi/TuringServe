@@ -34,3 +34,28 @@ collectors first. Run `systemctl --user disable --now signal-postgres.service`,
 remove the installed unit and run `systemctl --user daemon-reload`. Keep
 the data directory intact and restore the prior supervisor before restarting
 collectors.
+
+## Unattended local review
+
+The ten-minute timer runs a read-only report independently of the chat bridge.
+It does not wake a model. Install from this directory after configuring the
+database. The local socket role must be able to switch to signal_ro.
+
+```sh
+install -Dm644 refresh-review.sh -t ~/.local/share/signal-review/ops
+install -Dm644 freshness.sql -t ~/.local/share/signal-review/ops
+install -Dm644 ../queries/inference-leads.sql -t ~/.local/share/signal-review/queries
+install -Dm644 signal-review.service signal-review.timer -t ~/.config/systemd/user
+systemctl --user daemon-reload
+systemctl --user enable --now signal-review.timer
+systemctl --user start signal-review.service
+head -25 "${XDG_STATE_HOME:-$HOME/.local/state}/signal-review/latest.txt"
+```
+
+The file contains aggregate health and public links. It is replaced atomically
+after successful SQL execution. Check its generation time, both source statuses
+and duplicate count before using it. If a query fails, the previous file stays
+in place. Never treat a stale snapshot as permission to use records. Recheck
+eligibility against the database before review. Stop refreshes with
+`systemctl --user disable --now signal-review.timer` and delete the local
+snapshot when retiring it.
