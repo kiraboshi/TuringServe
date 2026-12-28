@@ -27,6 +27,7 @@ class NapScreen(unittest.TestCase):
                           begin_s=10.95, end_s=10.96)
             after = dict(before, utime=1200+i, stime=200, begin_s=43.01, end_s=43.02)
             self.arms.append(dict(env=env, slots=10920, pinned_mib=12656, guards_ok=True,
+                                  launch_s=80+i*200, cleanup_s=150+i*200, origin_wall=1000+i*200,
                                   clk_tck=100, origin_s=100+i*200, before=before, after=after,
                                   preflight=dict(seconds=5, memory_some_us=0, io_some_us=0), rows=rows))
 
@@ -42,6 +43,37 @@ class NapScreen(unittest.TestCase):
         self.assertAlmostEqual(left["cpu_ms"], 10/1152)
         self.assertAlmostEqual(right["cpu_ms"], -10/1152)
         self.assertAlmostEqual(result["per_generated_token"][0]["cpu_ms"], 11000/1152)
+
+    def test_replay_and_deadlines(self):
+        for change in ("copy", "shift", "late", "equal", "wall"):
+            arms = copy.deepcopy(self.arms)
+            if change == "copy":
+                arms[2]["rows"] = arms[1]["rows"]
+            elif change == "shift":
+                for key in ("launch_s", "origin_s", "origin_wall", "cleanup_s"):
+                    arms[3][key] += 1000
+                for row in arms[3]["rows"]:
+                    row["wall"] += 1000
+            elif change == "late":
+                arms[0]["cleanup_s"] = 261
+            elif change == "equal":
+                arms[0]["before"]["end_s"] = 11
+            else:
+                arms[1]["rows"][2]["wall"] += 0.1
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.evaluate(arms)
+
+    def test_verdict_and_cpu_threshold(self):
+        self.assertEqual(self.evaluate(self.arms)["verdict"], "all favor 100")
+        for extra in (0, 1):
+            self.arms[1]["rows"][1]["timings"]["predicted_ms"] = 8150 + extra
+            result = self.evaluate(self.arms)
+            self.assertLess(result["delta_100_minus_150"][0]["decode_ms"], 0)
+            self.assertEqual(result["verdict"], "inconclusive")
+        for ticks in (3, 4):
+            self.arms[1]["after"]["utime"] = 1200 + ticks
+            self.assertEqual(self.evaluate(self.arms)["delta_100_minus_150"][0]["cpu_increase"],
+                             ticks == 4)
 
     def test_rejections(self):
         for path, value in [

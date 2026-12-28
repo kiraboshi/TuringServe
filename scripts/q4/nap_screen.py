@@ -13,11 +13,19 @@ def integer(x):
     return type(x) is int and x >= 0
 
 
+def check_clock(wall, row, previous):
+    start = row["wall"]
+    require(number(start) and start > previous
+            and abs(start - wall - row["start_s"]) <= 0.01, "wall chronology or clock drift")
+    return start + row["end_s"] - row["start_s"]
+
+
 def score(path):
     arms = load_jsonl(path)
     require(len(arms) == 4, "need complete ABBA")
     seen, results = set(), []
-    last_end = 0
+    last_end = last_wall = 0
+    offset = None
     for nap, arm in zip(ORDER, arms):
         expected = {"TURINGSERVE_Q4_"+k: str(v) for k, v in dict(FIXED, NAP_US=nap).items()}
         expected["TURINGSERVE_EXPERT_CACHE_MB"] = "4500"
@@ -30,9 +38,18 @@ def score(path):
         rows = arm["rows"]
         require(len(rows) == 4, "incomplete launch")
         origin = arm["origin_s"]
-        require(number(origin) and origin >= last_end + pre["seconds"], "launch order")
+        begin, end, wall = arm["launch_s"], arm["cleanup_s"], arm["origin_wall"]
+        require(all(number(x) for x in (origin, begin, end, wall))
+                and last_end < begin <= origin - pre["seconds"] < origin < end
+                and end - begin <= 180, "launch order or duration")
+        if offset is None:
+            offset = wall - origin
+        require(end - arms[0]["launch_s"] <= 720 and abs(wall-origin-offset) <= 0.05,
+                "series duration or clock drift")
         entries = [validate(rows[i], i, fixture, rows[i-1]["end_s"] if i else 0)
                    for i, fixture in enumerate((0, 0, 1, 2))]
+        for row in rows:
+            last_wall = check_clock(wall, row, last_wall)
         a, b = arm["before"], arm["after"]
         for sample in (a, b):
             require(all(integer(sample[k]) for k in ("pid", "start_ticks", "utime", "stime"))
@@ -42,24 +59,33 @@ def score(path):
         identity = a["pid"], a["start_ticks"]
         require(identity == (b["pid"], b["start_ticks"]) and identity not in seen, "process identity")
         seen.add(identity)
-        require(rows[0]["end_s"] <= a["begin_s"] and a["end_s"] <= rows[1]["start_s"]
-                and rows[-1]["end_s"] <= b["begin_s"]
+        require(rows[0]["end_s"] < a["begin_s"] and a["end_s"] < rows[1]["start_s"]
+                and rows[-1]["end_s"] < b["begin_s"]
                 and b["end_s"] - rows[-1]["end_s"] <= 0.1
                 and rows[1]["start_s"] - a["begin_s"] <= 0.1
                 and b["end_s"] <= 120, "CPU coverage or deadline")
-        last_end = origin + b["end_s"]
+        require(origin + b["end_s"] < end, "cleanup order")
+        last_end = end
         ticks = [b[k] - a[k] for k in ("utime", "stime")]
         require(min(ticks) >= 0 and sum(ticks) > 0, "counter regression or empty CPU interval")
         times = [entry["ms_per_token"] for entry in entries[1:]]
         results.append(dict(nap_us=nap, decode_ms=sum(times)/3, by_prompt_ms=times,
-                            cpu_ms=sum(ticks)*1000/arm["clk_tck"]/1152))
+                            cpu_ticks=sum(ticks), cpu_ms=sum(ticks)*1000/arm["clk_tck"]/1152))
     contrasts = []
     for i, j in ((1, 0), (2, 3)):
         x, y = results[i], results[j]
-        contrasts.append(dict(decode_ms=x["decode_ms"]-y["decode_ms"],
+        delta = x["cpu_ticks"] - y["cpu_ticks"]
+        contrasts.append(dict(cpu_ticks=delta, cpu_increase=delta >= 4,
+                              decode_ms=x["decode_ms"]-y["decode_ms"],
                               cpu_ms=x["cpu_ms"]-y["cpu_ms"],
                               by_prompt_ms=[a-b for a,b in zip(x["by_prompt_ms"], y["by_prompt_ms"])]))
-    return dict(per_generated_token=results, delta_100_minus_150=contrasts,
+    signs = [v for pair in contrasts for v in pair["by_prompt_ms"]]
+    verdict = "inconclusive"
+    if all(v < 0 for v in signs):
+        verdict = "all favor 100"
+    elif all(v > 0 for v in signs):
+        verdict = "all favor 150"
+    return dict(verdict=verdict, per_generated_token=results, delta_100_minus_150=contrasts,
                 cpu_tick_ms_per_token=10/1152, external_review_required=True)
 
 
