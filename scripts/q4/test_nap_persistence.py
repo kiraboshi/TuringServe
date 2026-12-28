@@ -234,3 +234,81 @@ class PartialIPC(unittest.TestCase):
                         receive_receipt(a, now()+1)
                 else:
                     self.assertEqual(receive_receipt(a, now()+1), b"ok")
+
+
+def send_request(channel, frame, deadline):
+    import select
+    channel.setblocking(False)
+    pending = memoryview(frame)
+    while pending:
+        remaining = deadline - now()
+        if remaining <= 0 or not select.select([], [channel], [], remaining)[1]:
+            raise TimeoutError("request deadline")
+        try:
+            sent = channel.send(pending)
+        except BlockingIOError:
+            continue
+        if not sent:
+            raise EOFError("request disconnected")
+        pending = pending[sent:]
+    if now() >= deadline:
+        raise TimeoutError("late request")
+
+
+class Backpressure(unittest.TestCase):
+    def test_unread_and_partial_drain(self):
+        import socket
+        import threading
+        payload = bytes(range(256))*4096
+        frame = len(payload).to_bytes(4, "big")+payload
+        for drain in (False, True):
+            with self.subTest(drain=drain):
+                a, b = socket.socketpair()
+                with a, b:
+                    a.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4096)
+                    b.settimeout(1)
+                    prefix = bytearray()
+
+                    def consume_once():
+                        time.sleep(.15)
+                        prefix.extend(b.recv(65536))
+
+                    worker = threading.Thread(target=consume_once)
+                    start = now()
+                    deadline = start+.30
+                    if drain:
+                        worker.start()
+                    try:
+                        with self.assertRaisesRegex(TimeoutError, "request deadline"):
+                            send_request(a, frame, deadline)
+                        end = now()
+                    finally:
+                        if drain:
+                            worker.join(2)
+                            self.assertFalse(worker.is_alive())
+                            self.assertTrue(prefix)
+                    self.assertGreaterEqual(end, deadline)
+                    self.assertLess(end, deadline+.10)
+                    a.shutdown(socket.SHUT_WR)
+                    rest = b.recv(65536)
+                    self.assertTrue(rest)
+                    self.assertEqual(b.recv(1), b"")
+                    received = prefix+rest
+                    self.assertLess(len(received), len(frame))
+                    self.assertEqual(received, frame[:len(received)])
+
+    def test_shared_round_trip_budget(self):
+        import socket
+        a, b = socket.socketpair()
+        with a, b:
+            deadline = now()+.2
+            frame = b"\x00\x00\x00\x02ok"
+            send_request(a, frame, deadline)
+            self.assertEqual(receive_receipt(b, deadline), b"ok")
+            with self.assertRaises(TimeoutError):
+                receive_receipt(a, deadline)
+            with self.assertRaises(TimeoutError):
+                send_request(a, frame, deadline)
+            b.setblocking(False)
+            with self.assertRaises(BlockingIOError):
+                b.recv(1)
