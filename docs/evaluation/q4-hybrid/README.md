@@ -1,6 +1,6 @@
 # Qwen4 on an 8 GiB RTX 2070 Super Max-Q
 
-See the [workload decisions and proposed follow-up](DECISIONS.md) for a ranked summary.
+See the [workload decisions and proposed follow-up](DECISIONS.md) for a ranked summary. The [prefill handoff](prefill-handoff.md) links the offline example, evidence, diagnostic build and tests.
 
 ## Blocking CUDA waits
 
