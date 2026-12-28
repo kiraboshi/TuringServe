@@ -404,3 +404,10 @@ This decode graph cannot establish the prefill layout. Before considering
 a backport, check a multi-row prefill graph for eligible producer and
 consumer pairs. The proposal targets dense operations and provides no
 direct evidence of faster routed expert computation on this machine.
+
+The available layout dump has one 5,282-node graph. The capture filter
+selected a single-token gated delta network and deduplicated by node
+name and graph size. A wide internal matrix alone cannot establish
+multi-token prefill. A future capture should tag the actual microbatch,
+request phase and graph split, retain source types, strides and view
+relationships, and record dense MMQ dispatch for more than eight rows.

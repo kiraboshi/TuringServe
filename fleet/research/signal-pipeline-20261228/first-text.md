@@ -104,3 +104,15 @@ The [optional startup trace](https://github.com/kiraboshi/TuringServe/blob/0f1e7
 records five host intervals when `TURINGSERVE_Q4_STARTUP_TRACE=1`.
 Keep it disabled for throughput comparisons. The archived launches predate
 the trace, so the table above cannot attribute the gap to any single phase.
+
+### Checking aggregate pin coverage
+
+For the [40-layer active set](../../tools/signal-crawler/ops/upstream-triage-20261228.md#1839-utc--expert-formats-and-cuda-graph-replay),
+the expected total is 80 × 98 + 24 × 110 + 16 × 136 = 12,656 MiB.
+Compare both 120 registrations and 13,270,777,856 bytes with the trace.
+A successful pin phase can still omit tensors when the budget runs out.
+
+Of 48 archived launch logs, 47 report 120 tensors and 12,656 MiB under a
+12,900 MiB budget. One lacks a summary. None contains the new startup
+records. The legacy summaries report whole MiB and cannot verify exact
+byte counts or individual tensor identities.
