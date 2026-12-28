@@ -32,3 +32,32 @@ performance claims remain unverified on this machine. The scheduled social
 queue and [upstream PR review](../../tools/signal-crawler/ops/upstream-triage-20261228.md)
 operate separately from this snapshot. No automated promotion or model
 selection follows from these rankings.
+
+## GSQ-RCO compatibility check
+
+The [Q2_K_XL allocation manifest](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/blob/5b8788d17dd22efd7ba0b78c05ac2d02ce35a121/tensor-allocation/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL.rco-allocation.txt)
+lists the following routed expert projections for blocks 0 through 39.
+The three Q4_K projections in block 40 are outside this text baseline.
+
+| Tensor type | Projections |
+|---|---:|
+| IQ3_S | 44 |
+| IQ2_S | 28 |
+| IQ2_XXS | 21 |
+| IQ2_XS | 19 |
+| IQ3_XXS | 5 |
+| IQ1_S | 3 |
+
+The package name alone would give a misleading dispatch prediction.
+None of these 120 projections uses Q2_K. The optional
+[project_shape path](../../../ggml/src/ggml-cuda/moe_cache.cuh#L413-L424)
+accepts only IQ3_XXS, IQ3_S and IQ4_XS subject to shape constraints.
+At least 71 projections fall outside that type filter. The baseline uses
+project mode 0, so this finding alone does not establish loader failure.
+Check generic CUDA dispatch and expert slot strides for all six types.
+
+The [model card](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/blob/5b8788d17dd22efd7ba0b78c05ac2d02ce35a121/README.md)
+lists a separate n-gram table. The local [split loader](../../../src/llama-model-loader.cpp#L615-L665)
+checks split naming and indices. The [Qwen4 model](../../../src/models/qwen4exp.cpp#L75-L87)
+reads PLE metadata. Confirm table pairing, tensor layout and available
+memory before a load test. This review used metadata only.
