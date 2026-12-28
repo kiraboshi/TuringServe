@@ -122,3 +122,21 @@ The first 150 µs arm stopped during model loading, before authenticated readine
 The initial one-second wait for process exit timed out. The credential was removed and the lease stayed reserved. Subsequent independent checks twice found no server process, no listener on the test port, no GPU compute process and 7790 MiB free. The lease was then cleared. Recovery did not restore continuous coverage.
 
 Zero POSTs were dispatched. The three remaining arms were skipped, with no retry or partial score. No comparison of sleep durations or CPU costs is available for this profile. Keep the current setting unchanged. Before any future series, isolate per-sensor latency during loading and verify bounded cleanup independently while retaining the same guard limits.
+
+### Offline sampler delay review
+
+The last completed poll spent **224.88 ms in the GPU telemetry query phase**, up from a 58.63 ms median over the preceding 42 polls. The supervisor received that poll with **249.93 ms already elapsed** on its oldest reading. The one-second watchdog uses the observation time, so only 750.07 ms remained. The [monitor](../../../scripts/q4/nap_collect.py) waits 400 ms after a poll before polling again. That left at most about 350 ms for the next poll, including scheduling, lease checks, two sequential GPU queries and delivery. Each query had its own 350 ms subprocess timeout. Those individual timeouts cannot guarantee the overall deadline.
+
+| Elapsed interval (ms) | Earlier median | Earlier maximum | Final completed poll |
+|---|---:|---:|---:|
+| AC read start to GPU query start | 1.82 | 5.45 | 1.97 |
+| GPU query start to compute-list query start | 58.63 | 99.82 | 224.88 |
+| Compute-list query start to record timestamp | 22.82 | 76.49 | 22.86 |
+| Record timestamp to supervisor receipt | 0.22 | 1.37 | 0.22 |
+| Oldest observation to supervisor receipt | 85.18 | 132.70 | 249.93 |
+
+The table pairs each of 43 complete sensor rows with its corresponding supervisor receipt in order. Each interval uses monotonic timestamps. The query phases include process creation, scheduling and parsing. The record timestamp precedes the private file write. Across 42 transitions the largest gap from a record timestamp to the next AC read start was 401.47 ms. The completed evidence therefore locates the largest final increase in the first GPU query phase. It cannot identify what blocked the next poll. No subsequent phase start or timeout was recorded. The 1,004.62 ms signal age includes watchdog detection latency.
+
+**Next engineering step.** Preserve the one-second cutoff. Log phase starts and ends independently of completed rows, schedule from the oldest observation and cap each blocking call by the remaining shared budget. Exercise a slow first query followed by a stalled second query in a CPU fixture before considering another live series. Keep termination and later resource recovery as separate events.
+
+**Recovery evidence.** The original supervisor log ends at worker join. A separate redacted observation at 18:22:53 UTC on 2026-12-28 confirmed no server process, listener, GPU compute process, credential or lease, with 7790 MiB free. This later snapshot cannot establish the precise exit time or fill the telemetry gap.
