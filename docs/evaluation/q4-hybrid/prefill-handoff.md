@@ -30,8 +30,23 @@ pair=$(mktemp -d "${TMPDIR:?set TMPDIR outside the checkout}/q4-pair.XXXXXXXX")
 pair=$(cd "$pair" && pwd -P)
 printf 'Private pair directory %s\n' "$pair"
 export CUDA_VISIBLE_DEVICES=""
+cat > "$pair/paths.cmake" <<'CMAKE'
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+  function(q4_local_paths)
+    get_filename_component(cuda_dir "${CUDA_CUDART}" DIRECTORY)
+    if(NOT EXISTS "${CUDA_CUDART}" OR cuda_dir MATCHES "/stubs$")
+      message(FATAL_ERROR "Expected a real CUDA runtime library")
+    endif()
+    set_property(TARGET ggml-cuda APPEND PROPERTY INSTALL_RPATH "${cuda_dir}")
+  endfunction()
+  cmake_language(DEFER CALL q4_local_paths)
+endif()
+CMAKE
 for mode in OFF ON; do
   cmake -S "$src" -B "$pair/$mode" -G Ninja \
+    -DCMAKE_PROJECT_INCLUDE="$pair/paths.cmake" -DCMAKE_SKIP_INSTALL_RULES=ON \
+    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON '-DCMAKE_INSTALL_RPATH=$ORIGIN' \
+    -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
     -DCMAKE_CUDA_ARCHITECTURES=75 -DBUILD_SHARED_LIBS=ON \
     -DGGML_BACKEND_DL=OFF -DGGML_CUDA=ON -DGGML_CUDA_GRAPHS=ON \
@@ -56,7 +71,15 @@ The [checker](../../../scripts/q4/stage_manifest.py) records the Git revision, c
 
 * **Paths.** Each file lists ordered RPATH or RUNPATH components. The checker recognizes the local bin directory including `$ORIGIN` and external library directories derived from existing CMake FILEPATH entries for CUDA_CUDART, CUDA_cudart_LIBRARY, CUDA_cublas_LIBRARY and CUDA_cublasLt_LIBRARY. Check that both arms point to the intended toolkit. A driver stub is for linking only. Investigate foreign, relative or unrecognized paths and correct the build configuration before retrying in fresh directories.
 * **Warnings.** Empty components can search the working directory. Schema 2 reports their zero-based positions even when verification succeeds. The donor registry and backend each had a trailing empty entry. Hold live use until the search paths are reviewed and corrected. Check the final artifacts again after any change.
-* **Limits.** The two recorded diagnostic caches matched the recipe and all 420 compile commands agreed after normalizing build paths and the trace define. Those directories held only one compiled CUDA object each. Static checks cannot certify compiler provenance, runtime loader selection, trace emission, pressure eligibility or performance. The [capture protocol](staging-capture.md) still applies separately.
+* **Limits.** Two scratch configurations generated the recipe’s server plans and all 420 compile commands agreed after normalizing build paths and the trace define. Neither scratch plan was built. Static checks cannot certify compiler provenance, runtime loader selection, trace emission, pressure eligibility or performance. The [capture protocol](staging-capture.md) still applies separately.
+
+### Why override the build search path?
+
+The original generated install scripts recorded an OLD_RPATH ending in a colon and an empty NEW_RPATH for the registry and CUDA backend. The trailing separator was already present in the generated link arguments. It is consistent with CMake reserving room for install-time path rewriting. Enabling CMAKE_BUILD_RPATH_USE_ORIGIN and skipping install rules together still left six trailing separators in the eight server-chain outputs.
+
+For these disposable builds, the recipe uses the install path at link time and disables installation rules. CMake 3.31.6 warned that install rules had been specified and skipped, as intended. The single quotes preserve literal `$ORIGIN`. The deferred hook runs after target creation and appends the directory of the configured CUDA runtime only to ggml-cuda. Keep the private bin directory free of unrelated libraries. Never use these settings to package or install a server.
+
+**Offline validation.** Both trace plans yielded seven origin-only paths and one origin followed by the toolkit library directory. For each plan, passing each of the eight generated path arguments to a minimal scratch shared-library link produced the expected GNU readelf RUNPATH with no empty fields or driver stub paths. Schema 2 classified those fields as local or toolkit. These probes tested linker arguments only. No TuringServe targets were built and no probe libraries were loaded. Inspect the final pair before relying on these results.
 
 ## Offline tests
 
