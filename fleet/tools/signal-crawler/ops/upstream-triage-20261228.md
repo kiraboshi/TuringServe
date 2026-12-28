@@ -167,3 +167,23 @@ No isolated kernel timing was available in the reviewed graph profile.
 Whole-graph averages cannot establish the kernel's bandwidth limit.
 Inspect compiled loads and register use before deciding whether a
 vectorized variant warrants a separate benchmark.
+
+### Offline check of the SM75 build
+
+Fireworks identified compressed device code. Independent extraction from
+the existing CUDA build and isolated route-test build gave byte-identical
+PTX and cubin payloads for gated_delta_net.cu.o. Bound each Zstandard frame
+with ZSTD_findFrameCompressedSize before decompression to exclude padding
+and the next entry.
+
+| Payload | Bytes | SHA-256 |
+|---|---:|---|
+| PTX 8.7 sm_75 | 391129 | e6bc6334f99350e101b91364078bb1a0c53fd7be7a17db7ff7ab4a250524aa1f |
+| ELF cubin | 178936 | 975a10ea2ac8b9b45cad0b7b308377a8e312d7780f0ecb7ebc152d7ac95fcf14 |
+
+The width-128 entry with both boolean template arguments false contains
+30 static ld.global.f32 and six st.global.f32 instructions, with no
+ld.global.v2/v4 or st.global.v2/v4. Four loads share base %rd92 at byte
+offsets 0, 128, 256 and 384. This establishes scalar access in the PTX.
+Final machine instructions, runtime dispatch, memory transactions and
+kernel duration remain unverified. No speed estimate follows from these counts.
