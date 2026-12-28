@@ -128,3 +128,15 @@ For the matched opener run use the separate verifier below. It checks the warmup
 
     python3 scripts/q4/verify_opener_log.py --selftest
     python3 scripts/q4/verify_opener_log.py --log "$OPENER1_LOG" --evidence docs/evaluation/q4-hybrid/opener1.jsonl
+
+### Reversed opener order
+
+[Reverse run evidence](opener2.jsonl) uses the same six resets and reverses the order of the two opener policies at every size. To repeat it, add `--reverse` to opener_screen.py, score_openers.py and verify_opener_log.py and use fresh paths for the output and log. The recorded run used a copy of the original client with only the order condition inverted.
+
+| Rows | Changed item TTFT off / on (ms) | Repeat TTFT off / on (ms) |
+|---|---:|---:|
+| 16 | 812 / 1481 | 892 / 1521 |
+| 48 | 906 / 3547 | 847 / 3635 |
+| 80 | 895 / 5808 | 875 / 5582 |
+
+All 30 answers passed again. Both orders restored 90, 442 and 794 tokens respectively after an uncached opener, versus 13 after an enabled opener. All 12 changed-item and exact-repeat requests in the reverse run were within the pressure bands. Five other requests exceeded at least one band, including three resets, the 16-row uncached opener and one unrelated question. These results support the policy for repeated lookups in this fixture. The unrelated control continued to favor always-on reuse.

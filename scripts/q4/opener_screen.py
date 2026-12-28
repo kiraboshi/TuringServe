@@ -8,7 +8,7 @@ from length_screen import cases
 from prefix_screen import boundary, pressure_delta, query
 
 
-def run(port, output):
+def run(port, output, reverse=False):
     with urlopen(f"http://127.0.0.1:{port}/slots", timeout=5) as response:
         slots = json.load(response)
         if len(slots) != 1 or slots[0]["is_processing"]:
@@ -16,7 +16,7 @@ def run(port, output):
     origin = boundary()[0]
     for size in (16, 48, 80):
         fixture = list(cases(size))
-        for enabled in ((True, False) if size == 48 else (False, True)):
+        for enabled in ((True, False) if (size == 48) != reverse else (False, True)):
             for i in (-1, 0, 1, 2, 3):
                 prompt, answer = fixture[i]
                 start = boundary()
@@ -35,6 +35,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--port", type=int, required=True)
+    parser.add_argument("--reverse", action="store_true")
     args = parser.parse_args()
     with args.output.open("x") as stream:
-        run(args.port, stream)
+        run(args.port, stream, args.reverse)

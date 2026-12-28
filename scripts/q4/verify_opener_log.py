@@ -34,21 +34,21 @@ def opener_order(size):
     return (True, False) if size == 48 else (False, True)
 
 
-def expected_sequence():
+def expected_sequence(reverse=False):
     """The 30 (size, opener, index) tuples in expected row order."""
     out = []
     for size in SIZES:
         for enabled in opener_order(size):
             for idx in SEQ_INDICES:
-                out.append((size, enabled, idx))
+                out.append((size, enabled != reverse, idx))
     return out
 
 
-def verify(log_path, evidence_rows):
+def verify(log_path, evidence_rows, reverse=False):
     report = verify_tasks(log_path, evidence_rows, expected_tasks=EXPECTED_ROWS)
     issues = report["issues"]
     resets = 0
-    for i, (row, expected) in enumerate(zip(evidence_rows, expected_sequence()), 1):
+    for i, (row, expected) in enumerate(zip(evidence_rows, expected_sequence(reverse)), 1):
         size, enabled, index = expected
         actual = (row.get("size"), row.get("opener"), row.get("index"))
         if tuple(map(type, actual)) != (int, bool, int) or actual != expected:
@@ -175,6 +175,7 @@ def main():
     ap.add_argument("--log")
     ap.add_argument("--evidence")
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--reverse", action="store_true")
     args = ap.parse_args()
     if args.selftest:
         return _selftest()
@@ -183,7 +184,7 @@ def main():
     try:
         with open(args.evidence) as stream:
             ev = [json.loads(line) for line in stream if line.strip()]
-        res = verify(args.log, ev)
+        res = verify(args.log, ev, args.reverse)
     except (FailClosed, ValueError, OSError) as exc:
         print(f"FAIL-CLOSED: {exc}", file=sys.stderr)
         return 2
