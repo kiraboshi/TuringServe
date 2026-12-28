@@ -21,6 +21,12 @@ The output is a **run packet** that a reviewer can inspect without rerunning the
 
 **Trace (when enabled):** expected vs actual consumed positions and layers, route digest, trace-on/off arm, separate route and engram records, and the scope of any `disk_delta` counter.
 
+**Startup timing and pin coverage**
+
+For Qwen4, capture one serial startup per log. Check the five host intervals (index, mapping initialization, buffer setup, data loading and pinning) separately from registration totals. A complete trace establishes host timing only. Keep failed or partial durations diagnostic and leave missing counters unknown. An explicit zero is a measurement.
+
+Select the manifest from verified shard hashes. With `startup_trace.py --pin-manifest qwen4-f24fad17`, report aggregate coverage only when the pin phase is `ok` and `pin_check.status` is `aggregate_match` (120 registrations and 13,270,777,856 bytes for the 40-layer trunk). Five successful intervals with 119 registrations and 13,168,017,408 bytes still give `complete=true` and `short`. The 98 MiB deficit alone cannot identify a tensor or explain the cause. Even exact totals leave tensor identities unverified.
+
 **Experiment:** prompt, seed, max tokens, warmup, repeats, token IDs, `hash_input_kind`, `stop_reason`, `generated_count`, `cached_prompt_count`, `reset_policy`, NLL, per-step timings, quality results, raw stdout/stderr. Visible text alone is not token parity.
 
 **Context:** who ran it, when, on which host, under which lock, with which services off, and what changed since the last run.
