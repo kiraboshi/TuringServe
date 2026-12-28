@@ -76,3 +76,11 @@ does not address its remaining cache misses.
   tokens and outputs against a fresh request.
 - **Keep [#36068](https://github.com/ggml-org/llama.cpp/pull/36068) on watch.**
   Its head still matches the Turing configuration reviewed above.
+
+## 13:20 UTC update · MMVQ configuration merged
+
+[PR 36068](https://github.com/ggml-org/llama.cpp/pull/36068) merged at
+13:13:22 UTC as [8899c49](https://github.com/ggml-org/llama.cpp/commit/8899c49721efad3d456942684fbf2efc0af18694).
+The reviewed head remained 5abf8df. Keep the current benchmark binary fixed.
+On the next upstream update, check the dispatched Turing kernel against
+the previous configuration before attributing any performance change.
