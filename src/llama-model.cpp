@@ -9,6 +9,7 @@
 #include "llama-residual-proj.h"
 
 #include "llama-arch.h"
+#include "qwen4-demand-map.h"
 #include "llama-ext.h"
 #include "llama-hparams.h"
 #include "llama-impl.h"
@@ -1789,7 +1790,13 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
     // On early return these locks must be released before the loader drops its mappings.
     llama_mlocks mlock_mmaps;
     trace.begin("init_mappings");
-    ml.init_mappings(!demand_page_ple, use_mlock ? &mlock_mmaps : nullptr);
+    // Suppress initial population only. Keep PLE policy and pinning independent.
+    const bool demand_map = qwen4_demand_map(arch, ml.use_mmap);
+    ml.init_mappings(!demand_page_ple && !demand_map, use_mlock ? &mlock_mmaps : nullptr);
+    if (demand_map) {
+        LLAMA_LOG_INFO("%s: q4-demand-map mappings=%zu prefetch=0 ple_bank=%d\n",
+                __func__, ml.mappings.size(), int(demand_page_ple));
+    }
     trace.finish();
     pimpl->mappings.reserve(ml.mappings.size());
 

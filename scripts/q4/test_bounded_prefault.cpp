@@ -1,6 +1,7 @@
 // Linux-only, link the actual mmap implementation and wrap its three syscalls.
 // No model, backend or server required. Build instructions in bounded-prefault.md.
 #include "llama-mmap.h"
+#include "qwen4-demand-map.h"
 #include "llama-impl.h"
 #include <cassert>
 #include <cerrno>
@@ -76,6 +77,22 @@ int main() {
         const size_t all=size_t(-1);
         constexpr int plain=MAP_SHARED, eager=MAP_SHARED|MAP_POPULATE;
         constexpr int pop=MADV_POPULATE_READ, hint=POSIX_MADV_WILLNEED;
+        const char * key = "TURINGSERVE_Q4_DEMAND_MAP";
+        assert(unsetenv(key) == 0);
+        assert(!qwen4_demand_map(LLM_ARCH_QWEN4EXP, true));
+        for (auto invalid : {"", "0", "true", "01", "1 "}) {
+            assert(setenv(key, invalid, 1) == 0);
+            assert(!qwen4_demand_map(LLM_ARCH_QWEN4EXP, true));
+        }
+        assert(setenv(key, "1", 1) == 0);
+        assert(!qwen4_demand_map(LLM_ARCH_QWEN4EXP, false));
+        assert(!qwen4_demand_map(LLM_ARCH_LLAMA, true));
+        const bool demand = qwen4_demand_map(LLM_ARCH_QWEN4EXP, true);
+        assert(demand);
+        for (auto bounded : {static_cast<const char *>(nullptr), "1"}) {
+            check(bounded, demand ? 0 : bytes, false, 0, false, plain, {});
+        }
+        assert(unsetenv(key) == 0);
         check(nullptr,all,false,0,false,eager,{{hint,0,bytes}});
         check("true",17,false,0,false,eager,{{hint,0,17}});
         check("1",0,false,0,false,plain,{});
