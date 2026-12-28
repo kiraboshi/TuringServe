@@ -263,3 +263,10 @@ The [second sequence](decode2.jsonl) used the same runtime settings and referenc
 | 4 | 23.547 | 42.47 | 0.051 / 1.290 | 1620–1800 | Pass |
 
 The eligible positions in the first run rose from 42.01 to 43.27 tok/s. The repeat went from 42.67 to 42.47 tok/s. This single-prompt check did not establish consistent slowing across request positions. The restricted coverage leaves smaller effects unresolved. No idle-gap comparison was run.
+
+### Offline review
+
+    python3 scripts/q4/review_decode_screen.py --selftest
+    python3 scripts/q4/review_decode_screen.py --run docs/evaluation/q4-hybrid/decode1.jsonl
+
+The scorer also accepts a directory containing raw `results` and `samples` JSONL files. It joins samples by each request's wall start plus monotonic duration. Portable packets use request-relative offsets. A separate 16-token warmup must precede all four measured positions. The scorer compares the measured responses against fixture 0 in `cold_screen.py`. It reports a within-run change only when every position passes validation and the 1% memory and 2% I/O limits. Exit 0 indicates a valid packet even if pressure excluded some positions. Exit 1 indicates invalid evidence and exit 2 indicates an input error. Check runtime identity, allocation and thermal logs separately.
