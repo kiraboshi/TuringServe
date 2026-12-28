@@ -152,3 +152,18 @@ at 7dc83b7 targets a different convolution implementation.
 [Qwen4 here](https://github.com/kiraboshi/TuringServe/blob/a199fb6/src/models/qwen4exp.cpp#L2487-L2507)
 uses SSM convolution. For future in-place optimizations, verify that every
 reader consumes the previous state before any overlapping write.
+
+### Follow-up on Gated DeltaNet lane layout
+
+The archived Qwen4 metadata gives a state width of 128. In the
+[scalar loop](https://github.com/kiraboshi/TuringServe/blob/a199fb6/ggml/src/ggml-cuda/gated_delta_net.cu#L103-L180),
+each of 32 lanes reads four state elements spaced 32 floats apart.
+At each iteration the warp addresses 128 consecutive bytes. A contiguous
+four-float load per lane would change which elements each lane owns and
+could change floating-point reduction order. Check alignment, attention
+outputs and updated state, including tree verification, before timing.
+
+No isolated kernel timing was available in the reviewed graph profile.
+Whole-graph averages cannot establish the kernel's bandwidth limit.
+Inspect compiled loads and register use before deciding whether a
+vectorized variant warrants a separate benchmark.
