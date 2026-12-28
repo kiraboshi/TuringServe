@@ -1,7 +1,10 @@
 import json
+import os
+from pathlib import Path
+import tempfile
 import unittest
 
-from compare_stage import COMMON, compare
+from compare_stage import COMMON, compare, compare_directories
 from test_validate_capture import client_rows, PRE, request, START
 from validate_stage import FIELDS
 
@@ -68,3 +71,40 @@ class CompareStage(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "fixture"):
                 compare(self.off, self.on)
             capture[1][0][key] = original
+
+    def directories(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        off, on = Path(tmp.name)/"off", Path(tmp.name)/"on"
+        for root, (lines, rows, pre) in ((off, self.off), (on, self.on)):
+            root.mkdir()
+            (root/"log").write_text("\n".join(lines))
+            (root/"results").write_text("\n".join(map(json.dumps, rows)))
+            (root/"preflight.jsonl").write_text(json.dumps(pre))
+        return off, on
+
+    def test_distinct_files_and_missing_preflight(self):
+        off, on = self.directories()
+        self.assertTrue(compare_directories(off, on)["pressure_eligible"])
+        (on/"preflight.jsonl").unlink()
+        self.assertFalse(compare_directories(off, on)["pressure_eligible"])
+
+    def test_shared_evidence(self):
+        for name in ("results", "preflight.jsonl", "log"):
+            for alias in ("hard", "symlink"):
+                off, on = self.directories()
+                dst = on/name
+                dst.unlink()
+                if alias == "hard":
+                    os.link(off/name, dst)
+                else:
+                    dst.symlink_to(Path("../off")/name)
+                with self.subTest(name=name, alias=alias), self.assertRaisesRegex(ValueError, "shared evidence"):
+                    compare_directories(off, on)
+
+    def test_directory_alias(self):
+        off, on = self.directories()
+        alias = on.parent/"alias"
+        alias.symlink_to(off)
+        with self.assertRaisesRegex(ValueError, "distinct evidence"):
+            compare_directories(off, alias)

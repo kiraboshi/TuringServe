@@ -1,6 +1,8 @@
 """Offline comparison of project2 OFF and ON captures. No timing verdicts."""
 import argparse
 import json
+import os
+from contextlib import ExitStack
 from pathlib import Path
 
 from review_io import counters, require
@@ -36,14 +38,31 @@ def compare(off, on):
                 pressure_eligible=all(r["pressure_eligible"] for r in reports.values()))
 
 
+def compare_directories(off, on):
+    require(not off.samefile(on), "expected distinct evidence directories")
+    with ExitStack() as handles:
+        seen = set()
+
+        def read(path):
+            require(path.is_file(), "expected regular evidence file")
+            stream = handles.enter_context(path.open())
+            # Check the actual open file, following aliases and retaining its inode.
+            info = os.fstat(stream.fileno())
+            identity = (info.st_dev, info.st_ino)
+            require(identity not in seen, f"shared evidence file: {path.name}")
+            seen.add(identity)
+            return stream.read()
+
+        return compare(load_capture(off, read), load_capture(on, read))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("off", type=Path)
     parser.add_argument("on", type=Path)
     args = parser.parse_args()
     try:
-        require(args.off.resolve() != args.on.resolve(), "expected distinct evidence directories")
-        result = compare(load_capture(args.off), load_capture(args.on))
+        result = compare_directories(args.off, args.on)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, indent=2))

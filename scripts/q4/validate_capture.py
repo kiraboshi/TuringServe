@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from cross_project import check_fixture
-from review_decode_screen import load_jsonl, number
+from review_decode_screen import number
 from review_io import require
 from rotated_project import check_timing
 from validate_stage import SLOT, validate
@@ -72,10 +72,13 @@ def check_client(row, i, previous):
             row["timings"]["prompt_n"], row["timings"]["predicted_n"])), "invalid counts")
 
 
-def load_capture(root):
+def load_capture(root, read=Path.read_text):
+    def records(path):
+        return [json.loads(line) for line in read(path).splitlines() if line.strip()]
+
     path = root / "preflight.jsonl"
-    pre = load_jsonl(path) if path.exists() else []
-    return ((root / "log").read_text().splitlines(), load_jsonl(root / "results"),
+    pre = records(path) if path.exists() or path.is_symlink() else []
+    return (read(root / "log").splitlines(), records(root / "results"),
             pre[0] if len(pre) == 1 else {})
 
 
