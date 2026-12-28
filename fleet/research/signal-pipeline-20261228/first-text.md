@@ -32,3 +32,24 @@ server decode by up to 0.1191 ms.
 All measured requests passed their pressure checks. B1 failed during
 warmup and B2 required a second preflight. These fixed-order observations
 cannot establish a first-text benefit or predict short-answer performance.
+
+## Where the clocks start and stop
+
+In the ordinary non-speculative path, the server starts its prompt clock
+[when the slot starts processing](https://github.com/kiraboshi/TuringServe/blob/68b859ccdbba30c8ad1cc508e2f38d85883adb5a/tools/server/server-context.cpp#L4603).
+It stops [after accepting the first sampled token](https://github.com/kiraboshi/TuringServe/blob/68b859ccdbba30c8ad1cc508e2f38d85883adb5a/tools/server/server-context.cpp#L5850-L5865).
+Neither boundary measures delivery to the client.
+
+[Partial responses](https://github.com/kiraboshi/TuringServe/blob/68b859ccdbba30c8ad1cc508e2f38d85883adb5a/tools/server/server-context.cpp#L2940-L2977)
+enter a results queue that also carries progress events. The
+[HTTP writer](https://github.com/kiraboshi/TuringServe/blob/68b859ccdbba30c8ad1cc508e2f38d85883adb5a/tools/server/server-http.cpp#L649-L671)
+later writes serialized chunks. A nonempty chunk can contain metadata alone.
+
+For a future diagnostic, correlate handler entry, task enqueue, dequeue,
+slot start, first nonempty content queued and the first successful write
+carrying visible content. Exclude progress, empty deltas and role-only
+events. Use a monotonic clock and separate request and response indices.
+Measure queue wait from enqueue to dequeue so parsing and tokenization
+stay separate. Keep the client's first visible text measurement even when
+server timestamps are available. The archived timings cannot reconstruct
+these intervals.
