@@ -86,3 +86,16 @@ python3 -m unittest discover -s scripts/q4 -p 'test_prefill*.py'
 ```
 
 The [host test](../../../scripts/q4/test_stage_trace.cpp) checks disabled and invalid inputs, output fields, independent projections, 191 selected experts in one and 66 runs, and full staging at 192. With the build switch absent, preprocessing the cache header body after omitting includes and pragma lines matched cd40d0e with CUDART_VERSION unset and set to 12000. With the switch defined, the body contained one counter hook and one emission site. Runtime-off diagnostic builds still check the switch and have conditional accounting code. This source comparison cannot establish binary equality. CUDA compilation, runtime attribution and device behavior remain untested.
+
+## Isolated request validation
+
+The [offline validator](../../../scripts/q4/validate_stage.py) targets the pinned, single-slot, 56-token reference above with Q4_IO and staging diagnostics enabled. Use a private consecutive server log excerpt starting at the measured slot-zero processing launch and ending at its untruncated release, both included. Preserve every intervening line. Do not concatenate runs or include warmup. The supported verbose log format includes prompt length, zero cached prompt tokens, sampler initialization, graph summaries and final timing lines.
+
+```sh
+python3 scripts/q4/validate_stage.py request.log
+python3 -m unittest discover -s scripts/q4 -p 'test_validate_stage.py'
+```
+
+The first Q4_IO record closes prefill after exactly 39 ordered gate/up/down triples. The validator checks the known per-layer byte sizes, shared counts, full cutoff, logical totals and pinned status. With U selected experts, packed calls range from one to min(U, 257−U). Each separator needs an omitted expert. Full staging requires one call. Layer 39 contributes eight unique IDs and three cache hits at the projection level. The validator requires 3668 summed selections and 4734001152 logical weight bytes. Subsequent Q4_IO records must fit the reference decode profile and request length. They contribute nothing to the staging totals.
+
+The [tests](../../../scripts/q4/test_validate_stage.py) exercise both synthetic endpoints and malformed, fragmented, mixed and incomplete records. In a separate offline parser check, inserting each synthetic endpoint into the archived ioA, project1 and project2 request envelopes passed all six combinations, excluding 383 decode rows each. Those archives contain no measured staging rows. The checker deliberately rejects unfamiliar layouts. Aggregate agreement cannot recover IDs, prove identical route sets, authenticate origin or distinguish spliced records with identical fields. The stage lines have no task ID, so independent isolation evidence remains essential. Actual transfer subdivision, completion, output correctness and speed require separate evidence.

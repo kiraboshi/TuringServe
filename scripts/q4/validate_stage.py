@@ -1,0 +1,113 @@
+"""Validate one isolated, uncached 56-token Qwen4 staging request excerpt."""
+import argparse
+import json
+import re
+from pathlib import Path
+
+from review_io import counters, require, summarize
+
+SLOT = re.compile(r"[0-9.]+ I slot +\w+: id +0 \| task (\d+) \| +(.*)")
+STAGE = re.compile(r"q4-stage layer=(\d+) projection=(gate|up|down) tokens=56 unique=(\d+) "
+                   r"policy=(full|packed) expert_bytes=(\d+) weight_bytes=(\d+) "
+                   r"stage_calls=(\d+) pinned=1")
+FIELDS = "width unique bytes reads wait_us cached misses bypass direct stage_us naps_total inline_ids pairs".split()
+
+
+def validate(lines):
+    task = None
+    prefetch = http = False
+    state = "launch"
+    layers = []
+    io = []
+    weight = calls = excess = 0
+    for line in lines:
+        require(state != "done", "extra record after release")
+        if line.startswith("q4-stage"):
+            match = STAGE.fullmatch(line)
+            require(state == "stage" and match and len(layers) < 117, "unexpected staging record")
+            layer, op, unique, policy, unit, size, runs = match.groups()
+            layer, unique, unit, size, runs = map(int, (layer, unique, unit, size, runs))
+            index, pos = divmod(len(layers), 3)
+            require(layer == index and op == ("gate", "up", "down")[pos], "projection order")
+            down = 557056 if 16 <= layer <= 23 or layer >= 32 else 450560
+            require(unit == (down if pos == 2 else 401408), "expert format")
+            full = unique >= 192
+            require(8 <= unique <= 256 and policy == ("full" if full else "packed"), "policy")
+            require(size == unit*(256 if full else unique), "logical bytes")
+            require(1 <= runs <= (1 if full else min(unique, 257-unique)), "impossible runs")
+            if pos:
+                require((unique, runs) == layers[-1], "inconsistent shared routes")
+            layers.append((unique, runs))
+            weight += size
+            calls += runs
+            excess += size - unique*unit
+        elif line.startswith("q4-io "):
+            require(state in ("stage", "io") and len(layers) == 117, "early or late IO record")
+            row = counters(line)
+            require(list(row) == FIELDS and row["reads"] == 40 and row["bypass"] == 0
+                    and row["direct"] == (row["bytes"] if io else 0), "unexpected IO profile")
+            if not io:
+                require((row["width"], row["cached"], row["misses"], row["stage_us"]) ==
+                        (1, 3, 0, 0), "final layer cache")
+                require(row["unique"] == 8 + sum(n for n, _ in layers[::3]) == 3668
+                        and row["bytes"] == weight == 4734001152, "prefill totals")
+                mode = (row["inline_ids"], row["pairs"])
+                require(mode in ((0, 0), (3, 0), (3, 1)), "projection mode")
+            else:
+                require((row["inline_ids"], row["pairs"]) == (40*mode[0], 40*mode[1])
+                        and row["naps_total"] == io[-1]["naps_total"]+40, "mixed decode profile")
+            io.append(row)
+            state = "io"
+        else:
+            require("q4-stage" not in line and "q4-io" not in line, "interleaved diagnostic")
+            if re.fullmatch(r"[0-9.]+ I ple_prefetch_rows: prefill rows=\d+ pages=\d+ madvise=\d+ threads=\d+ async=[01]", line):
+                require(not prefetch and state == "stage" and not layers, "misplaced prefetch")
+                prefetch = True
+                continue
+            if re.fullmatch(r"[0-9.]+ I srv +log_server_r: done request: POST /v1/chat/completions 127\.0\.0\.1 200", line):
+                require(not http and state == "io", "ambiguous HTTP request")
+                http = True
+                continue
+            if re.fullmatch(r"q4-dma mode=0 groups=\d+ batches=\d+ splits=0 dma_us=\d+ overlap_us=0", line):
+                require(state == "io", "unexpected DMA record")
+                continue
+            match = SLOT.fullmatch(line)
+            require(match and (task is None or match[1] == task), "unexpected line or task")
+            task, event = match.groups()
+            if state == "launch" and event == "processing task, is_child = 0":
+                state = "prompt"
+            elif state == "prompt" and re.fullmatch(r"new prompt, n_ctx_slot = \d+, n_keep = 0, task\.n_tokens = 56", event):
+                state = "cache"
+            elif state == "cache" and event == "cached n_tokens = 0, memory_seq_rm [0, end)":
+                state = "sampler"
+            elif state == "sampler" and re.fullmatch(r"init sampler, took [0-9.]+ ms, tokens: text = 56, total = 56", event):
+                state = "stage"
+            elif state == "io" and re.fullmatch(r"n_decoded = +\d+, tg = +[0-9.]+ t/s", event):
+                continue
+            elif state == "io" and re.fullmatch(r"prompt eval time = +[0-9.]+ ms / +56 tokens +\([^()]+\)", event):
+                state = "eval"
+            elif state == "eval" and re.fullmatch(rf"eval time = +[0-9.]+ ms / +{len(io)} tokens +\([^()]+\)", event):
+                if len(io) > 1:
+                    summarize(int(task), io, len(io))
+                state = "total"
+            elif state == "total" and re.fullmatch(rf"total time = +[0-9.]+ ms / +{56+len(io)} tokens", event):
+                state = "reuse"
+            elif state == "reuse" and re.fullmatch(r"graphs reused = +\d+", event):
+                state = "release"
+            elif state == "release" and event == f"stop processing: n_tokens = {55+len(io)}, truncated = 0":
+                state = "done"
+            else:
+                raise ValueError("unexpected request boundary or chronology")
+    require(state == "done", "incomplete request")
+    full_count = sum(n >= 192 for n, _ in layers[::3])
+    return dict(full_layers=full_count, packed_layers=39-full_count, weight_bytes=weight,
+                excess_weight_bytes=excess, stage_calls=calls, excluded_decode_rows=len(io)-1)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("excerpt", type=Path)
+    try:
+        print(json.dumps(validate(parser.parse_args().excerpt.read_text().splitlines())))
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
