@@ -33,6 +33,20 @@ All measured requests passed their pressure checks. B1 failed during
 warmup and B2 required a second preflight. These fixed-order observations
 cannot establish a first-text benefit or predict short-answer performance.
 
+## What counts as first text
+
+The [client](https://github.com/kiraboshi/TuringServe/blob/754046f47b7df3a8559394ec685609f8ca84e745/scripts/q4/repeat_decode.py#L35-L38)
+starts its clock just before the POST. The
+[stream reader](https://github.com/kiraboshi/TuringServe/blob/754046f47b7df3a8559394ec685609f8ca84e745/scripts/q4/cold_screen.py#L27-L62)
+records the first nonempty `delta.content` string, including whitespace.
+This measures parsed content. It cannot tell when a user saw a glyph.
+
+A synthetic stream confirmed that role-only, progress-only, reasoning-only
+and empty content events left the clock running. A single space stopped it.
+All four archived launches disabled reasoning. For future comparisons,
+use the same content rule at the writer and client. If reasoning is enabled,
+track its first delta separately.
+
 ## Where the clocks start and stop
 
 In the ordinary non-speculative path, the server starts its prompt clock
@@ -47,7 +61,7 @@ later writes serialized chunks. A nonempty chunk can contain metadata alone.
 
 For a future diagnostic, correlate handler entry, task enqueue, dequeue,
 slot start, first nonempty content queued and the first successful write
-carrying visible content. Exclude progress, empty deltas and role-only
+carrying a nonempty content string. Exclude progress, empty deltas and role-only
 events. Use a monotonic clock and separate request and response indices.
 Measure queue wait from enqueue to dequeue so parsing and tokenization
 stay separate. Keep the client's first visible text measurement even when
