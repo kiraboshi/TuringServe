@@ -52,6 +52,9 @@ for mode in OFF ON; do
     -DGGML_BACKEND_DL=OFF -DGGML_CUDA=ON -DGGML_CUDA_GRAPHS=ON \
     -DGGML_CUDA_NCCL=OFF -DGGML_CUDA_Q4_STAGE_TRACE="$mode" \
     -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_UI=OFF -DLLAMA_OPENSSL=OFF
+done
+python3 scripts/q4/stage_plan.py "$src" "$pair/OFF" "$pair/ON"
+for mode in OFF ON; do
   ninja -C "$pair/$mode" -j1 bin/turing-serve
 done
 check=(python3 scripts/q4/stage_manifest.py "$src" "$pair/OFF" "$pair/ON")
@@ -67,7 +70,9 @@ for arm in ("off", "on"):
 PY
 ```
 
-The [checker](../../../scripts/q4/stage_manifest.py) records the Git revision, cache and normalized compile-plan hashes, object hashes and the server, registry, CUDA backend and base library records. It checks the ELF dependency chain, marker isolation, Ninja dependencies and link freshness including every CUDA object. The [regressions](../../../scripts/q4/test_stage_manifest.py) cover stale and mixed inputs. Keep the original schema 2 JSON unchanged. Repeat only the `--verify` command in the same shell to detect drift. A mismatch needs investigation before replacing the baseline.
+The [pre-build check](../../../scripts/q4/stage_plan.py) queries Ninja commands and targets without building. It expects the eight Linux outputs and exact CMake quoting in this recipe, with no install targets or scripts. It compares normalized compiler arguments across arms. Stop on unexpected paths, missing outputs or different flags. Regenerate in fresh directories after correcting the configuration.
+
+The [post-build checker](../../../scripts/q4/stage_manifest.py) records the Git revision, cache and normalized compile-plan hashes, object hashes and the server, registry, CUDA backend and base library records. It checks the ELF dependency chain, marker isolation, Ninja dependencies and link freshness including every CUDA object. The [regressions](../../../scripts/q4/test_stage_manifest.py) cover stale and mixed inputs. Keep the original schema 2 JSON unchanged. Repeat only the `--verify` command in the same shell to detect drift. A mismatch needs investigation before replacing the baseline.
 
 * **Paths.** Each file lists ordered RPATH or RUNPATH components. The checker recognizes the local bin directory including `$ORIGIN` and external library directories derived from existing CMake FILEPATH entries for CUDA_CUDART, CUDA_cudart_LIBRARY, CUDA_cublas_LIBRARY and CUDA_cublasLt_LIBRARY. Check that both arms point to the intended toolkit. A driver stub is for linking only. Investigate foreign, relative or unrecognized paths and correct the build configuration before retrying in fresh directories.
 * **Warnings.** Empty components can search the working directory. Schema 2 reports their zero-based positions even when verification succeeds. The donor registry and backend each had a trailing empty entry. Hold live use until the search paths are reviewed and corrected. Check the final artifacts again after any change.
