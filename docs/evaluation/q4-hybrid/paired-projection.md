@@ -21,6 +21,22 @@ Under a single mutex, the cache must exist on the selected device, pool 0 must h
 
 The first call fills slots 0–7 and defers output. The second fills 8–15 and supplies the second output pointer. The [projection kernel](../../../ggml/src/ggml-cuda/mmvq.cu#L800) quantizes the shared input once. Its [channel selection](../../../ggml/src/ggml-cuda/mmvq.cu#L528) maps channels 8–15 to rows of the second output and uses activation channel zero for IQ3_XXS. Both outputs remain materialized.
 
+## Paired versus individual IQ3_XXS projections
+
+Compare two eligible single by-value calls with one pair, assuming identical resident weights, stable input and valid routing. The [host code](../../../ggml/src/ggml-cuda/moe_cache.cuh#L746) supplies pool-relative slots, distinct from logical expert IDs. Pool 0 has exactly one contiguous expert per slot here, so [channel conversion](../../../ggml/src/ggml-cuda/moe_cache.cuh#L496) is the identity. Each 2048-wide row has eight 256-value IQ3_XXS blocks. Each slot occupies 4096 blocks.
+
+| Launch | Grid y index | Slot lookup | Activation channel | Output float offset for row r |
+|---|---|---|---|---|
+| Individual gate or up | k = 0…7 | own table[k] | 0 | own base + 512k + r |
+| Paired gate | k = 0…7 | combined[k] | 0 | first base + 512k + r |
+| Paired up | 8 + k | combined[8 + k] | 0 | second base + 512k + r |
+
+The [kernel](../../../ggml/src/ggml-cuda/mmvq.cu#L528) reads the slot before subtracting eight from the second half's destination channel. The [dot product](../../../ggml/src/ggml-cuda/mmvq.cu#L598) starts row r at block 4096 × slot + 8r. Weight block b within that row uses the Q8_1 group starting at 8b. The [store](../../../ggml/src/ggml-cuda/mmvq.cu#L650) combines the channel stride, row tile origin and writing lane. The single column and sample contribute zero offsets.
+
+Both use [q4_project](../../../ggml/src/ggml-cuda/mmvq.cu#L800) with one column, fusion off and small_k false. Only the pair shares one quantization across both projections. Two individual calls each quantize the same input. The 2048 floats need no padding and yield 64 Q8_1 blocks. The [quantizer](../../../ggml/src/ggml-cuda/quantize.cu#L32) reduces the maximum absolute value and sum per 32 floats, rounds values divided by the scale (maximum divided by 127), emits zeros for a zero maximum and stores scale and sum as half precision.
+
+Run `python3 scripts/q4/test_projection_mapping.py -v` for the [CPU address model](../../../scripts/q4/test_projection_mapping.py). It compares 8192 destination floats and corresponding source row starts for nonsequential slots with adjacent, reversed and separated outputs. A one-float overlap is a negative control. This models indexing only. Cache residency, actual device writes, quantized values and numerical parity still require separate verification.
+
 ## Fallback and evidence
 
 A rejected pair returns control to generic fusion and ordinary dispatch. In the [eligible decode cache path](../../../ggml/src/ggml-cuda/moe_cache.cuh#L683), modes 1 and 2 can still pass eight slots by value per operation if split pools, slabs, no overlap, Turing and project_shape hold. This includes down weights IQ3_S or IQ4_XS [512, 2048, 256, 1], activation F32 [512, 8, 1, 1] and output F32 [2048, 8, 1, 1]. Other cached operations upload remapped IDs. Cache-ineligible cases can use the packed staging path. Pair rejection alone does not identify the fallback.
