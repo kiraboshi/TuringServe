@@ -8,7 +8,7 @@ from validate import parse, validate
 from counters import collect_report
 
 
-def _review(path, pin, role, tier, evidence):
+def _review(path, pin, role, tier, evidence, *, design='null'):
     reviewer, digest = pin
     require(type(reviewer) is str and re.fullmatch(r'[a-z0-9][a-z0-9_.@-]*', reviewer),
             'canonical reviewer identity')
@@ -17,7 +17,7 @@ def _review(path, pin, role, tier, evidence):
     raw = path.read_bytes()
     require(sha256(raw).hexdigest() == digest, 'untrusted review bytes')
     review = parse(raw)
-    expected = dict(role=role, reviewer=reviewer, design='null', tier=tier,
+    expected = dict(role=role, reviewer=reviewer, design=design, tier=tier,
                     schedule_sha256=PIN, arms=[dict(a, approved=True) for a in evidence])
     require(same(review, expected), 'review mismatch or missing approval')
     return review

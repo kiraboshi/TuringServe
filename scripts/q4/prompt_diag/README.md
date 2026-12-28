@@ -41,3 +41,5 @@ require separate auditing. No causal inference from the predicted events.
 See [VALIDATION.md](VALIDATION.md) for offline evidence checks and their limits.
 
 See [COUNTERS.md](COUNTERS.md) for the separate optional counter contract.
+
+See [PRIMED.md](PRIMED.md) for descriptive probe comparisons after fresh priming.

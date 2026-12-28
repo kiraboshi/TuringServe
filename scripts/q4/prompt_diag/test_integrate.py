@@ -130,6 +130,10 @@ class Integration(unittest.TestCase):
         result=self.evaluate()
         self.assertEqual(result['median'],Fraction(8000,812153))
         self.assertFalse(result['overhead_pass'])
+        self.assertEqual(len(result['shifts']),16)
+        self.assertEqual(result['counter_coverage'],[
+            dict(run_id=a['run_id'],hashes=a['hashes'],sample_pairs=3 if a['arm']=='B' else 0)
+            for a in self.reviews['audit']['arms']])
 
     def refresh_reviews(self, index, roles=('audit','safety')):
         for role in roles:
