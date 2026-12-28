@@ -23,6 +23,7 @@ them; do not drop the fields that make the comparison interpretable.
 | `preflight` | yes | Free VRAM, compute apps, PSI, mem/swap, disk, temps. |
 | `in_run` | yes | Time series or min/median/max for PSI, mem, swap, process, GPU, disk. |
 | `exactness` | when applicable | Token IDs, first divergence, NLL max/mean delta. |
+| `parity` | when claiming candidate/control parity | Per-case comparison: each arm's `hash` and `hash_input_kind`, `stop_reason`, `generated_count`, `cached_prompt_count`, `reset_policy`, and the case `verdict`. |
 | `quality` | when applicable | Task metric, sample, held-out status, tolerance. |
 | `verdicts` | yes for acceptance | Correctness, measurement completeness, and speed comparability recorded separately. |
 | `trace` | when tracing | Expected/actual consumed positions and records, route digest, trace arm, missing/truncated. |
@@ -161,6 +162,43 @@ them; do not drop the fields that make the comparison interpretable.
 }
 ```
 
+## Parity comparison shape
+
+Illustrative shape only; replace every value with the measured value. A
+baseline packet may omit `parity`; a packet that claims candidate/control
+parity must include it.
+
+```json
+{
+  "run_id": "2026-12-28-candidate-01",
+  "parity": {
+    "comparison": "exact_token_parity",
+    "cases": [
+      {
+        "case_id": "frozen-code-01",
+        "control": {
+          "hash": "sha256:<matching-token-ids>",
+          "hash_input_kind": "token_ids",
+          "stop_reason": "eos",
+          "generated_count": 128,
+          "cached_prompt_count": 0,
+          "reset_policy": "fresh_state_per_case"
+        },
+        "candidate": {
+          "hash": "sha256:<matching-token-ids>",
+          "hash_input_kind": "token_ids",
+          "stop_reason": "eos",
+          "generated_count": 128,
+          "cached_prompt_count": 0,
+          "reset_policy": "fresh_state_per_case"
+        },
+        "verdict": "exact_token_parity"
+      }
+    ]
+  }
+}
+```
+
 ## Rules
 
 - Use `null` or `"unknown"` rather than inventing a value.
@@ -171,3 +209,27 @@ them; do not drop the fields that make the comparison interpretable.
 - Keep correctness, measurement completeness, and speed comparability as three separate verdicts. Raw output without the required exit status or summary fails completeness even if token IDs matched.
 - For a trace, derive the expected record count independently (for the paired 29-position fixture: 29 consumed inputs × 40 layers = 1,160 route rows; 58 engram calls are separate). Check the route digest, both arms, and truncation; a missing trace arm blocks route parity, not the score verdict.
 - Optional counters (`/proc/PID/io`, RSS) may be marked missing when the child exits. Stale safety telemetry (temperature, power) must be retried within a bounded interval and then stop the run with a reason; always preserve a partial summary.
+
+### Parity rules
+
+- Every hash carries `hash_input_kind`: `raw_bytes` for the exact output byte
+  stream, `normalized_text` for normalized visible text, or `token_ids` for
+  the token-ID sequence. A bare hash is not a parity claim.
+- Per generation case, record both arms' `stop_reason` (`eos`, `length`,
+  `stop_sequence`, `client_stop`, `error`, `not_applicable`, or `unknown`),
+  `generated_count` (emitted output token IDs, including EOS if emitted),
+  `cached_prompt_count` (prompt tokens served from cache), and `reset_policy`
+  (`fresh_state_per_case`, `reused_prefix`, `shared_context`, or `unknown`).
+- Use `exact_token_parity` only when token-ID hashes and all four parity fields
+  match. Same visible text with a changed EOS/length stop or cache reuse must
+  not pass token parity or matched timing. Use `token_ids_unmatched_cache` when
+  IDs/stop/count match but cache/reset state differs, `text_only_agreement`
+  when only raw-byte or normalized-text agreement is available, and
+  `parity_failure` when IDs, stop reason, or generated count differ.
+- Label `text_only_agreement` explicitly. It is not token parity and cannot
+  support matched timing; it can support a task-level claim only if that limit
+  is stated.
+- For multi-case packets, report every case. The overall `comparison` is no
+  stronger than the weakest case; use `mixed` when labels differ.
+- Missing, null, or `"unknown"` required fields block the claim. Do not infer
+  them from aggregate scores or visible text.

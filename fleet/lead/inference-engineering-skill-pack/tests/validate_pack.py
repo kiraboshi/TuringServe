@@ -155,6 +155,80 @@ def check_static(c: Checker) -> None:
             "correctness", "measurement_completeness", "speed_comparability"
         }, "evidence example has three separate verdicts")
         c.check(packet["trace"]["enabled"] is False, "evidence example trace is explicitly disabled")
+
+        parsed_blocks = [json.loads(raw) for raw in blocks]
+        parity_blocks = [
+            obj for obj in parsed_blocks
+            if isinstance(obj, dict) and "parity" in obj
+        ]
+        c.check(len(parity_blocks) == 1,
+                "evidence schema has one parity shape example",
+                str(len(parity_blocks)))
+        if parity_blocks:
+            parity = parity_blocks[0]["parity"]
+            labels = {
+                "exact_token_parity", "token_ids_unmatched_cache",
+                "text_only_agreement", "task_only_agreement", "parity_failure",
+                "mixed", "not_established",
+            }
+            hash_kinds = {"raw_bytes", "normalized_text", "token_ids"}
+            stop_reasons = {
+                "eos", "length", "stop_sequence", "client_stop", "error",
+                "not_applicable", "unknown",
+            }
+            reset_policies = {
+                "fresh_state_per_case", "reused_prefix", "shared_context",
+                "unknown",
+            }
+            arm_fields = {
+                "hash", "hash_input_kind", "stop_reason", "generated_count",
+                "cached_prompt_count", "reset_policy",
+            }
+            c.check(parity.get("comparison") in labels,
+                    "parity example uses an allowed comparison label",
+                    str(parity.get("comparison")))
+            cases = parity.get("cases") or []
+            c.check(bool(cases), "parity example has at least one case")
+            for index, case in enumerate(cases):
+                c.check({"control", "candidate", "verdict"} <= case.keys(),
+                        f"parity case {index} has control, candidate, verdict")
+                for arm_name in ("control", "candidate"):
+                    arm = case.get(arm_name, {})
+                    c.check(arm_fields <= arm.keys(),
+                            f"parity case {index} {arm_name} has required fields")
+                    c.check(arm.get("hash_input_kind") in hash_kinds,
+                            f"parity case {index} {arm_name} hash input kind allowed",
+                            str(arm.get("hash_input_kind")))
+                    c.check(arm.get("stop_reason") in stop_reasons,
+                            f"parity case {index} {arm_name} stop reason allowed",
+                            str(arm.get("stop_reason")))
+                    c.check(arm.get("reset_policy") in reset_policies,
+                            f"parity case {index} {arm_name} reset policy allowed",
+                            str(arm.get("reset_policy")))
+                    generated = arm.get("generated_count")
+                    cached = arm.get("cached_prompt_count")
+                    c.check(isinstance(generated, int) and not isinstance(generated, bool),
+                            f"parity case {index} {arm_name} generated count is an integer",
+                            repr(generated))
+                    c.check(isinstance(cached, int) and not isinstance(cached, bool),
+                            f"parity case {index} {arm_name} cached prompt count is an integer",
+                            repr(cached))
+                c.check(case.get("verdict") in labels,
+                        f"parity case {index} verdict allowed",
+                        str(case.get("verdict")))
+                if case.get("verdict") == "exact_token_parity":
+                    control = case.get("control", {})
+                    candidate = case.get("candidate", {})
+                    c.check(control.get("hash_input_kind") == "token_ids"
+                            and candidate.get("hash_input_kind") == "token_ids",
+                            f"parity case {index} exact label uses token IDs")
+                    for field in ("hash", "stop_reason", "generated_count",
+                                  "cached_prompt_count", "reset_policy"):
+                        c.check(control.get(field) == candidate.get(field),
+                                f"parity case {index} exact label matches {field}")
+            if len(cases) == 1:
+                c.check(parity.get("comparison") == cases[0].get("verdict"),
+                        "single-case parity comparison matches case verdict")
     # Content checks: live-test corrections must stay in the pack.
     required = {
         "skills/inference-bottleneck-model/SKILL.md": [
@@ -163,8 +237,13 @@ def check_static(c: Checker) -> None:
         ],
         "skills/inference-baseline/SKILL.md": [
             "optional counters", "safety telemetry", "96-token", "partial summary",
+            "hash_input_kind", "stop_reason", "generated_count",
+            "cached_prompt_count", "reset_policy", "text-only agreement",
         ],
-        "skills/inference-engineering/SKILL.md": ["mmaps far more than RAM", "three verdicts"],
+        "skills/inference-engineering/SKILL.md": [
+            "mmaps far more than RAM", "three verdicts", "Text is not tokens",
+            "hash input kind", "cached prompt count", "reset policy",
+        ],
         "skills/inference-memory-hierarchy/SKILL.md": [
             "decaying LFU", "not LRU", "occupancy", "block-device", "frozen starting state",
             "route_replay.py", "6,960-access", "7,680-request", "6,912,000",
@@ -173,23 +252,56 @@ def check_static(c: Checker) -> None:
         "skills/inference-quality-gates/SKILL.md": [
             "three separate verdicts", "measurement completeness", "29 consumed inputs",
             "1,160 route rows", "route parity", "gold-answer agreement",
+            "hash input kind", "hash_input_kind", "raw_bytes", "normalized_text",
+            "token_ids", "stop_reason", "generated_count", "cached_prompt_count",
+            "reset_policy", "text_only_agreement", "token_ids_unmatched_cache",
+            "parity_failure", "changed EOS/length stop", "cache reuse",
         ],
         "skills/inference-profiling-ledger/SKILL.md": [
             "optional counters optional", "safety telemetry fail closed", "absolute path",
+            "hash_input_kind", "stop_reason", "generated_count",
+            "cached_prompt_count", "reset_policy", "Visible text alone is not token parity",
         ],
         "skills/inference-change-review/SKILL.md": [
             "Completeness and trace", "missing exit status",
+            "hash_input_kind", "raw_bytes", "normalized_text", "token_ids",
+            "stop_reason", "generated_count", "cached_prompt_count",
+            "reset_policy", "text_only_agreement", "Same visible text", "cache reuse",
         ],
         "skills/inference-serving-triage/SKILL.md": ["optional counter", "safety telemetry"],
-        "references/evidence-schema.md": ["absolute path", "1,160 route rows", "verdicts"],
+        "references/evidence-schema.md": [
+            "absolute path", "1,160 route rows", "verdicts",
+            "parity", "hash_input_kind", "raw_bytes", "normalized_text",
+            "token_ids", "stop_reason", "generated_count",
+            "cached_prompt_count", "reset_policy", "text_only_agreement",
+            "token_ids_unmatched_cache", "parity_failure",
+            "Same visible text with a changed EOS/length stop",
+        ],
         "references/local-context-2026-12-28.md": [
             "Paired forced JSON trace", "1,160 route rows", "TS_DS_EXPERT_MIB=0",
             "407.5 MB/token of block-device reads", "1,800.4 MB/token", "6,960-access",
             "7,680-request", "6,912,000", "7,649,280", "9,123,840", "44–58",
-            "88 IQ1_S", "withdrawn",
+            "88 IQ1_S", "withdrawn", "3/3 reference hashes",
+            "64/64 identical texts", "text-only agreement", "reset policy",
         ],
-        "README.md": ["0.3.1-draft", "## Tests", "Three verdicts"],
-        "REVIEW.md": ["0.3.1-draft", "Live-experience checks", "Must-pass regression cases"],
+        "templates/run-packet.md": [
+            "Hash input kind", "Stop reason", "Generated count",
+            "Cached prompt count", "Reset policy", "text_only_agreement",
+        ],
+        "README.md": [
+            "0.3.2-draft", "## Tests", "Three verdicts", "Text is not tokens",
+            "hash input kind", "stop reason", "generated count",
+            "cached prompt count", "reset policy",
+            "Loaded into the DSH user skills root",
+        ],
+        "REVIEW.md": [
+            "0.3.2-draft", "Live-experience checks", "Must-pass regression cases",
+            "3/3 reference hashes", "64/64 identical texts", "text-only agreement",
+            "reset policy", "Same visible text with a changed EOS/length stop",
+        ],
+        "TEST-REPORT.md": [
+            "0.3.2-draft", "hash_input_kind", "text-only",
+        ],
     }
     for rel, needles in required.items():
         text = read(PACK / rel)
@@ -203,8 +315,13 @@ def check_static(c: Checker) -> None:
         for stale in ("4.79", "1,149"):
             c.check(stale not in text, f"{rel} omits withdrawn figure {stale}")
 
-    c.check("0.3.1-draft" in read(PACK / "README.md"), "README version is 0.3.1")
-    c.check("0.3.1-draft" in read(PACK / "REVIEW.md"), "review version is 0.3.1")
+    c.check("0.3.2-draft" in read(PACK / "README.md"), "README version is 0.3.2")
+    c.check("0.3.2-draft" in read(PACK / "REVIEW.md"), "review version is 0.3.2")
+    c.check("0.3.2-draft" in read(PACK / "TEST-REPORT.md"), "test report version is 0.3.2")
+    c.check("Loaded into the DSH user skills root" in read(PACK / "README.md"),
+            "README records DSH load status")
+    c.check("Not installed" not in read(PACK / "README.md"),
+            "README no longer says not installed")
 
 
 def pair_pressure(path: Path) -> tuple[float, float]:

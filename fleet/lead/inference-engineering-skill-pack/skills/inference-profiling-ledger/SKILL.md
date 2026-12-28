@@ -21,7 +21,7 @@ The output is a **run packet** that a reviewer can inspect without rerunning the
 
 **Trace (when enabled):** expected vs actual consumed positions and layers, route digest, trace-on/off arm, separate route and engram records, and the scope of any `disk_delta` counter.
 
-**Experiment:** prompt, seed, max tokens, warmup, repeats, token IDs, NLL, per-step timings, quality results, raw stdout/stderr.
+**Experiment:** prompt, seed, max tokens, warmup, repeats, token IDs, `hash_input_kind`, `stop_reason`, `generated_count`, `cached_prompt_count`, `reset_policy`, NLL, per-step timings, quality results, raw stdout/stderr. Visible text alone is not token parity.
 
 **Context:** who ran it, when, on which host, under which lock, with which services off, and what changed since the last run.
 
@@ -43,6 +43,7 @@ The output is a **run packet** that a reviewer can inspect without rerunning the
 - Do not sum concurrent wait times as if they were additive.
 - Do not infer page-cache hits from `RssFile` alone.
 - Do not compare runs with different in-run pressure without saying so.
+- Do not preserve only generated text when making a parity claim; store the per-case stop/cache/reset metadata and raw token IDs or the labeled text hash.
 - Do not include credentials, tokens, or private prompts in a shared packet.
 - Do not delete raw evidence to make a summary cleaner.
 

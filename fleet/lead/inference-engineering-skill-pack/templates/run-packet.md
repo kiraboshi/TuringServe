@@ -91,6 +91,17 @@ Copy this into the run directory. Keep it with the raw artifacts.
 | Tolerance | | | |
 | Approximate replacement? | | | |
 
+### Per-case parity
+
+| Case | Arm | Hash | Hash input kind | Stop reason | Generated count | Cached prompt count | Reset policy | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | |
+
+Hash input kind is `raw_bytes`, `normalized_text`, or `token_ids`. Use
+`exact_token_parity` only when token-ID hashes and the stop/count/cache/reset
+fields all match. Label `text_only_agreement` explicitly; it is not token
+parity and cannot support matched timing.
+
 ## 7. Performance
 
 | Field | Value |

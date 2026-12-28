@@ -1,10 +1,11 @@
 # Inference Engineering Skill Pack
 
-**Status:** Draft for fleet review and discussion, revised after testing
-against live fleet results. Not installed, not activated, and not a production
-default.
+**Status:** Loaded into the DSH user skills root for fleet use (discoverable,
+not a production default), revised after testing against live fleet results.
+The source pack remains authoritative; individual skills must still be loaded
+explicitly.
 
-**Version:** 0.3.1-draft
+**Version:** 0.3.2-draft
 
 **Date:** 2026-12-28
 
@@ -77,6 +78,10 @@ Shared material:
    marked missing without killing a finished run; stale safety telemetry must
    be retried and then stopped with a reason. Always preserve a partial
    summary.
+10. **Text is not tokens.** Label text-only agreement explicitly. Token parity
+    requires token-ID hashes plus matching stop reason, generated count,
+    cached prompt count, and reset policy; a changed EOS/length stop or cache
+    reuse cannot pass token parity or matched timing.
 
 ## How to use
 
@@ -95,9 +100,25 @@ Shared material:
 ## Install and distribution
 
 This is a plain Agent Skills pack: each skill is a directory with a `SKILL.md`.
-For a client that reads a skills directory, copy `skills/` into the client's
-skills location (for example `.claude/skills/` or `.codex/skills/`). The pack is
-not published to a registry and is not a plugin bundle yet.
+On this host the pack is loaded for DSH as discoverable user skills:
+
+- the source of truth is `fleet/lead/inference-engineering-skill-pack/` in the
+  fleet workspace;
+- `~/.dsh/skills/<skill>` symlinks to each `skills/<skill>/` directory;
+- `~/.dsh/references`, `~/.dsh/templates`, `~/.dsh/tests`, and
+  `~/.dsh/{README,REVIEW,TEST-REPORT}.md` link to this pack's shared material
+  so relative resource links resolve from the installed skills.
+
+DSH discovers direct `SKILL.md` entries; discoverability is not invocation.
+Load one primary lane when needed. The install uses symlinks, so edits to this
+source take effect on the next load; do not edit through `~/.dsh` as a separate
+copy. Fleet-external links use workspace absolute paths so they also resolve
+after installation.
+
+For another client that reads a skills directory, copy `skills/` and the shared
+material into the client's layout (for example `.claude/skills/` or
+`.codex/skills/`). The pack is not published to a registry and is not a plugin
+bundle yet.
 
 For fleet discussion, share this directory or an archive of it. Do not include
 credentials, private prompts, or raw logs that contain secrets.
@@ -157,3 +178,6 @@ baseline and paired-trace work.
 The 0.3.1-draft correction applies the expert-size reconciliation:
 layer-variable blocks, 1,800.4 MB/token logical traffic, byte-cap ranges, and
 withdrawal of the uniform-block hit-per-admission and top-84 pinning examples.
+The 0.3.2-draft correction adds the Qwen4 overnight parity lesson: hash input kind,
+per-case stop reason, generated count, cached prompt count, and reset policy;
+text-only agreement is labeled and cannot pass token parity or matched timing.

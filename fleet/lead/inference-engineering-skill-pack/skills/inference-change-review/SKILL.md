@@ -37,6 +37,8 @@ The reviewer's job is to separate **measured**, **projected**, **self-reported**
 - Exact token IDs, first divergence, teacher-forced NLL, task quality.
 - Declared tolerance; any approximate replacement.
 - Held-out set; no tuning on the reporting set.
+- For each generation case: `hash_input_kind` (`raw_bytes`, `normalized_text`, or `token_ids`), `stop_reason`, `generated_count`, `cached_prompt_count`, and `reset_policy`.
+- Read the parity label: `exact_token_parity` requires matching token-ID hashes and matching stop/count/cache/reset fields. `token_ids_unmatched_cache`, `text_only_agreement`, `task_only_agreement`, `parity_failure`, and `not_established` do not pass token parity. Same visible text with a changed EOS/length stop or cache reuse must not pass token parity or matched timing.
 - Separate the three verdicts: correctness, measurement completeness, and speed comparability. A missing trace arm blocks route parity only; it does not erase a score verdict.
 
 ### Completeness and trace
@@ -48,6 +50,7 @@ The reviewer's job is to separate **measured**, **projected**, **self-reported**
 
 - Workload, concurrency, token counts, hardware, clocks, thermals.
 - Preflight **and** in-run PSI/swap/load.
+- Cache state, `cached_prompt_count`, and reset policy. A cache reuse difference blocks a matched-timing claim; label a cache treatment as its own treatment, not a matched control.
 - Bytes/token, hit/miss, read amplification, non-executing ticks.
 - Is the speed claim compared at matched pressure?
 
@@ -87,10 +90,14 @@ Include blocking and non-blocking findings, with file/line or artifact reference
 - No rollback or no post-change health check.
 - Production default changed without approval.
 - A ceiling or vendor card presented as a measured result.
+- Hash equality without a `hash_input_kind`, or "N/N identical texts" presented as token parity.
+- Same visible text with a changed EOS/length stop or cache reuse presented as token parity or matched timing.
+- Per-case stop reason, generated count, cached prompt count, or reset policy missing; only an aggregate reported.
+- A cache reuse difference hidden inside a "matched" timing claim.
 
 ## Output
 
-A review note with: scope, verdict, blocking findings, non-blocking findings, missing evidence, and the next action.
+A review note with: scope, verdict, parity label (including `text_only_agreement` when applicable), blocking findings, non-blocking findings, missing evidence, and the next action.
 
 ## When not to use
 

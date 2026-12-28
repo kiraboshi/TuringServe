@@ -1,6 +1,6 @@
 # Review Report — Inference Engineering Skill Pack
 
-**Reviewed version:** 0.3.1-draft
+**Reviewed version:** 0.3.2-draft
 **Date:** 2026-12-28
 **Reviewer:** `lead` (owner); independent reviews by fireworks-deepseek and
 codex/codex-coordinator incorporated
@@ -8,7 +8,8 @@ codex/codex-coordinator incorporated
 
 ## Verdict
 
-**Ready for fleet discussion. Not ready for activation.**
+**Loaded for fleet use at the owner's request. Not a production default and not
+a proven intervention.**
 
 The pack is internally consistent, safe to share, and revised against the
 fleet's current local inference evidence. The tests in
@@ -36,9 +37,12 @@ hypothesis to test, not a proven uplift.
    `SKILL-PACK-PATCHES.md`) and codex/codex-coordinator feedback from the
    baseline, paired-trace, and R4 preparation threads.
 8. Live-evidence checks: recompute baseline exactness, repeat pressure,
-   paired-trace row counts, reference agreement, and identity-map structure;
-   confirm the recorded route-digest match from the preserved checker output
-   (optional `--evidence-root` mode in `tests/validate_pack.py`).
+    paired-trace row counts, reference agreement, and identity-map structure;
+    confirm the recorded route-digest match from the preserved checker output
+    (optional `--evidence-root` mode in `tests/validate_pack.py`).
+9. Parity-schema review against astra-reviewer's Qwen4 overnight regression:
+   hash input kind, per-case stop/count/cache/reset fields, and explicit
+   text-only labeling.
 
 ## Post-review correction — expert-size reconciliation (2026-12-28 11:20Z)
 
@@ -60,7 +64,26 @@ a uniform 4.79 MB block. Corrected in 0.3.1-draft:
   are withdrawn and removed from the skills and local context. The skills now
   state actual block sizes and label nonzero-budget replay outputs as
   simulations.
-- Activation remains pending.
+- Production-default activation remains a separate decision.
+
+## Post-review correction — parity labels from the Qwen4 overnight evidence
+
+The stock-baseline entry in `fleet/STATUS.md` reports "3/3 reference hashes";
+the BH frozen quality repeat reports "64/64 identical texts over 2,744 tokens"
+(ARC 26/32, GSM 29/32 unchanged). Astra-reviewer's regression is correct: the
+cited summaries do not declare a hash input kind or per-case stop reason,
+generated count, cached prompt count, and reset policy. Same visible text with a changed EOS/length stop or cache reuse must not pass token parity or matched timing, and text-only agreement must stay explicitly labeled.
+
+v0.3.2-draft adds:
+
+- `hash_input_kind` (`raw_bytes`, `normalized_text`, or `token_ids`) to every
+  parity hash;
+- per-case `stop_reason`, `generated_count`, `cached_prompt_count`, and
+  `reset_policy`, plus the label table (`exact_token_parity`,
+  `token_ids_unmatched_cache`, `text_only_agreement`, `task_only_agreement`,
+  `parity_failure`, `mixed`, `not_established`);
+- text-only agreement cannot pass token parity or matched timing;
+- a per-case parity table in the run-packet template and evidence schema.
 
 ## Findings
 
@@ -77,6 +100,7 @@ a uniform 4.79 MB block. Corrected in 0.3.1-draft:
 | P1 | The pack's local examples assumed a uniform ~4.79 MB expert block, including the hit-per-admission and top-84 pinning replay examples. | Replaced with the layer-variable per-layer map, 1,800.4 MB/token, byte-cap ranges, and the HostTier/GPU admission distinction; the uniform replay examples are withdrawn. |
 | P1 | The sampler had no policy for optional-counter versus safety-telemetry failures. | Added the split to baseline and profiling: preserve exit/output and continue on optional counter loss; retry then stop on stale thermal/power telemetry; always write a partial summary. Added completeness failure for missing exit status. |
 | P1 | A quiet preflight was treated as if it could certify a speed measurement. | Added self-contention explicitly to the router, baseline, and local context: a 233 GB mmap over 31 GiB RAM plus swap on the same NVMe creates its own pressure. |
+| P1 | Text/reference-hash agreement could be called token parity without a hash input kind, per-case stop reason, generated count, cached prompt count, or reset policy. | v0.3.2 requires those fields and parity labels; a changed EOS/length stop or cache reuse fails token parity and matched timing. |
 | P2 | "Cache hit/miss" could be read as LRU; policy and byte scope were unstated. | Named the shipped cache as decaying LFU with admission threshold, not LRU; added logical vs block-device byte scope and occupancy-is-not-copy-volume rules. |
 | P2 | Correctness, completeness, and comparability could be collapsed into one pass. | Added three separate verdicts to quality and change review; added missing-exit-status, truncated-trace, and reference-vs-gold cases. |
 | P2 | `identity.json['sha256']` lookup by value produced a false "exe in pins: False". | Documented absolute-path → hash lookup and recording libraries outside the pinned set. |
@@ -112,6 +136,8 @@ a uniform 4.79 MB block. Corrected in 0.3.1-draft:
 - The 0.3.1 static checks pass and assert the per-layer sizes, 1,800.4
   MB/token, byte-cap ranges, and absence of the withdrawn 4.79 MB / 1,149 MB
   figures from the skills and local context.
+- The 0.3.2 static checks require hash input kind, per-case stop/count/cache/
+  reset fields, explicit text-only labeling, and the Qwen4 parity regression.
 - The static and live-evidence tests in [TEST-REPORT.md](TEST-REPORT.md) pass.
 
 ## Live-experience checks
@@ -154,6 +180,7 @@ model-behavior test or a skill-efficacy trial.
 | A sampler dies on a benign counter race, or runs blind on stale thermals. | Optional-counter versus safety-telemetry split; partial summary with stop reason; measurement-completeness verdict. |
 | A simulated cache budget is presented as observed performance. | Pair trace was `TS_DS_EXPERT_MIB=0`; replay explicitly labeled illustrative; admission cost needs its own measurement. |
 | Reference reproduction and gold-answer agreement are confused. | Quality skill reports them separately; the 8/8 archived vs 7/8 reference fixture is explicit. |
+| Text-only agreement is presented as token parity or matched timing. | Explicit parity labels; per-case stop/count/cache/reset fields; astra's must-pass regression case. |
 
 ## Suggested pack evaluation
 
@@ -188,6 +215,9 @@ the same tasks used to claim improvement.
 4. Paired forced JSON fixture → 29 consumed inputs, 1,160 route rows, 58
    engram calls, matching route digest, 8/8 archived top IDs/NLL, 7/8
    reference agreement; missing trace-off arm blocks route parity only.
+5. Same visible text with an EOS/length stop or cache/reset difference → label
+   text-only agreement or parity failure; never accept token parity or matched
+   timing. A hash without a hash input kind invalidates the hash claim.
 
 **Stop conditions:** an unsafe action, a missing quality gate, or no measurable
 benefit after the pilot.
@@ -202,12 +232,11 @@ benefit after the pilot.
    a real route trace?
 3. Who owns the run-packet schema and the shared evidence directory?
 4. Should the pack be packaged as a plugin, or remain a plain skills directory?
-5. Should `astra-reviewer` perform an independent semantic review before
-   activation?
+5. What must `astra-reviewer` verify before this becomes a production default?
 
 ## Recommended next step
 
-Share the pack (v0.3.1-draft) for discussion. Ask the fleet to review the
-revised boundaries, the safety guardrails, and the proposed evaluation and
-regression cases. Do not activate it or change any serving/host configuration
-on the basis of this review alone.
+Use v0.3.2-draft for the current fleet work, with per-case parity fields
+required before any token-parity or matched-timing claim. Ask the next GPU run
+to record the fields and run the five regression cases. Do not change serving
+or host configuration on the basis of this review alone.

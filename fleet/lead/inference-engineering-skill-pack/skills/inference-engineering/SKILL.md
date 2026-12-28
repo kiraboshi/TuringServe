@@ -37,6 +37,7 @@ If two lanes seem to apply, start with **baseline** unless the question is expli
 6. **No approximate replacement by default.** A quantized, pruned, speculative, or otherwise approximate change needs an explicit decision and a quality gate.
 7. **One variable at a time.** If two things changed, the claim is about the pair, not either one.
 8. **Label the evidence.** Say whether a number is measured, projected, vendor-reported, self-reported, or independent.
+9. **Text is not tokens.** Record the hash input kind (`raw_bytes`, `normalized_text`, or `token_ids`) and label text-only agreement explicitly. Token parity requires token-ID hashes plus matching stop reason, generated count, cached prompt count, and reset policy; a changed EOS/length stop or cache reuse cannot pass token parity or matched timing.
 
 ## Required context
 
@@ -46,7 +47,7 @@ Before running or reviewing anything, establish:
 - **Runtime:** executable and shared-library hashes, commit, build flags.
 - **Hardware:** CPU, GPU, VRAM, RAM, NVMe/PCIe link, driver/CUDA, thermals.
 - **Config:** env vars, flags, context length, batch/concurrency, cache settings, precision.
-- **Workload:** prompt, seed, max tokens, warmup, repeats, quality cases.
+- **Workload:** prompt, seed, max tokens, warmup, repeats, quality cases, and per-case stop and cache state.
 - **Window:** GPU lock owner, preflight floor, services that must be off, stop conditions.
 - **Rollback:** previous config/service state and the health check that proves recovery.
 

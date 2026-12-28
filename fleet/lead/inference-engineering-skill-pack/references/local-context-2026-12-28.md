@@ -56,11 +56,22 @@ every number before using it in a decision.
   is the backend buffer size, so nonzero-budget GPU counts are estimates.
   The earlier uniform-block hit-per-admission series and top-84 pinning
   comparison are withdrawn.
-  The 6,960-access trace is shorter than the 7,680-request decay interval, so
-  decay on or off is identical; a short trace cannot establish a decay
-  mechanism. At nonzero budgets, replay hit/load/entry counts and derived
-  bytes/token are simulations; admission copy cost is not identified by
-  archived step timings or `read_bytes`.
+The 6,960-access trace is shorter than the 7,680-request decay interval, so
+decay on or off is identical; a short trace cannot establish a decay
+mechanism. At nonzero budgets, replay hit/load/entry counts and derived
+bytes/token are simulations; admission copy cost is not identified by
+archived step timings or `read_bytes`.
+
+## Parity caution from the Qwen4 overnight runs
+
+The 2026-12-28 stock-baseline entry reports "3/3 reference hashes" and the BH
+quality repeat reports "64/64 identical texts over 2,744 tokens" with ARC 26/32
+and GSM 29/32 unchanged. These support task-level unchanged scores, but the
+cited summaries do not declare a hash input kind or the per-case stop reason,
+generated count, cached prompt count, and reset policy. Text counts are
+text-only agreement, not token parity; a changed EOS/length stop or cache reuse
+must not pass matched timing. See the parity labels in
+[inference-quality-gates](../skills/inference-quality-gates/SKILL.md).
 
 ## Conditional ceiling arithmetic
 

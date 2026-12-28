@@ -17,14 +17,15 @@ Do not use the archive or a previous run as a matched speed control unless its m
 - **Runtime:** executable and shared-library hashes, commit, build flags.
 - **Hardware:** CPU, GPU, VRAM, RAM, NVMe, PCIe link, driver/CUDA, clocks, temperatures.
 - **Config:** env vars, flags, context length, batch/concurrency, cache settings, precision.
-- **Workload:** prompt, seed, max tokens, warmup, repeats, quality cases.
+- **Workload:** prompt, seed, max tokens, warmup, repeats, quality cases, and per-case stop and cache state.
+- **Parity metadata:** for each generation case, `hash_input_kind` (`raw_bytes`, `normalized_text`, or `token_ids`), `stop_reason`, `generated_count`, `cached_prompt_count`, and `reset_policy`.
 - **Window:** lock owner, preflight floor, services that must be off, stop conditions.
 
 ## Procedure
 
 1. **Freeze identity.** Record the model shards and hashes, binary and library hashes, commit, tokenizer, config, and env. If any identity is unknown, mark the baseline incomplete.
 2. **Capture preflight.** Record free VRAM, compute processes, memory/IO PSI, `MemFree`/`MemAvailable`/`Cached`/`SwapCached`, swap used, disk free, CPU/GPU temperatures, load, and the GPU lock. A quiet preflight is necessary but not sufficient.
-3. **Run a smoke/exactness case first.** Prefer a small case with known output token IDs. If the runtime supports it, also run teacher-forced NLL at the recorded precision. Stop if identity or exactness fails.
+3. **Run a smoke/exactness case first.** Prefer a small case with known output token IDs. For each case record the raw token IDs or text, `hash_input_kind`, `stop_reason`, `generated_count`, `cached_prompt_count`, and `reset_policy`. If the runtime supports it, also run teacher-forced NLL at the recorded precision. Stop if identity or exactness fails.
 4. **Run the baseline.** Use the declared warmup and at least two repeats when variance matters. Save raw stdout/stderr, token IDs, timings, and the exact command.
 5. **Capture in-run pressure.** Sample PSI, memory, swap, process RSS/IO, diskstats, GPU utilization/memory/clocks/temperature, and service state during the run. Do not rely on a single point.
 
@@ -68,6 +69,7 @@ a cache-disabled control. Report the process as warm after warmup.
 
 - **Identity gate:** model, binary, libraries, config, and workload are recorded.
 - **Exactness gate:** token IDs match the reference, or the first divergence and tolerance are explicitly declared.
+- **Parity-fields gate:** each generation case records hash input kind, stop reason, generated count, cached prompt count, and reset policy. Missing fields make the baseline incomplete for a parity comparison; text-only agreement is not token parity.
 - **NLL gate:** teacher-forced NLL matches at the recorded precision, or the delta is reported with a reason.
 - **Repeat gate:** variance is reported; a single run is labeled preliminary.
 - **Pressure gate:** preflight and in-run pressure are both recorded; unmatched pressure is reported next to the speed number. A model that mmaps far more than RAM creates its own memory/IO pressure, so a quiet preflight is expected even for a contended run; a preflight gate alone never certifies a speed measurement. Treat an in-run rise as *contended, not comparable*.
@@ -86,6 +88,7 @@ Workload / seed / max tokens / warmup / repeats:
 Preflight: free VRAM, compute apps, PSI, mem/swap, lock
 In-run: PSI, mem/swap, process RSS/IO, GPU, diskstats, temps
 Exactness: token IDs, first divergence, NLL max/mean delta
+Parity: hash input kind, generated count, stop reason, cached prompt count, reset policy, per-case label
 Performance: wall, first token, decode tok/s, MB/token, throughput
 Artifacts: paths + hashes
 Completeness: exit status, summary, required samples/trace rows (pass/incomplete)
@@ -103,6 +106,7 @@ Blockers:
 - No warmup, one run, or no raw token IDs.
 - Comparing against an archive that did not record the relevant state.
 - Treating a smoke test as a general quality result.
+- Comparing only visible text or an aggregate "N/N" count; missing hash input kind, stop/cache/reset fields.
 
 ## Output
 

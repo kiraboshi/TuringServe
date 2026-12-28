@@ -22,12 +22,46 @@ Record:
 - Reference token IDs and, where supported, teacher-forced NLL.
 - Task-level quality set (held out from the tuning set, if possible).
 - The declared tolerance and whether any approximate replacement is permitted.
+- For each generation case, the evidence needed to interpret parity: the
+  **hash input kind** (`raw_bytes`, `normalized_text`, or `token_ids`), both
+  arms' `stop_reason`, `generated_count`, `cached_prompt_count`, and
+  `reset_policy`.
+
+## Parity labels
+
+Every quality comparison carries one label. Do not use "identical" without
+saying what was compared.
+
+| Label | Required evidence | Token parity? | Matched timing? |
+|---|---|---|---|
+| `exact_token_parity` | Token-ID hashes match with `hash_input_kind: token_ids`; both arms have the same `stop_reason`, `generated_count`, `cached_prompt_count`, and `reset_policy`. | yes | Only if identity, workload, hardware, and in-run pressure also match. |
+| `token_ids_unmatched_cache` | Token-ID hashes, stop reason, and generated count match, but cache state or reset policy differs or is unknown. | no | no |
+| `text_only_agreement` | Only a raw-byte or normalized-text hash matches; token IDs or the required stop/cache fields are absent. | no | no |
+| `task_only_agreement` | Only a task metric (for example ARC or GSM) matches. | no | no |
+| `parity_failure` | Token IDs, stop reason, or generated count differ. | no | no |
+| `mixed` | Cases across the run have different labels. | No case is stronger than its own label. | No. |
+| `not_established` | A required field is missing or unknown. | no | no |
+
+`generated_count` is the number of emitted output token IDs, including the EOS
+token if emitted. `cached_prompt_count` is the number of prompt tokens served
+from cache. `reset_policy` records the per-case cache/state initialization
+(`fresh_state_per_case`, `reused_prefix`, `shared_context`, or `unknown`).
 
 ## Procedure
 
 1. **Run the reference** under the frozen identity and workload. Save raw outputs.
 2. **Run the candidate** under matched hardware, config, and pressure. Save raw outputs.
-3. **Compare exact token IDs.** Report match count, first divergence position, and the divergence distribution. Do not report only "looks the same."
+3. **Compare token IDs and label the comparison.** Use a per-case table, not
+   only an aggregate. For both arms record the hash and `hash_input_kind`,
+   `stop_reason` (`eos`, `length`, `stop_sequence`, `client_stop`, `error`,
+   `not_applicable`, or `unknown`), `generated_count`, `cached_prompt_count`,
+   and `reset_policy`. Report match count, first divergence position, and the
+   divergence distribution. Do not report only "looks the same." A case is
+   `exact_token_parity` only when all four parity fields match; **same visible
+   text with a changed EOS/length stop or cache reuse must not pass token
+   parity or matched timing**. Label text-only agreement explicitly as
+   `text_only_agreement`; it is not token parity and cannot support matched
+   timing.
 4. **Compare teacher-forced NLL** at the recorded precision. Report max and mean delta, and any outlier positions.
 5. **Run task-level quality** if the change is meant to affect capability. Report the metric, the sample, and the held-out status. Report gold-answer agreement separately from reference reproduction: disagreeing with a supplied answer is not an exactness failure when the archived model gives the same output.
 6. **Apply the gate with three separate verdicts.** Report **correctness** (IDs/NLL/task quality), **measurement completeness** (exit status, summary, required samples, and required trace rows), and **speed comparability** (matched identity, workload, and in-run pressure). A run can pass correctness and fail completeness; it can pass both and still not support a speed claim. A missing trace arm blocks route parity but does not erase a score verdict.
@@ -35,6 +69,7 @@ Record:
 
 ## Gates
 
+- **Parity:** `exact_token_parity` requires matching token-ID hashes, `stop_reason`, `generated_count`, `cached_prompt_count`, and `reset_policy`. Same visible text with a changed EOS/length stop or cache reuse fails token parity and matched timing; `text_only_agreement` is labeled and is not a token-parity pass.
 - **Exactness:** token IDs match, or the first divergence and tolerance are explicitly accepted.
 - **NLL:** teacher-forced NLL matches at the recorded precision, or the delta is bounded and explained.
 - **Task quality:** no material regression on the held-out set; no cherry-picked examples.
@@ -57,6 +92,10 @@ Record:
 - Claiming "no quality loss" without a declared tolerance.
 - Treating a vendor or self-reported card as an independent quality result.
 - Accepting an approximate replacement because it is faster.
+- Reporting "N/N identical texts" or "reference hashes" without a `hash_input_kind`; a bare hash is not token parity.
+- Using the same visible text with a changed EOS/length stop or cache reuse to pass token parity or matched timing.
+- Recording only an aggregate match count instead of per-case `stop_reason`, `generated_count`, `cached_prompt_count`, and `reset_policy`.
+- Treating missing hash input kind, stop, cache, or reset data as silently equivalent.
 - A regression test that skips silently when its fixture cannot be found (for
   example a path relative to the working directory). Resolve fixtures from the
   script's own location and make a missing or wrong-length fixture a failure;
@@ -67,7 +106,7 @@ Record:
 
 ## Output
 
-A quality card with: reference, candidate, exactness, NLL, task quality, tolerance, the three separate verdicts (correctness, measurement completeness, speed comparability), and the speed-claim status.
+A quality card with: reference, candidate, per-case parity label (including `text_only_agreement` when applicable), hash input kind, stop reason, generated count, cached prompt count, reset policy, exactness, NLL, task quality, tolerance, the three separate verdicts (correctness, measurement completeness, speed comparability), and the speed-claim status.
 
 ## When not to use
 
