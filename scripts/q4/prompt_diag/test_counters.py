@@ -15,6 +15,11 @@ def populate(root):
             continue
         path=d/'private.jsonl'
         stream=list(map(json.loads,path.read_text().splitlines()))
+        binding=dict(run_id=a['run_id'],pid=a['before']['pid'],start_ticks=a['before']['start_ticks'],
+                     tier=a['extra_tier'],tid=777,thread_start_ticks=a['before']['start_ticks'],gpu_id=0)
+        a['counter_assignment']=binding
+        (d/'pending.json').write_text(json.dumps(a))
+        stream.append([a['origin_s']-1,'counter_assignment',binding])
         for i,row in enumerate(a['rows']):
             for j,phase in enumerate(('pre','post')):
                 t=(a['origin_s']+row['start_s'] if not j else a['origin_s']+row['end_s']+.1)
@@ -106,3 +111,46 @@ class Counters(unittest.TestCase):
         self.path.write_bytes(self.path.read_bytes()+b' ')
         with patch.object(c,'validate',return_value=arms),self.assertRaisesRegex(ValueError,'evidence drift'):
             c.collect_report(self.root,'null','extra')
+
+    def test_coordinated_substitution(self):
+        for changes in (dict(tid=779),dict(thread_start_ticks=self.arm['start_ticks']+1),dict(gpu_id=1)):
+            with self.subTest(changes=changes):
+                self.change(lambda samples:[s.update(changes) for s in samples])
+
+    def test_leader_ticks(self):
+        for delta in (0,1):
+            stream=list(map(c.parse,self.raw))
+            changes=dict(tid=self.arm['pid'],thread_start_ticks=self.arm['start_ticks']+delta)
+            for _,k,v in stream:
+                if k in ('counter','counter_assignment'):v.update(changes)
+            self.data['counter_assignment'].update(changes)
+            if delta:
+                with self.assertRaisesRegex(ValueError,'invalid thread assignment'):
+                    c.check_arm(self.arm,self.data,stream)
+            else:
+                self.assertEqual(len(c.check_arm(self.arm,self.data,stream)),3)
+
+    def test_assignment_integrity(self):
+        for variant in ('missing','duplicate','late','early','substitution','wrong_run','unrecorded'):
+            stream=list(map(c.parse,self.raw))
+            idx=next(i for i,r in enumerate(stream) if r[1]=='counter_assignment')
+            pending=self.data.copy()
+            if variant=='missing':stream.pop(idx)
+            if variant=='duplicate':stream.insert(idx,stream[idx])
+            if variant=='late':stream[idx][0]=self.data['origin_s']
+            if variant=='early':stream.insert(1,stream.pop(idx))
+            if variant=='substitution':
+                for _,k,v in stream:
+                    if k in ('counter','counter_assignment'):v['tid']=779
+            if variant=='wrong_run':stream[idx][2]['run_id']='other'
+            if variant=='unrecorded':pending.pop('counter_assignment')
+            with self.subTest(variant=variant),self.assertRaises(ValueError):
+                c.check_arm(self.arm,pending,stream)
+
+    def test_both_assignment_records_bound_to_review(self):
+        old=self.arm['hashes']
+        for name in ('pending.json','private.jsonl'):
+            p=self.path.parent/name
+            p.write_text(p.read_text().replace('"tid": 777','"tid": 779'))
+        changed=c.collect_report(self.root,'null','extra')[1]['hashes']
+        self.assertEqual({k for k in old if old[k]!=changed[k]}, {'pending.json','private.jsonl'})

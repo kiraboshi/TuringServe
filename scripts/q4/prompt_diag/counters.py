@@ -25,8 +25,9 @@ def ns(seconds):
 def check_arm(arm, pending, stream):
     """Validate records already bound to the original bytes by collect_report."""
     samples = [(ns(t),v) for t,k,v in stream if k=='counter']
+    assignments = [(i,ns(t),v) for i,(t,k,v) in enumerate(stream) if k=='counter_assignment']
     if arm['extra_tier'] is None:
-        require(not samples,'unexpected optional monitoring')
+        require(not samples and not assignments and 'counter_assignment' not in pending,'unexpected optional monitoring')
         return []
     rows = pending['rows']
     saved = [ns(t) for t,k,v in stream if k=='row']
@@ -35,7 +36,22 @@ def check_arm(arm, pending, stream):
     require(order==['counter','dispatch','counter','row']*len(rows),'counter stream order')
     origin = ns(pending['origin_s'])
     last = origin
-    previous = identity = None
+    require(len(assignments)==1,'one counter assignment required')
+    index,assigned_at,binding = assignments[0]
+    guards = [i for i,(_,k,_) in enumerate(stream) if k=='guard']
+    require(len(guards)>=2 and guards[1]<index and assigned_at<origin
+            and all(k!='counter' for _,k,_ in stream[:index]),'late or premature assignment')
+    fixed = dict(run_id=arm['run_id'],pid=arm['pid'],start_ticks=arm['start_ticks'],
+                 tier=arm['extra_tier'])
+    require(type(binding) is dict and set(binding)==set(fixed)|{'tid','thread_start_ticks','gpu_id'}
+            and same(binding,pending.get('counter_assignment'))
+            and all(same(binding[k],v) for k,v in fixed.items()),'assignment binding')
+    identity = tuple(binding[k] for k in ('tid','thread_start_ticks','gpu_id'))
+    tid,ticks,gpu = identity
+    require(all(type(x) is int for x in identity) and tid>0 and gpu>=0
+            and arm['start_ticks']<=ticks and ticks*10_000_000<=assigned_at
+            and (tid!=arm['pid'] or ticks==arm['start_ticks']),'invalid thread assignment')
+    previous = None
     pairs = []
     for i,row in enumerate(rows):
         start = origin+ns(row['start_s'])
@@ -53,8 +69,6 @@ def check_arm(arm, pending, stream):
             require(s['tid']>0 and arm['start_ticks']<=s['thread_start_ticks']
                     and s['thread_start_ticks']*10_000_000<=s['begin_ns'],'thread start')
             key = (s['tid'],s['thread_start_ticks'],s['gpu_id'])
-            if identity is None:
-                identity = key
             require(key==identity,'thread or GPU drift')
             lo,hi = (last,start) if j==0 else (end,saved[i])
             require(lo<=s['begin_ns']<s['end_ns']<=stamp<=hi,'counter timing window')

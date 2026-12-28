@@ -53,3 +53,16 @@ separate diagnostic check. The overhead scorer does not enforce it.
 Unit labels cannot establish sensor calibration or detect all mislabeled
 magnitudes. Instrumentation provenance and independent safety review
 remain external requirements.
+
+## Thread assignment before sampling
+
+For every instrumented arm, an independent supervisor must record one
+counter_assignment event after the second startup guard and strictly
+before origin, with the same assignment in pending.json under
+counter_assignment. Neither record may appear in a safety-only arm.
+The assignment contains exactly run_id, pid, start_ticks, tier, tid,
+thread_start_ticks and gpu_id. Bind the selected thread and device before
+observing any counter sample. The thread must already exist at assignment.
+For the process leader, thread_start_ticks must equal start_ticks.
+The two records are covered by the reviewed evidence hashes. Independent
+review must still verify actual membership and the supervisor's provenance.
