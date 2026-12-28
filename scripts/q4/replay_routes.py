@@ -65,11 +65,11 @@ def access(pool, capacity, keys):
     return len(missing)
 
 
-def replay(rows, capacities, verify=False):
+def replay(rows, capacities, verify=False, *, through_first=False):
     pools = [OrderedDict() for _ in capacities]
     result = []
     calls = iter(rows)
-    for predicted in (16, 384, 384, 384):
+    for predicted in ((16, 384) if through_first else (16, 384, 384, 384)):
         # The last layer of prefill has three cached operations. Carry state
         # forward but exclude those operations from decode denominators.
         prefill = misses = payload = 0

@@ -21,21 +21,37 @@ def counters(line):
     return row
 
 
-def feasible_payload(misses, payload):
+def size_counts(misses, payload):
     # Eight routes for each of 80 gate/up, 24 IQ3_S and 16 IQ4_XS matrices.
     # Relative to the smallest matrix, each larger one adds 12 or 38 blocks.
     extra, remainder = divmod(payload - 401408*misses, 4096)
     if remainder or extra < 0:
-        return False
+        return
     for large in range(min(misses, 16*8) + 1):
         medium, rest = divmod(extra - 38*large, 12)
         small = misses - medium - large
         if not rest and 0 <= medium <= 24*8 and 0 <= small <= 80*8:
-            return True
-    return False
+            yield small, medium, large
 
 
-def summarize(task, rows, predicted):
+def feasible_payload(misses, payload):
+    return next(size_counts(misses, payload), None) is not None
+
+
+def class_bounds(steps):
+    """Sum marginal extrema per step. Different extrema need not coexist."""
+    low, high, unique = [0]*3, [0]*3, 0
+    for row in steps:
+        options = list(size_counts(row["misses"], row["bytes"]))
+        require(options, "no feasible class counts")
+        unique += len(options) == 1
+        for i, values in enumerate(zip(*options)):
+            low[i] += min(values)
+            high[i] += max(values)
+    return dict(unique_steps=unique, minimum=low, maximum=high)
+
+
+def summarize(task, rows, predicted, bounds=False):
     require(predicted >= 2 and len(rows) == predicted, "incomplete or extra steps")
     # In these logs the final down projection can have width 1 even in prefill.
     require(rows[0]["unique"] > 320 and rows[0]["cached"] < 120, "ambiguous prefill")
@@ -52,13 +68,16 @@ def summarize(task, rows, predicted):
     total = sum(r["bytes"] for r in steps)
     missed = sum(r["misses"] for r in steps)
     direct = sum(r["direct"] for r in steps) if all("direct" in r for r in steps) else None
-    return dict(direct_bytes=direct, task=task, predicted=predicted, steps=len(steps), lookups=960*len(steps),
+    result = dict(direct_bytes=direct, task=task, predicted=predicted, steps=len(steps), lookups=960*len(steps),
                 misses=missed, bypass=sum(r["bypass"] for r in steps), payload_bytes=total,
                 bytes_per_miss=total/missed if missed else None,
                 bytes_per_step=total/len(steps))
+    if bounds:
+        result["class_bounds"] = class_bounds(steps)
+    return result
 
 
-def review(log):
+def review(log, bounds=False):
     models = re.findall(r"loading model '([^']+)'", log)
     require(len(models) == 1 and Path(models[0]).name ==
             "Qwen4-35B-A3B-UD-Q2_K_XL-00001-of-00002.gguf", "unexpected model")
@@ -90,7 +109,7 @@ def review(log):
             else:
                 require(predicted is not None and event.endswith("truncated = 0"),
                         "truncated or missing timing")
-                results.append(summarize(int(task), rows, predicted))
+                results.append(summarize(int(task), rows, predicted, bounds))
                 task = None
     require(task is None and results, "unfinished or empty log")
     return results
@@ -99,8 +118,9 @@ def review(log):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("log", type=Path)
+    parser.add_argument("--bounds", action="store_true", help="include per-size miss bounds")
     args = parser.parse_args()
     try:
-        print(json.dumps(review(args.log.read_text()), indent=2))
+        print(json.dumps(review(args.log.read_text(), args.bounds), indent=2))
     except (OSError, ValueError) as error:
         parser.error(str(error))

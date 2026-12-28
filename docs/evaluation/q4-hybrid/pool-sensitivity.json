@@ -1,0 +1,153 @@
+{
+  "task19": [
+    {
+      "slots": [
+        7280,
+        2184,
+        1456
+      ],
+      "task19_bytes": 9804005376
+    },
+    {
+      "slots": [
+        7170,
+        2282,
+        1456
+      ],
+      "task19_bytes": 9811681280
+    },
+    {
+      "slots": [
+        7225,
+        2233,
+        1456
+      ],
+      "task19_bytes": 9795584000
+    },
+    {
+      "slots": [
+        7335,
+        2135,
+        1456
+      ],
+      "task19_bytes": 9830096896
+    },
+    {
+      "slots": [
+        7390,
+        2086,
+        1456
+      ],
+      "task19_bytes": 9849487360
+    },
+    {
+      "slots": [
+        7144,
+        2184,
+        1554
+      ],
+      "task19_bytes": 9870483456
+    },
+    {
+      "slots": [
+        7212,
+        2184,
+        1505
+      ],
+      "task19_bytes": 9823051776
+    },
+    {
+      "slots": [
+        7348,
+        2184,
+        1407
+      ],
+      "task19_bytes": 9797058560
+    },
+    {
+      "slots": [
+        7416,
+        2184,
+        1358
+      ],
+      "task19_bytes": 9795330048
+    },
+    {
+      "slots": [
+        7280,
+        2048,
+        1566
+      ],
+      "task19_bytes": 9922551808
+    },
+    {
+      "slots": [
+        7280,
+        2116,
+        1511
+      ],
+      "task19_bytes": 9855500288
+    },
+    {
+      "slots": [
+        7280,
+        2252,
+        1401
+      ],
+      "task19_bytes": 9785491456
+    },
+    {
+      "slots": [
+        7280,
+        2320,
+        1346
+      ],
+      "task19_bytes": 9791455232
+    }
+  ],
+  "frozen": [
+    7280,
+    2252,
+    1401
+  ],
+  "stock": [
+    {
+      "prefill_misses": 0,
+      "decode_lookups": 367680,
+      "decode_misses": 22774,
+      "decode_bytes": 9804005376
+    },
+    {
+      "prefill_misses": 9,
+      "decode_lookups": 367680,
+      "decode_misses": 24918,
+      "decode_bytes": 10763010048
+    },
+    {
+      "prefill_misses": 6,
+      "decode_lookups": 367680,
+      "decode_misses": 21602,
+      "decode_bytes": 9354690560
+    }
+  ],
+  "selected": [
+    {
+      "prefill_misses": 0,
+      "decode_lookups": 367680,
+      "decode_misses": 22701,
+      "decode_bytes": 9785491456
+    },
+    {
+      "prefill_misses": 9,
+      "decode_lookups": 367680,
+      "decode_misses": 24838,
+      "decode_bytes": 10754228224
+    },
+    {
+      "prefill_misses": 6,
+      "decode_lookups": 367680,
+      "decode_misses": 21590,
+      "decode_bytes": 9368453120
+    }
+  ]
+}

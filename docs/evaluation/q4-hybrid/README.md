@@ -360,3 +360,31 @@ The separate warmups each recorded 4980 misses and 2144608256 payload bytes over
 Across the two qualifying positions, split pools reduced reported decode matrix payload by **42.9%** (10673176576 versus 18698174464 bytes). Misses fell **42.8%** (24849 versus 43408 per 735360 lookups). Bytes per miss were similar at 429521 versus 430754. Direct pinned-source bytes accounted for all reported decode payload. Neither layout recorded admission bypasses.
 
 These are logical copy counts for one repeated prompt and one launch order. They do not measure physical bus traffic or establish a speedup. The equal-cap timing screen above was separate. Defaults remain unchanged.
+
+### Miss counts by size on the repeated prompt
+
+Run `python3 scripts/q4/review_io.py --bounds server.log` on each diagnostic log. For each decode step the parser enumerates integer counts compatible with its miss total and payload, subject to at most 640 small, 192 medium and 128 large copies. Nineteen medium copies weigh exactly as much as thirteen small and six large copies. Summing each class's per-step extrema yields marginal bounds. The three minima or maxima need not be jointly attainable.
+
+| Layout and position | Unambiguous steps of 383 | 401408 bytes | 450560 bytes | 557056 bytes |
+|---|---:|---:|---:|---:|
+| Split 1 | 289 | 7278–9319 | 2383–5366 | 777–1719 |
+| Split 4 | 322 | 6593–7789 | 2371–4119 | 716–1268 |
+| Unsplit 1 | 200 | 10810–15373 | 3157–9826 | 979–3085 |
+| Unsplit 4 | 200 | 10980–15465 | 3253–9808 | 1005–3075 |
+
+The small class has fewer misses with split pools at both positions even at the extremes. The other ranges overlap. Counts alone cannot tell us the benefit of adding another slot.
+
+### Equal-byte allocation sensitivity on the older route trace
+
+Keep the stock 7280/2184/1456 split. The [offline screen](pool-sensitivity.json) transferred one or two minimum equal-byte bundles between each pair of size classes in either direction. All twelve alternatives and stock hold 4717346816 bytes. Selection minimized task 19 decode payload with ties favoring stock then lexicographic slot counts. The frozen choice exchanged 55 large slots for 68 medium ones. Both simulations start from warmup and carry state through every prefill and request. Tasks 405 and 791 are sequential checks on a previously examined trace.
+
+| Task | Stock bytes | 7280/2252/1401 bytes | Change |
+|---|---:|---:|---:|
+| 19 (selection) | 9804005376 | 9785491456 | −0.189% |
+| 405 | 10763010048 | 10754228224 | −0.082% |
+| 791 | 9354690560 | 9368453120 | +0.147% |
+
+The last two requests together moved 4980736 more simulated bytes with the selected layout. This small, inconsistent result gives no reason for a GPU trial. To reproduce with the archived log, save the first command's output before scoring the later tasks.
+
+    python3 scripts/q4/pool_sensitivity.py route-1.log > frozen.json
+    python3 scripts/q4/pool_sensitivity.py route-1.log --frozen frozen.json
