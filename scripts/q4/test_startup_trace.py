@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 import unittest
 
 from startup_trace import PHASES, parse
@@ -45,6 +47,17 @@ class StartupTrace(unittest.TestCase):
             self.assertEqual(result["phases"]["load_all_data"]["status"], status)
             self.assertNotIn("load_all_data", result["measured_host_us"])
             self.assertEqual(result["phases"]["pin"]["status"], "missing")
+
+    def test_documented_pin_shortfall(self):
+        guide = Path(__file__).resolve().parents[2] / "docs/evaluation/q4-hybrid/startup-trace.md"
+        example = guide.read_text().split("### Complete trace with a pin shortfall", 1)[1]
+        lines = example.split("```text\n", 1)[1].split("```", 1)[0].splitlines()
+        expected = json.loads(example.split("```json\n", 1)[1].split("```", 1)[0])
+        result = parse(lines, pin_manifest="qwen4-f24fad17")
+        self.assertEqual(result["phases"]["pin"]["status"], "ok")
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["pin_check"]["status"], "short")
+        self.assertEqual({key: result[key] for key in expected}, expected)
 
     def test_optional_manifest(self):
         self.assertNotIn("pin_check", parse(BASE + records("pin")))
