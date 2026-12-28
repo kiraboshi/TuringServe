@@ -36,3 +36,15 @@ same existing GGUF through the same server would leave its tensor layout
 unchanged. Skip a GPU comparison for this PR on the current artifact.
 Revisit when converting source weights, with before-and-after tensor names,
 types and output checks. The feed had no exact prior PR key at this check.
+
+## ReplaySSM for Mamba-2 · watch
+
+The 12:50 UTC feed surfaced [#34708](https://github.com/ggml-org/llama.cpp/pull/34708)
+at cf5ef75f7e7a. It buffers inputs for accepted-token replay during speculative
+rollback. Its companion [#34709](https://github.com/ggml-org/llama.cpp/pull/34709)
+at 573c1420e011 extends checkpoint windows to ordinary decoding. Both PRs
+describe Mamba-2 state updates. The local Qwen4 recurrent layers use Gated
+DeltaNet. Skip a GPU trial until there is a compatible implementation.
+For any future port, check state recovery after partial acceptance and exact
+window boundaries before benchmarking memory traffic. The second PR came
+from following the first PR's dependency link.
