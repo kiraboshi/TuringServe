@@ -32,17 +32,21 @@ def request(warm, count, full=False):
     return rows[:-5] + [POST] + decode + rows[-5:]
 
 
-class Capture(unittest.TestCase):
-    def setUp(self):
-        self.w = request(True, 16)
-        self.m = request(False, 384)
-        self.log = START + self.w + self.m
-        self.rows = [dict(position=i, prompt_sha256=digest(PROMPTS[0]), done=True,
+def client_rows():
+    return [dict(position=i, prompt_sha256=digest(PROMPTS[0]), done=True,
                           finish="length", text_sha256=EXPECTED[0] if i else WARM,
                           match=True if i else None, start_s=i*3, end_s=i*3+2, ttft_ms=250, wall=100+i*3,
                           timings=dict(predicted_n=n, prompt_n=56, cache_n=0, predicted_ms=500),
                           memory_some_us=0, memory_full_us=0, io_some_us=0, io_full_us=0)
                      for i, n in enumerate((16, 384))]
+
+
+class Capture(unittest.TestCase):
+    def setUp(self):
+        self.w = request(True, 16)
+        self.m = request(False, 384)
+        self.log = START + self.w + self.m
+        self.rows = client_rows()
 
     def test_controls(self):
         for full in (False, True):

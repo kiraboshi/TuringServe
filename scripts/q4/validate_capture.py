@@ -72,7 +72,14 @@ def check_client(row, i, previous):
             row["timings"]["prompt_n"], row["timings"]["predicted_n"])), "invalid counts")
 
 
-def review(lines, rows, preflight):
+def load_capture(root):
+    path = root / "preflight.jsonl"
+    pre = load_jsonl(path) if path.exists() else []
+    return ((root / "log").read_text().splitlines(), load_jsonl(root / "results"),
+            pre[0] if len(pre) == 1 else {})
+
+
+def review(lines, rows, preflight, *, trace=True):
     require(len(rows) == 2, "expected exactly two client records")
     reports = {}
     previous = 0
@@ -83,8 +90,8 @@ def review(lines, rows, preflight):
     seconds = preflight.get("seconds")
     reports["preflight"] = psi(preflight, seconds if number(seconds) and seconds >= 5 else None, preflight=True)
     warm, measured = intervals(lines)
-    return dict(structural_ok=True, warmup=validate(warm, project2=True, warmup=True),
-                measured=validate(measured, project2=True), pressure=reports,
+    return dict(structural_ok=True, warmup=validate(warm, project2=True, warmup=True, trace=trace),
+                measured=validate(measured, project2=True, trace=trace), pressure=reports,
                 pressure_eligible=all(report["ok"] for report in reports.values()))
 
 
@@ -93,10 +100,7 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     root = parser.parse_args().directory
     try:
-        path = root / "preflight.jsonl"
-        pre = load_jsonl(path) if path.exists() else []
-        result = review((root / "log").read_text().splitlines(), load_jsonl(root / "results"),
-                        pre[0] if len(pre) == 1 else {})
+        result = review(*load_capture(root))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError) as exc:
         parser.error(str(exc))
     print(json.dumps(result))

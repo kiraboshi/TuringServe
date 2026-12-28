@@ -56,3 +56,11 @@ This closes the static review. The installed launcher, executable and seven proj
 The collector and offline reviewer apply the same timing gate to both requests. First visible text must arrive strictly after dispatch timing begins and no later than completion. Server decode duration may exceed the measured client interval by at most 0.001 ms for rounding. These checks detect inconsistent records. Exclude staging diagnostics from speed comparisons.
 
 The [offline tests](../../../scripts/q4/test_collect_stage.py) substitute synthetic streams and reference digests and mock the HTTP connection. No live collector run has been verified.
+
+## Compare a diagnostic pair offline
+
+Run `python3 scripts/q4/compare_stage.py OFF_DIR ON_DIR` on two distinct directories in the [capture format](#offline-two-request-check). The [comparator](../../../scripts/q4/compare_stage.py) requires each arm to match the fixed lighthouse prompt and response hashes, token counts and release sequence. OFF must contain no staging records and ON must contain two complete sets. Verify build identities and actual mappings separately.
+
+The report aligns 16 warmup and 384 measured IO records by request and zero-based step. Step 0 is prefill. It compares width, unique count, logical bytes, reads, cached operations, misses, bypass, direct bytes, cumulative naps, inline IDs and pairs. It reports the first differing step with both values for each changed field and counts all differing steps. Identical counters cannot prove identical expert IDs or route order.
+
+Pressure eligibility is independent of counter agreement. Exit 0 means both checks passed. Exit 1 reports a divergence or ineligible pressure. Exit 2 rejects invalid evidence, including malformed counters and fixture mismatches. Timing remains a consistency check only. The report excludes wait and staging durations and gives no speed verdict. [Regression cases](../../../scripts/q4/test_compare_stage.py) use synthetic pairs only.
