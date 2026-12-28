@@ -90,3 +90,21 @@ Under those assumptions, 49 of 120 projections pass this size test and
 traffic or latency. Before allocating a GPU window, check the unsplit
 layout and staging fallback for the smaller projections. Keep this
 candidate separate from comparisons that assume equal cache coverage.
+
+### Unsplit and streaming alternatives
+
+At a 4,500 MiB budget with 40 cache layers, the [unsplit layout](../../../ggml/src/ggml-cuda/moe_cache.cuh#L232-L240)
+uses 560,560 bytes per slot. It fits 8,417 slots versus 10,920 split
+slots. Under the contiguous shape assumptions above, both IQ3 types divide
+the slot stride evenly. The four narrower types need row alignment.
+The [offline check](check_slot_layout.py) exhaustively tested both matrix
+orientations at every slot and found enough padding in each case.
+Run `python3 check_slot_layout.py` to reproduce the arithmetic.
+
+If the cache path declines a tensor, the [staging path](../../../ggml/src/ggml-cuda/moe_cache.cuh#L802-L877)
+copies selected experts and remaps their IDs, or copies the whole layer
+when at least three quarters of experts are selected. It then dispatches
+MMVQ or MMQ. This is a source-level feasibility check. The script models
+layout only and does not test loading, kernel execution or output quality.
+For a future trial, verify real strides and compare bytes staged and
+cache hits at equal memory budgets before interpreting throughput.
