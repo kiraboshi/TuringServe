@@ -1,6 +1,6 @@
 # How much table prefill repeats?
 
-The changed lookup and its exact repeat consumed **65.5–66.5% of cold three-turn server prefill**. Some of that work remains even with a checkpoint. At 48 rows, disabling reuse only on the opener removed 858 evaluated tokens across the two follow-ups versus always-on reuse. Their combined prefill fell by 5.42–5.44 seconds and client wall time fell by 5.43–5.46 seconds. The opener itself still processed all 570 tokens.
+The changed lookup and its exact repeat consumed **65.5–66.5% of cold three-turn server prefill**. Some of that work remains even with a checkpoint. At 48 rows, disabling reuse only on the opener removed 858 evaluated tokens across the two follow-ups versus always-on reuse. Their combined prefill fell by 5.41–5.44 seconds and client wall time fell by 5.43–5.46 seconds. The opener itself still processed all 570 tokens.
 
 ## Cold reference
 
