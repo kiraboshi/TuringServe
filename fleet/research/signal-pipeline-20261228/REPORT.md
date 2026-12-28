@@ -32,6 +32,16 @@ upstream and `f24fad17c2c4` in the manifest. This metadata comparison
 does not identify what changed. Record both hashes before pooling runs
 and treat a changed pair as a separate baseline. No model files were fetched.
 
+### Reproducing the benchmark model
+
+Both shard names and full LFS SHA-256 values match the benchmark manifest
+at [Unsloth revision 96e5c3b](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/96e5c3b00468ea3104ada0e887e6cd2d0b16f605/UD-Q2_K_XL).
+This was the newest matching pair among the 25 revisions checked.
+The next newer entry, [4227bd6](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/4227bd673ac156ccf4b04a2c3779a43ab8aebd42/UD-Q2_K_XL),
+already differs on shard 1. Use the matching revision and verify both
+hashes for reproduction. Multiple revisions share the same pair, so the
+hashes alone cannot identify the original download revision.
+
 ## Decisions in priority order
 
 | Source | Decision | Next check |
