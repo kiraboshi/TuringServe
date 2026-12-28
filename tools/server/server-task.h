@@ -56,6 +56,7 @@ enum stop_type {
 struct task_params {
     bool stream          = true;
     bool include_usage   = false;
+    bool shared_prefix_opener = false; // prefer a reusable pre-tail checkpoint for a new text session
     bool cache_prompt    = true; // remember the prompt to avoid reprocessing all prompt
     bool return_tokens   = false;
     bool return_progress = false;

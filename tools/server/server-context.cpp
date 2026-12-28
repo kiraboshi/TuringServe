@@ -106,6 +106,7 @@ struct server_slot {
 
     int32_t n_prompt_tokens_cache     = 0;
     int32_t n_prompt_tokens_processed = 0;
+    bool opener_saved = false; // only a checkpoint written by this request can replace prompt-end
 
     size_t last_nl_pos = 0;
 
@@ -227,6 +228,7 @@ struct server_slot {
         SLT_DBG(*this, "%s", "\n");
 
         n_prompt_tokens_cache = 0;
+        opener_saved = false;
         kv_snapshot_prefix_pending = false;
         t_vision_encode = 0.0;
 
@@ -1195,6 +1197,24 @@ private:
         return false;
     }
 
+    // Preserve the user boundary and use the second checkpoint for a mutable suffix.
+    // A hint only affects snapshot placement. Restore still checks the actual token prefix.
+    int32_t opener_boundary(const server_slot & slot) const {
+        const auto & task = *slot.task;
+        if (!task.params.shared_prefix_opener || !task.params.cache_prompt ||
+            task.type != SERVER_TASK_TYPE_COMPLETION || params_base.n_ctx_checkpoints < 2 ||
+            n_swa != 0 || task.params.n_before_user <= 0 || task.params.n_before_gen_think > 0 ||
+            task.tokens.has_media() || slot.prompt.tokens.has_media() ||
+            (ctx_tgt_seq_rm_type != COMMON_CONTEXT_SEQ_RM_TYPE_FULL &&
+             ctx_tgt_seq_rm_type != COMMON_CONTEXT_SEQ_RM_TYPE_RS)) {
+            return -1;
+        }
+        const int32_t tail = std::min(llama_n_batch(ctx_tgt), llama_n_ubatch(ctx_tgt));
+        const int32_t target = task.n_tokens() - tail;
+        return tail > 0 && target > int64_t(task.params.n_before_user) + params_base.checkpoint_min_step
+            ? target : -1;
+    }
+
     void try_create_post_prefill_checkpoint(server_slot & slot) {
         if (params_base.n_ctx_checkpoints <= 0 || !ctx_tgt || !slot.task) {
             return;
@@ -1226,6 +1246,11 @@ private:
         }
         if (!slot.prompt.checkpoints.empty() &&
             slot.prompt.n_tokens() <= slot.prompt.checkpoints.back().n_tokens) {
+            return;
+        }
+        // Fall back to the normal prompt-end checkpoint if the preferred save was skipped.
+        if (slot.opener_saved && !slot.prompt.checkpoints.empty() &&
+            slot.prompt.checkpoints.back().n_tokens == opener_boundary(slot)) {
             return;
         }
         // If we already placed a pre-<think> checkpoint right before the trailing
@@ -4686,6 +4711,10 @@ private:
 
                             const bool disk_snapshot_restored = try_restore_kv_snapshot(slot, input_tokens);
 
+                            SLT_INF(slot, "r114 cache=%d hint=%d tokens=%d lcp=%d disk=%d\n",
+                                    int(slot.task->params.cache_prompt), int(slot.task->params.shared_prefix_opener),
+                                    int(slot.task->n_tokens()), int(slot.prompt.tokens.get_common_prefix(input_tokens)),
+                                    int(disk_snapshot_restored));
                             if (slot.task->params.cache_prompt || disk_snapshot_restored) {
                                 // reuse any previously computed tokens that are common with the new prompt
                                 n_past = slot.prompt.tokens.get_common_prefix(input_tokens);
@@ -4922,6 +4951,7 @@ private:
 
                         slot.n_prompt_tokens_cache = n_past;
                         slot.n_prompt_tokens_processed = 0;
+                        slot.opener_saved = false;
 
                         slot.prompt.tokens.keep_first(n_past);
 
@@ -5058,6 +5088,7 @@ private:
 
                     const int32_t n_before_user = slot.task->params.n_before_user;
                     const bool n_before_user_known = n_before_user > 0;
+                    const int32_t opener = do_checkpoint ? opener_boundary(slot) : -1;
                     const int32_t n_before_gen_think = slot.task->params.n_before_gen_think;
                     const bool use_gen_think_ckpt =
                         params_base.n_ctx_checkpoints > 0 &&
@@ -5189,6 +5220,10 @@ private:
                             break;
                         }
 
+                        if (opener > 0 && slot.prompt.n_tokens() == opener) {
+                            break;
+                        }
+
                         // process the last few tokens of the prompt separately in order to allow for a checkpoint to be created.
                         // create checkpoints that many tokens before the end of the prompt:
                         //  - 4 + n_ubatch
@@ -5277,6 +5312,7 @@ private:
                         const bool is_allowed =
                             !n_before_user_known ||
                             is_on_user ||
+                            (opener > 0 && n_tokens_start == opener) ||
                             (is_after_user && near_prompt_end && !defer_final_to_post_prefill);
 
                         if (do_checkpoint && !is_allowed) {
@@ -5311,6 +5347,7 @@ private:
                     //       yet processed and therefore it is not part of the checkpoint.
                     if (do_checkpoint) {
                         create_checkpoint(slot, n_tokens_cur, pos_min, pos_max);
+                        slot.opener_saved = opener > 0 && n_tokens_start == opener;
                     }
 
                     // save reusable [system + tools] prefix disk snapshot right at n_before_user
