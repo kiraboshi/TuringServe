@@ -113,3 +113,5 @@ The frozen schedule, task-scoped server marker and row.evidence fields
 must agree on hint and cache. If a row also contains hint or cache at
 top level, accept only matching booleans or integer bits (0 or 1).
 A cached opener may have cache enabled and still reuse zero tokens.
+
+See [LAUNCH_RECORDS.md](LAUNCH_RECORDS.md) for the independent pre-review identity check.

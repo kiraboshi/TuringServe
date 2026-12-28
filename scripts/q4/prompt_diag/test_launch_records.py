@@ -1,0 +1,96 @@
+"""Independent synthetic roster oracle, never derived from the records under test."""
+from hashlib import sha256
+from pathlib import Path
+import json
+import tempfile
+import unittest
+
+from launch_records import check_launches
+from overhead import PIN
+from test_validate import build
+
+
+class LaunchRecords(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)/'arms'
+        self.root.mkdir()
+        build(self.root,'null')
+        self.path=self.root.parent/'roster.json'
+        self.doc=self.oracle('null')
+        self.pin=self.write()
+
+    def oracle(self,design):
+        rows=[]
+        for i,arm in enumerate('ABBABAABABABBABA'):
+            rows.append(dict(run_id=f'run{i}',block=i//4,position=i%4,arm=arm,
+                             hint=design=='primed' and arm=='B',
+                             extra_tier='extra' if design=='null' and arm=='B' else None,
+                             pid=300+i,start_ticks=10110+i*4000))
+        return dict(supervisor='test',collection='batch',boot_id='boot',clk_tck=100,
+                    schedule_sha256=PIN,design=design,tier='extra',launches=rows)
+
+    def write(self):
+        raw=json.dumps(self.doc).encode()
+        self.path.write_bytes(raw)
+        return ('test','batch','boot',sha256(raw).hexdigest())
+
+    def check(self):
+        return check_launches(self.root,self.doc['design'],'extra',roster=self.path,trusted_pin=self.pin)
+
+    def test_both_designs(self):
+        self.assertEqual(len(self.check()['arms']),16)
+        self.root=self.root.parent/'primed'
+        self.root.mkdir()
+        build(self.root,'primed')
+        self.doc=self.oracle('primed')
+        self.pin=self.write()
+        result=self.check()
+        self.assertEqual(result['launch_pin'],self.pin)
+        self.assertTrue(all(len(a['hashes'])==4 and 'approved' not in a for a in result['arms']))
+
+    def test_consistent_relabeling(self):
+        for field in ('run','pid'):
+            originals={}
+            for i in (0,1):
+                for name in ('pending.json','private.jsonl'):
+                    path=self.root/str(i)/name
+                    originals[path]=path.read_text()
+                    def label(j):return f'"run{j}"' if field=='run' else f'"pid": {300+j}'
+                    path.write_text(originals[path].replace(label(i),label(1-i)))
+            with self.assertRaisesRegex(ValueError,'roster mismatch'):self.check()
+            for path,text in originals.items():path.write_text(text)
+
+    def test_tick_relabeling(self):
+        for name in ('pending.json','private.jsonl'):
+            p=self.root/'0'/name
+            p.write_text(p.read_text().replace('10110','10111'))
+        with self.assertRaisesRegex(ValueError,'roster mismatch'):self.check()
+
+    def test_wrong_scope_even_with_fresh_digest(self):
+        for k,v in [('collection','other'),('boot_id','other'),('supervisor','other'),
+                    ('clk_tck',True),('schedule_sha256','bad'),('tier','different')]:
+            self.doc=self.oracle('null')
+            self.doc[k]=v
+            self.pin=self.write()
+            with self.subTest(k=k),self.assertRaises(ValueError):self.check()
+
+    def test_completeness_and_types(self):
+        for mutation in ('drop','duplicate','reorder','bool','unknown'):
+            self.doc=self.oracle('null')
+            rows=self.doc['launches']
+            if mutation=='drop':rows.pop()
+            if mutation=='duplicate':rows[1]=rows[0]
+            if mutation=='reorder':rows.reverse()
+            if mutation=='bool':rows[0]['block']=False
+            if mutation=='unknown':rows[0]['approved']=True
+            self.pin=self.write()
+            with self.subTest(mutation=mutation),self.assertRaises(ValueError):self.check()
+
+    def test_pin_and_location(self):
+        self.path.write_bytes(self.path.read_bytes()+b' ')
+        with self.assertRaisesRegex(ValueError,'untrusted'):self.check()
+        self.path=self.root/'0'/'roster.json'
+        self.pin=self.write()
+        with self.assertRaisesRegex(ValueError,'external'):self.check()
