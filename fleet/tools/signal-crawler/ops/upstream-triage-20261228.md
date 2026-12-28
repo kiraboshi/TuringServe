@@ -84,3 +84,12 @@ does not address its remaining cache misses.
 The reviewed head remained 5abf8df. Keep the current benchmark binary fixed.
 On the next upstream update, check the dispatched Turing kernel against
 the previous configuration before attributing any performance change.
+
+## 13:30 UTC update · Volta flash attention
+
+[PR 36106](https://github.com/ggml-org/llama.cpp/pull/36106) addresses a
+first-prompt failure on CUDA architecture 700. The [dispatch change](https://github.com/ggml-org/llama.cpp/blob/363aea821bf64dd8a9c9741ada559ca7b045a158/ggml/src/ggml-cuda/fattn.cu)
+skips the 16-column path when `volta_mma_available(cc)` is true. The tested
+sm_75 setup already completes these prompts. Skip a local speed trial.
+Revisit for a Volta compatibility report or a build targeting only older
+architectures. The Vulkan allocation proposal above still has the same head.
