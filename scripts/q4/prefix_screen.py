@@ -79,15 +79,55 @@ def validate(rows):
             raise ValueError("cache, count or visible-text mismatch")
 
 
-def run(port, output):
+def boundary():
+    now = time.monotonic()
+    totals = []
+    for name in ("memory", "io"):
+        line = Path("/proc/pressure", name).read_text().splitlines()[0]
+        if not line.startswith("some "):
+            raise ValueError("missing PSI some counter")
+        totals.append(int(line.split("total=")[1]))
+    return now, totals
+
+
+def pressure_delta(a, b):
+    dt = b[0] - a[0]
+    delta = [y-x for x, y in zip(a[1], b[1])]
+    if dt <= 0 or len(delta) != 2 or min(delta) < 0:
+        raise ValueError("invalid PSI sample interval")
+    return dt, delta
+
+
+def run(port, output, warm_psi=False):
     with urlopen(f"http://127.0.0.1:{port}/slots", timeout=5) as r:
         slots = json.load(r)
         if len(slots) != 1 or slots[0]["is_processing"]:
             raise ValueError("need one idle slot")
+    if warm_psi:
+        if not lookup(port, 0, False)["match"]:
+            raise ValueError("warmup lookup failed")
+        time.sleep(8)
+        for _ in range(15):
+            before = boundary()
+            time.sleep(5)
+            dt, (mem, io) = pressure_delta(before, boundary())
+            if mem < dt*10000 and io < dt*20000:
+                break
+        else:
+            raise ValueError("pressure remained elevated")
     rows = []
     for arm in ("A1", "B1", "B2", "A2"):
         for index in range(len(LOOKUPS)):
+            if warm_psi:
+                before = boundary()
+                if not rows:
+                    origin = before[0]
             row = lookup(port, index, arm.startswith("B") and index > 0)
+            if warm_psi:
+                after = boundary()
+                _, (mem, io) = pressure_delta(before, after)
+                row.update(start_s=before[0]-origin, end_s=after[0]-origin,
+                           memory_some_us=mem, io_some_us=io)
             rows.append(dict(arm=arm, **row))
             print(json.dumps(rows[-1]), file=output, flush=True)
             if not row["match"]:
@@ -99,6 +139,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--port", type=int, required=True)
+    parser.add_argument("--warm-psi", action="store_true",
+                        help="warm up, wait for low Linux pressure and record request stalls")
     args = parser.parse_args()
     with args.output.open("x") as stream:
-        run(args.port, stream)
+        run(args.port, stream, args.warm_psi)

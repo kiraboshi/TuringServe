@@ -1,6 +1,6 @@
 import unittest
 
-from prefix_screen import LOOKUPS, PREFIX, digest, validate
+from prefix_screen import LOOKUPS, PREFIX, digest, pressure_delta, validate
 
 
 def fixture():
@@ -18,6 +18,12 @@ def fixture():
 
 
 class TestPrefix(unittest.TestCase):
+    def test_psi(self):
+        self.assertEqual(pressure_delta((1, [1, 2]), (3, [7, 8])), (2, [6, 6]))
+        for end in [(1, [2, 3]), (2, [0, 3]), (2, [5])]:
+            with self.assertRaises(ValueError):
+                pressure_delta((1, [1, 2]), end)
+
     def test_partial_hit(self):
         validate(fixture())
 
