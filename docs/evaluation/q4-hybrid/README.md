@@ -177,3 +177,24 @@ Use the two-checkpoint server and the same single warmup as the earlier edit run
     python3 scripts/q4/boundary_screen.py --port 1248 raw.jsonl
     python3 scripts/q4/score_boundary.py raw.jsonl --log "$BOUNDARY_LOG" --export joined.jsonl
     python3 scripts/q4/score_boundary.py docs/evaluation/q4-hybrid/boundary1.jsonl
+
+### Physical microbatch size and cold prefill
+
+Run the stock server command with one checkpoint, a fixed logical batch of 128, and `-lv 4` for startup diagnostics. Set `-ub` to 128 or 64 before launch. A preliminary 128 run used lower verbosity and was excluded because the runtime batch sizes were absent from the log. Both measured launches had speculative decoding disabled. Verify the log entries for n_batch, n_ubatch, expert slots and registered weights before comparing.
+
+    python3 scripts/q4/microbatch_screen.py --port 1248 --warm-psi prefill.jsonl
+
+The recorded runs used a fresh process each, one separate uncached item-17 warmup on 48 rows, an eight-second pause and the five-second pressure gate. The client measures item 34 in 48, 80, 80 and 48 rows in that order. Both sizes require the visible answer 2258, five generated tokens, zero cached tokens and a complete stop. Compare server prompt_ms first and client first visible text second. Each request records monotonic boundaries and Linux pressure deltas. Exclude a position from paired timing if either request reaches 1% memory or 2% I/O stalls.
+
+| Launch | Expert cache | Physical batch | Slots | Prompt ms in request order |
+|---|---|---:|---:|---|
+| [A2](mbA2.json) | Automatic | 128 | 11,100 | 3673, 5918, 5635, 3617 |
+| [B1](mbB1.json) | Automatic | 64 | 11,250 | 5039, 8681, 8286, 5254 |
+| [B2](mbB2.json) | 4500 MiB | 64 | 10,920 | 5602, 8785, 8662, 5436 |
+| [A3](mbA3.json) | 4500 MiB | 128 | 10,920 | 3570, 5549, 5650, 3521 |
+
+Both automatic launches changed expert capacity along with microbatch size. Keep them descriptive. For the fixed pair, set TURINGSERVE_EXPERT_CACHE_MB=4500 before each launch. Both allocated 4498.8 MiB. All 16 measured answers passed, with no recorded thermal slowdown. Peak sampled CPU/GPU temperatures across launches were 89/75.91 °C.
+
+    python3 scripts/q4/compare_microbatch.py docs/evaluation/q4-hybrid/mbA3.json docs/evaluation/q4-hybrid/mbB2.json
+
+The comparator consumes the published packets, which combine the client rows with verified runtime settings. A3 exceeded the memory band at zero-based positions 0 and 2. B2 exceeded the I/O band at positions 0 and 1, including 2.0023% at position 0. Only the last 48-row pair qualified. Server prefill took 3521 ms at 128 versus 5436 ms at 64, and first visible text took 3546 versus 5466 ms. Neither 80-row pair qualified. Keep 128 for this setup. One qualifying pair cannot establish a general latency ratio or a decode result.

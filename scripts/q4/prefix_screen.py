@@ -102,23 +102,27 @@ def pressure_delta(a, b):
     return dt, delta
 
 
+def warmup(port):
+    if not lookup(port, 0, False)["match"]:
+        raise ValueError("warmup lookup failed")
+    time.sleep(8)
+    for _ in range(15):
+        before = boundary()
+        time.sleep(5)
+        dt, (mem, io) = pressure_delta(before, boundary())
+        if mem < dt*10000 and io < dt*20000:
+            break
+    else:
+        raise ValueError("pressure remained elevated")
+
+
 def run(port, output, warm_psi=False):
     with urlopen(f"http://127.0.0.1:{port}/slots", timeout=5) as r:
         slots = json.load(r)
         if len(slots) != 1 or slots[0]["is_processing"]:
             raise ValueError("need one idle slot")
     if warm_psi:
-        if not lookup(port, 0, False)["match"]:
-            raise ValueError("warmup lookup failed")
-        time.sleep(8)
-        for _ in range(15):
-            before = boundary()
-            time.sleep(5)
-            dt, (mem, io) = pressure_delta(before, boundary())
-            if mem < dt*10000 and io < dt*20000:
-                break
-        else:
-            raise ValueError("pressure remained elevated")
+        warmup(port)
     rows = []
     for arm in ("A1", "B1", "B2", "A2"):
         for index in range(len(LOOKUPS)):
