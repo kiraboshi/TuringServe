@@ -387,3 +387,20 @@ retains the [F8_E4M3 condition for routed few-row dispatch](https://github.com/g
 Shared helper changes also touch NVFP4. The active IQ3 and IQ4 expert
 tensors remain outside the new routed path. Keep the existing decision
 to skip a local benchmark for this change.
+
+### Dense activation reuse in #35006
+
+[PR 35006](https://github.com/ggml-org/llama.cpp/pull/35006) extends the
+[conversion scratch infrastructure](https://github.com/ggml-org/llama.cpp/pull/34122)
+for dense quantized matrix multiplication. The local performance branch
+at 0f1e7a1 lacks that infrastructure.
+
+The archived single-token graph contained 50 adjacent RMS normalization
+and multiply pairs. None fed the activation input of the 545 dense matrix
+multiplications when tracing through view and reshape operations. In the
+first layer a scale reshape separates normalization from multiplication.
+
+This decode graph cannot establish the prefill layout. Before considering
+a backport, check a multi-row prefill graph for eligible producer and
+consumer pairs. The proposal targets dense operations and provides no
+direct evidence of faster routed expert computation on this machine.
