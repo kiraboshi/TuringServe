@@ -116,3 +116,24 @@ allocation time and a successful device allocation. For the 8,417-slot
 case, use 40 cache layers with split pools and admission disabled. Record
 the runtime slot count and available memory. A smaller allocation or a
 disabled cache invalidates a comparison against that capacity.
+
+## Follow-up on the four MoE links in the social queue
+
+DeepSeek reviewed the primary sources on 28 December. These leads overlap
+the broader review above. Count each artifact once across the two lists.
+
+- **Check [Strata](https://github.com/Niko1221/Strata) for compatibility.**
+  First establish whether both engines can load the identical local weights,
+  tokenizer and separate embedding table within 8 GiB. If they can, compare
+  token IDs and negative log likelihood before measuring throughput, peak
+  resident memory and SSD reads. A change of quantization would require a
+  separate comparison.
+- **Watch [joint runtime optimization](https://arxiv.org/abs/2612.31103).**
+  Look for reproducible calibration data and code before evaluating changes
+  to routing or precision on Qwen4.
+- **Watch [M3MoE](https://arxiv.org/abs/2612.33424).** Its layer sensitivity
+  method could guide profiling. Visual token routing results do not establish
+  a gain on local text generation.
+- **Skip a local [Hy4.1 Flash](https://github.com/tencent-hunyuan/hy4.1-flash)
+  trial.** The model differs in size and architecture. Track its Engram table
+  offload separately for ideas about moving large lookup tables.
