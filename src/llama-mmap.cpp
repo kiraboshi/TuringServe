@@ -5,6 +5,7 @@
 #include "ggml.h"
 
 #include <cstring>
+#include <cstdlib>
 #include <climits>
 #include <limits>
 #include <stdexcept>
@@ -581,13 +582,45 @@ struct llama_mmap::impl {
             LLAMA_LOG_WARN("warning: posix_fadvise(.., POSIX_FADV_SEQUENTIAL) failed: %s\n",
                     strerror(errno));
         }
-        if (prefetch) { flags |= MAP_POPULATE; }
+        // Preserve one shared mapping. Opt in to limiting the range per syscall.
+        constexpr size_t chunk = 4u * 1024 * 1024;
+        const char * opt = prefetch ? std::getenv("TURINGSERVE_BOUNDED_PREFAULT") : nullptr;
+        const long page = opt && std::strcmp(opt, "1") == 0 ? sysconf(_SC_PAGESIZE) : 0;
+        const bool bounded = page > 0 && chunk % size_t(page) == 0;
+        if (prefetch && !bounded) { flags |= MAP_POPULATE; }
 #endif
         addr = mmap(NULL, file->size(), PROT_READ, flags, fd, 0);
         if (addr == MAP_FAILED) {
             throw std::runtime_error(format("mmap failed: %s", strerror(errno)));
         }
 
+#ifdef __linux__
+        if (bounded) {
+            const size_t end = std::min(size, prefetch);
+            bool advise_only = false;
+            for (size_t off = 0; off < end;) {
+                const size_t len = std::min(chunk, end - off);
+                void * part = static_cast<char *>(addr) + off;
+#ifdef MADV_POPULATE_READ
+                if (!advise_only && madvise(part, len, MADV_POPULATE_READ) != 0) {
+                    LLAMA_LOG_WARN("bounded prefault failed: %s, using WILLNEED advice\n", strerror(errno));
+                    advise_only = true;
+                }
+#else
+                advise_only = true;
+#endif
+                // No remap or manual dereference on failure. Ordinary page faults remain valid.
+                if (advise_only) {
+                    const int err = posix_madvise(part, len, POSIX_MADV_WILLNEED);
+                    if (err) {
+                        LLAMA_LOG_WARN("bounded WILLNEED failed: %s, using demand paging\n", strerror(err));
+                        break;
+                    }
+                }
+                off += len;
+            }
+        } else
+#endif
         if (prefetch > 0) {
             if (posix_madvise(addr, std::min(file->size(), prefetch), POSIX_MADV_WILLNEED)) {
                 LLAMA_LOG_WARN("warning: posix_madvise(.., POSIX_MADV_WILLNEED) failed: %s\n",
