@@ -277,3 +277,15 @@ Local Qwen4 pair counts still require separate instrumentation.
   completions. Revisit for multimodal round trips, where the rendered
   marker and the receiving endpoint must agree. This does not resolve
   the missing route on the installed server.
+
+### 15:40 UTC · attention dimensions and fusion baseline
+
+- [#35948 at 0365599](https://github.com/ggml-org/llama.cpp/pull/35948/commits/0365599884d3909da1fb9da86983da8860dbdd91)
+  targets two-stage asynchronous copies for 512-wide K/Q and V heads on
+  Ampere and newer hardware. The archived project2 model reports K and V
+  widths of 256 on SM75. Exclude this proposal from the local prefill test.
+- [#36126 at 6c00f87](https://github.com/ggml-org/llama.cpp/commit/6c00f87b2c71da62e57976a874ac145f4e4ff5ba)
+  supersedes the temporary same-job recording step described above.
+  The proposed CI workflow checks a committed CUDA baseline recorded on
+  a T4. This permits count regression checks across builds. Local paired
+  projection dispatch still needs its own counters.
