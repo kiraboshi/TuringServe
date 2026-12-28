@@ -379,3 +379,11 @@ running CUDA text inference. None supplies a new Qwen4 speed comparison.
 | [#36135](https://github.com/ggml-org/llama.cpp/pull/36135) | The prefill changes target AMD RDNA 2 through Vulkan. |
 | [#36134](https://github.com/ggml-org/llama.cpp/pull/36134) | Track separately for CUDA pooling correctness. |
 | [#36138](https://github.com/ggml-org/llama.cpp/pull/36138) | Check clients for conflicting token limits and completion counts before changing request validation. |
+
+### Merge check for #35548
+
+The [18:39 UTC merge](https://github.com/ggml-org/llama.cpp/commit/e87e6459b5c1c7cb0e4262b47b70b84c98eb032c)
+retains the [F8_E4M3 condition for routed few-row dispatch](https://github.com/ggml-org/llama.cpp/blob/20949c2b532cb800f4d6f58a54be2875fc5ecbdb/ggml/src/ggml-cuda/mmq-few.cu).
+Shared helper changes also touch NVFP4. The active IQ3 and IQ4 expert
+tensors remain outside the new routed path. Keep the existing decision
+to skip a local benchmark for this change.
