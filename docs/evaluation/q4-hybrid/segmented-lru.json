@@ -1,0 +1,116 @@
+{
+  "route_sha256": "15f4c0805f39a4fdc0969713870a5d0631af1c476babfa4bbe3fcee067855486",
+  "slots": [
+    7280,
+    2184,
+    1456
+  ],
+  "protected": [
+    5460,
+    1638,
+    1092
+  ],
+  "tasks": {
+    "warmup": {
+      "prefill": {
+        "scan16_misses": 24,
+        "slru_misses": 24,
+        "scan16_bytes": 10878976,
+        "slru_bytes": 10878976,
+        "delta_bytes": 0
+      },
+      "decode": {
+        "scan16_misses": 5238,
+        "slru_misses": 5238,
+        "scan16_bytes": 2261450752,
+        "slru_bytes": 2261450752,
+        "delta_bytes": 0
+      },
+      "total": {
+        "scan16_bytes": 2272329728,
+        "slru_bytes": 2272329728,
+        "delta_bytes": 0
+      }
+    },
+    "19": {
+      "prefill": {
+        "scan16_misses": 0,
+        "slru_misses": 0,
+        "scan16_bytes": 0,
+        "slru_bytes": 0,
+        "delta_bytes": 0
+      },
+      "decode": {
+        "scan16_misses": 22774,
+        "slru_misses": 22070,
+        "scan16_bytes": 9804005376,
+        "slru_bytes": 9500753920,
+        "delta_bytes": -303251456
+      },
+      "total": {
+        "scan16_bytes": 9804005376,
+        "slru_bytes": 9500753920,
+        "delta_bytes": -303251456
+      }
+    },
+    "405": {
+      "prefill": {
+        "scan16_misses": 9,
+        "slru_misses": 8,
+        "scan16_bytes": 4079616,
+        "slru_bytes": 3522560,
+        "delta_bytes": -557056
+      },
+      "decode": {
+        "scan16_misses": 24918,
+        "slru_misses": 23438,
+        "scan16_bytes": 10763010048,
+        "slru_bytes": 10123485184,
+        "delta_bytes": -639524864
+      },
+      "total": {
+        "scan16_bytes": 10767089664,
+        "slru_bytes": 10127007744,
+        "delta_bytes": -640081920
+      }
+    },
+    "791": {
+      "prefill": {
+        "scan16_misses": 6,
+        "slru_misses": 9,
+        "scan16_bytes": 2719744,
+        "slru_bytes": 4079616,
+        "delta_bytes": 1359872
+      },
+      "decode": {
+        "scan16_misses": 21602,
+        "slru_misses": 21831,
+        "scan16_bytes": 9354690560,
+        "slru_bytes": 9451520000,
+        "delta_bytes": 96829440
+      },
+      "total": {
+        "scan16_bytes": 9357410304,
+        "slru_bytes": 9455599616,
+        "delta_bytes": 98189312
+      }
+    }
+  },
+  "totals": {
+    "prefill": {
+      "scan16_bytes": 17678336,
+      "slru_bytes": 18481152,
+      "delta_bytes": 802816
+    },
+    "decode": {
+      "scan16_bytes": 32183156736,
+      "slru_bytes": 31337209856,
+      "delta_bytes": -845946880
+    },
+    "total": {
+      "scan16_bytes": 32200835072,
+      "slru_bytes": 31355691008,
+      "delta_bytes": -845144064
+    }
+  }
+}
