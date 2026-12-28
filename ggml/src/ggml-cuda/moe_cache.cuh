@@ -5,6 +5,9 @@
 #include "../ggml-q4-resident.h"
 #include "../ggml-q4-pools.h"
 #include "../ggml-q4-overlap.h"
+#ifdef GGML_CUDA_Q4_STAGE_TRACE
+#include "../ggml-q4-stage-trace.h"
+#endif
 #include "../ggml-moe-cache-config.h"
 
 #include <algorithm>
@@ -827,7 +830,14 @@ private:
         ggml_tensor ids_view = *ids;
 
         const bool direct = q4_is_pinned(src0->data, size_t(n_experts) * expert_bytes);
+#ifdef GGML_CUDA_Q4_STAGE_TRACE
+        static const bool trace_stage = q4_stage_trace::requested(std::getenv("TURINGSERVE_Q4_STAGE_TRACE"));
+        q4_stage_trace::counter staging(trace_stage, src0->name, n_experts, n_exp_used);
+#endif
         auto stage = [&](void * dst_ptr, const void * src_ptr, size_t bytes) {
+#ifdef GGML_CUDA_Q4_STAGE_TRACE
+            staging.stage(bytes);
+#endif
             if (direct) {
                 CUDA_CHECK(cudaMemcpyAsync(dst_ptr, src_ptr, bytes, cudaMemcpyHostToDevice, stream));
             } else {
@@ -869,6 +879,9 @@ private:
             ids_view.nb[3] = ids_view.nb[2];
             ids_for_mmq    = &ids_view;
         }
+#ifdef GGML_CUDA_Q4_STAGE_TRACE
+        staging.emit(stderr, n_tokens, n_used, stream_full, expert_bytes, direct);
+#endif
 
         if (dst->ne[2] <= mmvq_mmid_max && ggml_is_quantized(src0->type) && (src0->ne[0] % QK8_1 == 0)) {
             ggml_cuda_mul_mat_vec_q(ctx, &src0_staged, src1, ids_for_mmq, dst);

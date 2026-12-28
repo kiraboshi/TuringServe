@@ -131,6 +131,10 @@ if (CUDAToolkit_FOUND)
 
     add_compile_definitions(GGML_CUDA_PEER_MAX_BATCH_SIZE=${GGML_CUDA_PEER_MAX_BATCH_SIZE})
 
+    if (GGML_CUDA_Q4_STAGE_TRACE)
+        target_compile_definitions(ggml-cuda PRIVATE GGML_CUDA_Q4_STAGE_TRACE)
+    endif()
+
     if (GGML_CUDA_GRAPHS)
         add_compile_definitions(GGML_CUDA_USE_GRAPHS)
     endif()

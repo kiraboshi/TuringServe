@@ -68,3 +68,21 @@ The [synthetic witnesses](../../../scripts/q4/test_prefill_bounds.py) use 56 row
 python3 scripts/q4/prefill_bounds.py
 python3 -m unittest discover -s scripts/q4 -p 'test_prefill_bounds.py'
 ```
+
+## Opt-in staging diagnostic on the test branch
+
+The default CMake option `GGML_CUDA_Q4_STAGE_TRACE` is OFF. A separate diagnostic build requires `-DGGML_CUDA_Q4_STAGE_TRACE=ON` and the process must set `TURINGSERVE_Q4_STAGE_TRACE=1` before first staging. The runtime switch is read once. The [counter](../../../ggml/src/ggml-q4-stage-trace.h) accepts known gate, up and down names on layers 0–39 with 256 experts and eight selections. It emits only aggregate fields to stderr.
+
+Each [staged projection](../../../ggml/src/ggml-cuda/moe_cache.cuh#L833) reports layer, projection, token width, distinct experts, actual full or packed branch, bytes per expert, summed logical weight bytes, contiguous stage calls and pinned-source status. The hook counts the existing weight calls before submission. A full layer has one call **per projection**. Packed calls count contiguous runs. The ID remap, padding and any ring subdivisions are excluded. No IDs, tensor names, addresses or request contents are logged.
+
+Cached projections return earlier. A one-token fallback can stage too. Align records with separate request and chunk boundaries in an isolated run. Missing records alone cannot identify cache hits. There is no new device synchronization, event or transfer. An enabled stderr write under the existing cache lock can perturb host timing. Exclude diagnostic launches from throughput comparisons.
+
+### CPU-only review
+
+```sh
+c++ -std=c++17 -Wall -Wextra -Werror -Iggml/src scripts/q4/test_stage_trace.cpp -o /tmp/test_stage_trace
+/tmp/test_stage_trace
+python3 -m unittest discover -s scripts/q4 -p 'test_prefill*.py'
+```
+
+The [host test](../../../scripts/q4/test_stage_trace.cpp) checks disabled and invalid inputs, output fields, independent projections, 191 selected experts in one and 66 runs, and full staging at 192. With the build switch absent, preprocessing the cache header body after omitting includes and pragma lines matched cd40d0e with CUDART_VERSION unset and set to 12000. With the switch defined, the body contained one counter hook and one emission site. Runtime-off diagnostic builds still check the switch and have conditional accounting code. This source comparison cannot establish binary equality. CUDA compilation, runtime attribution and device behavior remain untested.
