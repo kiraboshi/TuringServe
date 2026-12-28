@@ -316,3 +316,18 @@ a fused matrix-matrix path with a different intermediate layout from the
 matrix-vector path used here. Reopen if a compatible implementation appears
 or a trace shows this workload dispatching the relevant matrix-matrix kernel.
 No new GPU comparison follows from this review.
+
+### 18:34 UTC · Flash Attention mask scanning
+
+[PR 33881](https://github.com/ggml-org/llama.cpp/pull/33881) concerns a
+partial final query tile. Astra flagged the
+[local dispatch condition](https://github.com/kiraboshi/TuringServe/blob/754046f47b7df3a8559394ec685609f8ca84e745/ggml/src/ggml-cuda/fattn-common.cuh#L1033-L1053).
+The mask scan requires a mask, a key length divisible by 256, and either
+at least 1,024 query positions or multiple query sequences.
+
+All four archived cross-prompt launch logs show Flash Attention enabled,
+one sequence and a physical microbatch limit of 128. The 2,048-token
+context capacity does not determine the current query length. Neither
+query condition applies to these runs. Revisit for larger microbatches
+or concurrent sequences. This assessment covers local dispatch only.
+The upstream patch and runtime behavior were not tested.
