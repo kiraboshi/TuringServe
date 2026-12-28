@@ -429,3 +429,21 @@ branch but does not guarantee MMQ. Look for fused gate/up execution,
 a dense MMQ down projection and a matching packed scratch write and read
 in the same invocation. This producer differs from the RMSNorm and scale
 pair in #35006. Neither reuse nor a performance gain is established.
+
+### 19:15 UTC · Which dense MMQ implementation should be profiled?
+
+Check the compiled architecture before using the DP4A threshold to plan a
+prefill sweep. At TuringServe `d46a6b8`, for a supported quantization with
+cuBLAS forcing disabled, `ggml/src/ggml-cuda/mmq.cu` accepts Turing MMA
+before reaching the NVIDIA DP4A fallback's 64-row cutoff. Forcing MMQ
+does not force DP4A. This eligibility check alone cannot identify the
+winning dispatch branch.
+
+For an SM75 device compilation, `common.cuh` defines
+`TURING_MMA_AVAILABLE` and `mmq.cuh` selects `vec_dot_mma`. The signed
+integer helpers in `mma.cuh` use multiple `m8n8k16` operations on Turing.
+[NVIDIA's PTX specification](https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#warp-level-matrix-instructions-mma)
+lists SM75 as the minimum target for this INT8 shape. Check the actual
+device image and join direct or capture selections to the relevant
+prefill request before attributing execution to this path. Replay alone
+provides no fresh selection. No speedup was measured.
