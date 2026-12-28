@@ -481,3 +481,21 @@ The technical-reference and curated searches surfaced distinct checks.
 The first used a coordinator lookup plus local review, the second a
 separate agent. A source already in the code can still fill a gap in
 review notes. This single comparison provides no estimate of search yield.
+
+### 19:20 UTC · Conditional 56-token Stream-K example
+
+Assume a 36-SM Turing device, dense Q8_0 MMQ, one channel and sample,
+full columns, Stream-K enabled and at least 48,384 bytes available per
+block for shared memory. The tile search in `mmq.cuh` skips width 56
+because widths from 48 require multiples of 16. Width 64 covers 56
+tokens in one tile column. Tile height is 128.
+
+| K | M | Output tiles | Integer wave efficiency | Grid blocks | Fixup |
+|---:|---:|---:|---:|---:|---|
+| 2048 | 512 | 4 | 11% | 36 | Yes |
+| 512 | 2048 | 16 | 44% | 36 | Yes |
+
+Both tile counts leave a remainder modulo 36. Each launch would request
+36 × 64 × 128 floats (1,179,648 bytes) for the reduction. This is a
+workspace size, not measured traffic. These hypothetical shapes do not
+establish actual dispatch, allocation cost or a reason to change defaults.

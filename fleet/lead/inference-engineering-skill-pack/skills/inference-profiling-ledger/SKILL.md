@@ -63,6 +63,21 @@ Record wall time at request start and monotonic timestamps at both edges. When t
 
 Use pressure counter deltas measured at the request boundaries. For a microsecond counter, divide its delta by 10,000 times elapsed seconds to obtain percent. Apply thresholds before rounding. In a repeated-prompt screen, keep warmup separate and compare eligible positions across runs. In the [two-run example](https://github.com/kiraboshi/TuringServe/commit/4b20e83153eb09f4b409fbd428b397b8c1ef884a), positions 1 and 3 qualified in one run and 1 and 4 in the other. Only position 1 overlapped, so the data could not establish a repeated trend.
 
+### Check phase labels before attributing CUDA work
+
+With TuringServe row and dense tracing enabled, group by submission and
+microbatch, then inspect the split, view bounds and invocation. Keep mixed
+or missing request and phase labels unknown. Continuous batching can mix
+prompt and generation rows. The legacy `q4trace::target_graph` label uses
+the generating list for the whole batch and can even label a prompt-only
+retry slice as decode. Never use it to fill an unknown phase.
+
+A verify operation includes its sampled anchor. A row record marks an
+attempt, so require separate outcome evidence before counting successful
+work or deduplicating retries. Direct and capture records show host
+selection. Replay supplies no new node selections. Validate completion
+and scratch reuse separately.
+
 ## Output
 
 A run directory with a manifest, raw logs, telemetry files, exactness/quality files, and a short report. Use [the run-packet template](../../templates/run-packet.md) and [the evidence schema](../../references/evidence-schema.md).
