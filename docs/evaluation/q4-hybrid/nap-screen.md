@@ -1,0 +1,33 @@
+# Mode 2 host sleep screen
+
+## Prior evidence
+
+The private nap archives include 150 versus 0 (a–d), 150 versus 100 (bd/be) and 100 versus 50 µs (bi/bj). The middle comparison already tested the proposed durations in mode 2. Its launcher selected blocking CUDA waits, a 3600 MiB cap, cache statistics and additional experimental switches including DOWN_DMA and CONV4. All four logs recorded 8730 slots. The measured visible hashes matched across arms at each position. Each arm generated 3 × 384 tokens after warmup.
+
+| Chronological archive | Requested µs | Sum of server decode ms | Recorded process CPU seconds |
+|---|---:|---:|---:|
+| bd150 | 150 | 24995.78 | 11.65 |
+| bd100 | 100 | 24720.26 | 11.76 |
+| be100 | 100 | 24736.74 | 11.62 |
+| be150 | 150 | 24972.93 | 11.41 |
+
+In the two adjacent comparisons 100 µs reduced decode time by 1.10% and 0.95% while CPU increased by 0.095 and 0.182 ms per generated token. These figures use the three logged server evaluation times and the JSONL completion CPU total. The old summaries lack full endpoint and pressure evidence. Their prompt counts (53, 52, 40) also differ from the fixtures below. Treat this as evidence of a possible tradeoff only.
+
+## Proposed bounded check
+
+No launch performed. The open question is whether the tradeoff persists on the [project2 profile](paired-projection.md#remaining-decode-cost-in-project2) with tracing off. Use four fresh private processes in order 150, 100, 100, 150. The sleep value is cached in a function-local static. Hold the installed binary, mapped libraries, model, command, pinning, power profile and effective environment fixed except for NAP_US. Keep blocking, statistics, tracing and prior experimental overrides unset. Use one slot, no speculation, context 2048, batches 128/128 and CPU expert placement. Require 10920 slots and 12656 MiB registered after warmup.
+
+Limit the entire series to 12 minutes and each arm to 180 seconds including startup and cleanup, with at most 120 seconds from client origin through the last CPU read. No retries or partial scoring. Each arm runs one uncached 16-token lighthouse warmup then lighthouse, cloud and library in fixed order at 384 tokens each. Use [repeat_decode](../../../scripts/q4/repeat_decode.py) settings, seed 42 and temperature zero. Require prompt counts 56, 56, 52, 59, zero cached tokens, matching prompt and visible output SHA-256 references, length termination and complete streams. This checks visible text and counts. Token IDs, logits and numerical parity remain untested.
+
+Before launch require independent review of the collector and scorer, exclusive ownership, verified manifest and mappings, private free loopback port, AC, no foreign GPU work, CPU below 79 °C, GPU below 65 °C and over 7000 MiB free. Monitor at least once per second through cleanup. Stop on missing coverage, AC loss, contention, CPU ≥94 °C, GPU ≥83 °C, throttle increment, thermal slowdown, deadline or any failed check. Require memory and I/O PSI some below 1% and 2% respectively over a five-second or longer ready-idle preflight and each request including warmup. Validate immediately before continuing. Confirm process exit and resource release between arms. Preserve private logs on failure. The offline scorer checks pressure and a guard attestation. Independent review of raw monitor coverage, allocation, flags, identity, deadlines and cleanup remains necessary.
+
+## Private input and scoring
+
+Run `python3 scripts/q4/nap_screen.py SCREEN.jsonl` offline. Write one object per launch in order. The [synthetic tests](../../../scripts/q4/test_nap_screen.py) illustrate the schema. Existing response logs alone lack CPU endpoints.
+
+* `env` is the exact projection of the verified environment onto the [scorer settings](../../../scripts/q4/nap_screen.py), with string values. Record integer `slots`, `pinned_mib`, `clk_tck` and boolean `guards_ok`. Only attest after independent guard review.
+* `preflight` contains seconds, memory_some_us and io_some_us. `rows` contains the four repeat_decode records with request pressure deltas. Record absolute monotonic `origin_s` on one boot. All request and CPU read times are relative to that origin.
+* Read the server process /proc/PID/stat immediately before the first measured request and after the third stream completes. For `before` and `after` record monotonic begin_s and end_s around the read. Keep each outer boundary within 100 ms of its request. Record integer pid, start_ticks (field 22), utime and stime (fields 14 and 15). Parse after the final closing parenthesis of comm. Verify process lifetime and same PID and start ticks across reads. Each launch needs a fresh identity.
+* CPU ms/token = 1000 × (Δutime + Δstime) / (CLK_TCK × 1152). This covers server threads during prefill, decode, streaming and gaps, excluding warmup, startup, client and monitor processes. The host reports SC_CLK_TCK = 100. Each field advances in 10 ms units. One tick contributes 0.00868 ms/token. Under truncation, each field delta has less than one tick of quantization error, giving less than 0.01737 ms/token per arm and 0.03473 per contrast. Read timing, accounting lag and unrelated activity add uncertainty beyond rounding.
+
+Report both 100 minus 150 contrasts (arm 2 minus 1 and 3 minus 4), all six matched prompt differences and CPU cost. Negative decode deltas favor 100. Mixed signs or ties are inconclusive. Flag a CPU increase beyond the rounding bound separately even if decode improves. Two pairs cannot justify a default change or a claim about untested prompt orders.

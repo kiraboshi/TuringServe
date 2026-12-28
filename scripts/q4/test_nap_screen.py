@@ -1,0 +1,63 @@
+import copy
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from nap_screen import FIXED, score
+
+
+class NapScreen(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name)/"screen.jsonl"
+        stock = Path(__file__).resolve().parents[2]/"docs/evaluation/q4-hybrid/stock3.json"
+        data = json.loads(stock.read_text())["stream"][:4]
+        self.arms = []
+        for i, nap in enumerate((150, 100, 100, 150)):
+            rows = copy.deepcopy(data)
+            for pos, row in enumerate(rows):
+                row.update(position=pos, start_s=pos*11, end_s=pos*11+10,
+                           wall=1000+i*200+pos*11, memory_some_us=0, io_some_us=0)
+                row["timings"]["predicted_ms"] = 8000 + nap + 10*i
+            env = {"TURINGSERVE_Q4_"+k: str(v) for k,v in dict(FIXED, NAP_US=nap).items()}
+            env["TURINGSERVE_EXPERT_CACHE_MB"] = "4500"
+            before = dict(pid=555, start_ticks=100+i*20000, utime=200, stime=100,
+                          begin_s=10.95, end_s=10.96)
+            after = dict(before, utime=1200+i, stime=200, begin_s=43.01, end_s=43.02)
+            self.arms.append(dict(env=env, slots=10920, pinned_mib=12656, guards_ok=True,
+                                  clk_tck=100, origin_s=100+i*200, before=before, after=after,
+                                  preflight=dict(seconds=5, memory_some_us=0, io_some_us=0), rows=rows))
+
+    def evaluate(self, arms):
+        self.path.write_text("".join(json.dumps(a)+"\n" for a in arms))
+        return score(self.path)
+
+    def test_units_order_and_pid_reuse_between_launches(self):
+        result = self.evaluate(self.arms)
+        left, right = result["delta_100_minus_150"]
+        self.assertAlmostEqual(left["decode_ms"], -40/384)
+        self.assertAlmostEqual(right["decode_ms"], -60/384)
+        self.assertAlmostEqual(left["cpu_ms"], 10/1152)
+        self.assertAlmostEqual(right["cpu_ms"], -10/1152)
+        self.assertAlmostEqual(result["per_generated_token"][0]["cpu_ms"], 11000/1152)
+
+    def test_rejections(self):
+        for path, value in [
+                (("env", "TURINGSERVE_Q4_NAP_US"), "100"), (("clk_tck",), 1000),
+                (("guards_ok",), False), (("origin_s",), 10), (("slots",), 8730),
+                (("before", "end_s"), 11.1), (("after", "start_ticks"), 12),
+                (("after", "pid"), 444), (("after", "stime"), 90),
+                (("after", "utime"), True), (("after", "begin_s"), 42.9),
+                (("preflight", "memory_some_us"), 50000), (("rows", 0, "io_some_us"), 200000),
+                (("rows", 3, "text_sha256"), "wrong"), (("rows", 2, "done"), False)]:
+            arms = copy.deepcopy(self.arms)
+            obj = arms[3]
+            for key in path[:-1]:
+                obj = obj[key]
+            obj[path[-1]] = value
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                self.evaluate(arms)
+        with self.assertRaises(ValueError):
+            self.evaluate(self.arms[:3])
