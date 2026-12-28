@@ -1,0 +1,80 @@
+{
+  "original": [
+    {
+      "prefill_misses": 24,
+      "decode_lookups": 14400,
+      "decode_misses": 5238,
+      "decode_bytes": 2261450752
+    },
+    {
+      "prefill_misses": 0,
+      "decode_lookups": 367680,
+      "decode_misses": 32452,
+      "decode_bytes": 13966237696
+    },
+    {
+      "prefill_misses": 9,
+      "decode_lookups": 367680,
+      "decode_misses": 40188,
+      "decode_bytes": 17342210048
+    },
+    {
+      "prefill_misses": 9,
+      "decode_lookups": 367680,
+      "decode_misses": 30589,
+      "decode_bytes": 13240975360
+    }
+  ],
+  "split": [
+    {
+      "prefill_misses": 24,
+      "decode_lookups": 14400,
+      "decode_misses": 5238,
+      "decode_bytes": 2261450752
+    },
+    {
+      "prefill_misses": 0,
+      "decode_lookups": 367680,
+      "decode_misses": 22774,
+      "decode_bytes": 9804005376
+    },
+    {
+      "prefill_misses": 9,
+      "decode_lookups": 367680,
+      "decode_misses": 24918,
+      "decode_bytes": 10763010048
+    },
+    {
+      "prefill_misses": 6,
+      "decode_lookups": 367680,
+      "decode_misses": 21602,
+      "decode_bytes": 9354690560
+    }
+  ],
+  "unsplit": [
+    {
+      "prefill_misses": 24,
+      "decode_lookups": 14400,
+      "decode_misses": 5238,
+      "decode_bytes": 2261450752
+    },
+    {
+      "prefill_misses": 0,
+      "decode_lookups": 367680,
+      "decode_misses": 34959,
+      "decode_bytes": 15072780288
+    },
+    {
+      "prefill_misses": 9,
+      "decode_lookups": 367680,
+      "decode_misses": 43264,
+      "decode_bytes": 18683805696
+    },
+    {
+      "prefill_misses": 9,
+      "decode_lookups": 367680,
+      "decode_misses": 32356,
+      "decode_bytes": 13991706624
+    }
+  ]
+}

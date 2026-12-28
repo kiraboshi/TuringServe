@@ -318,3 +318,28 @@ In [moe_cache.cuh](../../../ggml/src/ggml-cuda/moe_cache.cuh), TURINGSERVE_EXPER
 Use existing single-slot, non-speculative logs with this model and layout. The parser requires one distinguishable prefill record per task, followed by exactly predicted tokens minus one records with width 1, unique 320 and cached 120. Even a prefill record can end at width 1. Mixed or missing steps, overlapping requests, truncation and unsupported layouts invalidate the summary. Task boundaries are inferred from serial server logging. Check output hashes, prompt counts, effective flags and pressure separately.
 
 If a new workload needs these counts, use one separate diagnostic capture with TURINGSERVE_Q4_IO=1 and the same reference fixture. Keep timed runs uninstrumented. Trace mode can enable CUDA timing events even with DMA overlap off on the split path. If attribution by matrix class becomes necessary, the smallest engine addition would be opt-in per-size miss counters at the existing local_misses update, reset and emitted alongside q4-io. Require their sum and size-weighted sum to reproduce misses and bytes on fully cached steps. No engine change is needed for aggregate payload.
+
+## Historical route replay at 4500 MiB
+
+A separate synthetic Qwen4-35B-A3B UD-Q2_K_XL run logged eight ordered expert IDs and a miss count per cached projection. The original instrumented server used 8730 split slots at a 3600 MiB cap, PROJECT=2 and a different workload. Its single 16-token warmup preceded three 384-token responses with 53, 52 and 40 prompt tokens. This cannot explain the observed timings of the later repeated 56-token prompt.
+
+The [replay](../../../scripts/q4/replay_routes.py) verifies the canonical record digest and task boundaries, then reproduces all 139692 recorded per-call miss counts before changing capacities. It touches hits before inserting misses, caps heat at seven and ages up to 16 tail candidates on eviction. The key is layer, projection and expert. One cache starts empty per layout and persists through all four tasks. Each task begins with three cached layer-39 prefill projections. They update state separately from the 15 warmup or 383 measured decode steps. Each measured task contributes 383 × 120 × 8 = 367680 decode lookups.
+
+| Simulated layout | Slots | Task 19 misses | Task 405 misses | Task 791 misses | Decode bytes |
+|---|---:|---:|---:|---:|---:|
+| Split | 7280 + 2184 + 1456 | 22774 | 24918 | 21602 | 29921705984 |
+| Unsplit | 8417 | 34959 | 43264 | 32356 | 47748292608 |
+
+The [per-task aggregates](route-replay.json) include the warmup first. Across the three measured requests the simulation predicts 69294 versus 110579 misses and 37.3% lower payload for split. The simulation holds routes and cache eligibility fixed and charges actual matrix sizes in both layouts. It cannot predict latency, pressure or router changes. Only the original split configuration has per-call ground truth. The raw server log stays local. Reproduction requires that specific archived log.
+
+    python3 scripts/q4/replay_routes.py /path/to/route-1.log
+
+Rejected alternatives include the DeepSeek trace (six IDs per layer, IDs up to 383), graph-only Q4TRACE summaries and partial Q4TRACE1 training records (layers 32–38 have 1175 rows each, layer 39 has 1184, no task alignment). Aggregate q4-io counts cannot reconstruct eviction order.
+
+### Current fixture diagnostic plan
+
+No matching 10920 or 8417 slot q4-io capture was found in the checked benchmark archives. The installed CUDA library contains TURINGSERVE_Q4_IO and the summary format. For direct counts on the newer fixture, use the equal-cap protocol above with TURINGSERVE_Q4_IO=1 on both fresh servers. Keep the original 16-token warmup and four independent 384-token requests in order. No route dump is needed. Do not compare traced timings.
+
+* Check binary and library identities, single slot, 128/128, 40 layers, slabs enabled, DMA, project, admission and speculation off. Require free-before above 5340.1 MiB, correct pool flag, allocation and slot counts. Stop on clipping, output mismatch or guard failure.
+* Retain exclusive GPU use, AC power, cooling, CPU below 94 °C, GPU below 83 °C, no throttle rise or GPU thermal slowdown. Apply the same five-second pressure preflight and 1% memory / 2% I/O request gates. Keep excluded counts labeled separately.
+* Verify the fixed fixture hash, 56 prompt tokens, zero reuse, length finish and stream completion with review_decode_screen.py. Require review_io.py to recover one prefill row per request, 15 warmup steps and 383 steps per measured task. Check matched positions and actual flags before comparing misses and payload. Fail closed on missing, mixed or unassigned records.
