@@ -1,4 +1,7 @@
 -- A review queue, never evidence of a performance gain. No social text or handles.
+-- Relevance = topic keywords only. Novelty = earliest qualifying current observation age, separate from relevance.
+-- Ambiguous "moe" matches (e.g. anime/name noise) are excluded unless the post
+-- also has technical context; genuine MoE inference posts are retained.
 WITH qualified AS (
  SELECT a.canonical_url AS url, o.post_uid, o.observed_at,
         CASE WHEN d.body ~* '(qwen[- ]?4|turingserve|sm_?75|2070)' THEN 3
@@ -13,10 +16,16 @@ WITH qualified AS (
    AND d.retention_deadline>now() AND o.arm_id IN ('live-bsky-search-20261228','live-mastodon-tag-20261228')
    AND NOT EXISTS (SELECT FROM signal.tombstones t WHERE t.post_uid=o.post_uid
                    AND (t.record_key IS NULL OR t.record_key=o.record_key))
-   AND d.body ~* '(llama[.]cpp|qwen[- ]?4|turingserve|sm_?75|2070|expert cach|offload|speculative decoding|kv cach)'
+   AND (d.body ~* '(llama[.]cpp|qwen[- ]?4|turingserve|sm_?75|2070|expert cach|offload|speculative decoding|kv cach)'
+        OR (d.body ~* '(^|[^a-z])moe([^a-z]|$)'
+            AND d.body ~* '(inference|model|expert|quant|gguf|vllm|sglang|offload|cache|memory|gpu|sparse|routing|precision|\mbits?\M|llama|qwen|deepseek|turingserve|sm_?75|2070)'))
    AND a.canonical_url ~ '^https://(github[.]com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(/pull/[0-9]+)?|arxiv[.]org/abs/[0-9]{4}[.][0-9]{4,5}(v[0-9]+)?)$'
 )
 SELECT url, max(relevance) AS topic_priority, count(DISTINCT post_uid) AS linked_posts,
-       max(observed_at) AT TIME ZONE 'UTC' AS latest_observation_utc
+       min(observed_at) AT TIME ZONE 'UTC' AS first_seen_utc,
+       max(observed_at) AT TIME ZONE 'UTC' AS latest_observation_utc,
+       CASE WHEN min(observed_at) > now() - interval '6 hours' THEN 'new_6h'
+            WHEN min(observed_at) > now() - interval '24 hours' THEN 'new_24h'
+            ELSE 'older' END AS novelty
 FROM qualified GROUP BY url
-ORDER BY topic_priority DESC, latest_observation_utc DESC, url LIMIT 30;
+ORDER BY topic_priority DESC, first_seen_utc DESC, url LIMIT 40;
