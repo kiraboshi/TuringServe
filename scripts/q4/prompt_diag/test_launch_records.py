@@ -8,6 +8,7 @@ import unittest
 from launch_records import check_launches
 from overhead import PIN
 from test_validate import build
+from test_primed import fixture
 
 
 class LaunchRecords(unittest.TestCase):
@@ -21,23 +22,25 @@ class LaunchRecords(unittest.TestCase):
         self.doc=self.oracle('null')
         self.pin=self.write()
 
-    def oracle(self,design):
+    def oracle(self,design,extra=None):
         rows=[]
         for i,arm in enumerate('ABBABAABABABBABA'):
             rows.append(dict(run_id=f'run{i}',block=i//4,position=i%4,arm=arm,
                              hint=design=='primed' and arm=='B',
-                             extra_tier='extra' if design=='null' and arm=='B' else None,
+                             extra_tier='extra' if design=='null' and arm=='B' else extra,
                              pid=300+i,start_ticks=10110+i*4000))
         return dict(supervisor='test',collection='batch',boot_id='boot',clk_tck=100,
-                    schedule_sha256=PIN,design=design,tier='extra',launches=rows)
+                    schedule_sha256=PIN,design=design,launches=rows,
+                    tier='extra' if design=='null' or extra else 'safety-only')
 
     def write(self):
         raw=json.dumps(self.doc).encode()
         self.path.write_bytes(raw)
         return ('test','batch','boot',sha256(raw).hexdigest())
 
-    def check(self):
-        return check_launches(self.root,self.doc['design'],'extra',roster=self.path,trusted_pin=self.pin)
+    def check(self,tier='extra',extra=None):
+        return check_launches(self.root,self.doc['design'],tier,roster=self.path,
+                              trusted_pin=self.pin,primed_extra=extra)
 
     def test_both_designs(self):
         self.assertEqual(len(self.check()['arms']),16)
@@ -46,7 +49,9 @@ class LaunchRecords(unittest.TestCase):
         build(self.root,'primed')
         self.doc=self.oracle('primed')
         self.pin=self.write()
-        result=self.check()
+        result=self.check('safety-only')
+        self.assertTrue(all(a['extra_tier'] is None for a in result['arms']))
+        with self.assertRaisesRegex(ValueError,'primed tier mismatch'):self.check()
         self.assertEqual(result['launch_pin'],self.pin)
         self.assertTrue(all(len(a['hashes'])==4 and 'approved' not in a for a in result['arms']))
 
@@ -94,3 +99,17 @@ class LaunchRecords(unittest.TestCase):
         self.path=self.root/'0'/'roster.json'
         self.pin=self.write()
         with self.assertRaisesRegex(ValueError,'external'):self.check()
+
+    def test_primed_instrumented(self):
+        self.root=self.root.parent/'instrumented'
+        fixture(self.root,'primed',extra=True)
+        self.doc=self.oracle('primed','extra')
+        self.pin=self.write()
+        result=self.check('extra','extra')
+        self.assertEqual(len(result['arms']),16)
+        for i,arm in enumerate(result['arms']):
+            self.assertEqual(arm['extra_tier'],'extra')
+            self.assertEqual(arm['hashes'],{f.name:sha256(f.read_bytes()).hexdigest()
+                                            for f in (self.root/str(i)).iterdir()})
+        for tier,extra in [('extra',None),('extra','other'),('safety-only','safety-only')]:
+            with self.assertRaisesRegex(ValueError,'primed tier mismatch'):self.check(tier,extra)

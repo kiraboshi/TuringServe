@@ -11,6 +11,9 @@ def check_launches(folder, design, tier, *, roster, trusted_pin, primed_extra=No
     """trusted_pin is (supervisor, collection ID, boot ID, SHA-256 of roster bytes)."""
     require(type(trusted_pin) is tuple and len(trusted_pin)==4 and
             all(type(x) is str and x and x.strip()==x for x in trusted_pin),'trusted launch pin')
+    if design=='primed':
+        require((tier=='safety-only' and primed_extra is None) or
+                (tier!='safety-only' and primed_extra==tier),'primed tier mismatch')
     supervisor,collection,boot,digest=trusted_pin
     require(re.fullmatch('[0-9a-f]{64}',digest) is not None,'roster digest')
     source=Path(roster)

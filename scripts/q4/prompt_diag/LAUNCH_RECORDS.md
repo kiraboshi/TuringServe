@@ -18,7 +18,9 @@ Call `launch_records.check_launches(folder, design, tier, roster=path,
 trusted_pin=pin, primed_extra=None)` on each complete comparison. Use
 design null or primed and the same tier and primed_extra arguments as
 the raw validator. For a safety-only primed comparison use tier safety-only.
-The separate JSON file must contain exactly these fields.
+For instrumented primed arms, tier and primed_extra must match and
+use a distinct name from safety-only. The separate JSON file must
+contain exactly these fields.
 
 - supervisor, collection and boot_id match the trusted identifiers.
 - clk_tck is 100 and schedule_sha256 is the frozen predicted.json digest.
