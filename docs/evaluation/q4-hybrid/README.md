@@ -426,3 +426,17 @@ Reproduce with the original local diagnostic log. The tests enumerate legal vict
 
     python3 scripts/q4/eviction_bounds.py route-1.log
     python3 -m unittest discover -s scripts/q4 -p 'test_eviction_bounds.py'
+
+### Can the host profiles isolate eviction cost?
+
+No reviewed profile times the victim search directly. The historical CPU samples cover process-wide user and system time. The sampled stage intervals use CUDA stream events and include dispatch or other layer work. GPU spans may overlap host execution. The lookup-table experiment changed key lookup while keeping eviction policy fixed. None identifies CPU time per inspected candidate.
+
+In the reviewed [CUDA cache source](../../../ggml/src/ggml-cuda/moe_cache.cuh), the host ID timer ends before the hit and insertion passes. It includes the configured pause and stream synchronization. Grouped staging starts after victim selection. Both timers therefore exclude the heat scan. Do not subtract a second pause allowance or GPU event durations.
+
+A conservative sanity check is possible for one isolated traced request. It requires the same monotonic time base, complete task boundaries, matching timer semantics and nonoverlapping host intervals serialized by the cache lock. For PROJECT=0 with 40 ID reads per record and at most 120 grouped staging intervals, use
+
+    ceiling_us = ceil(client_window_s * 1e6) - sum(wait_us) - sum(stage_us) + 160 * records
+
+The final term allows one microsecond of timestamp truncation per interval. Include the single prefill record in the sums and record count. Reject inconsistent or negative residuals. Dividing by decode steps bounds the **average** host scan wall time in this specific request. It does not bound each step individually. The residual also includes prefill, scheduling, unmeasured synchronization, other host work and client overhead. The installed source provenance is incomplete, so the calculation is conditional. It gives no useful attribution for choosing a scan width or predicting speed.
+
+Retain scan 16. If a future profile is warranted, first sample host CPU stacks with symbols for the exact build and inspect the victim-loop instructions separately from hash lookup and list updates. Account for inlining and sampling uncertainty before interpreting low counts. No runtime change was made for this audit.
