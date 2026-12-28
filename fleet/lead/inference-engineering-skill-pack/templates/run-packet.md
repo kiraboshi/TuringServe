@@ -113,6 +113,13 @@ parity and cannot support matched timing.
 | Throughput tokens/s | |
 | Repeats / variance | |
 
+### Alternating cache tests, when applicable
+
+- Server build and route probe, rendered byte and token ID digests, cold answers
+- Process, slot, creation event, invalidations and restore source per return
+- Planned and completed pairs by arm order and return visit
+- First failed gate, interval and units, calls completed by type, cleanup evidence
+
 ## 8. Claims
 
 List each claim and label it **measured**, **projected**, **self-reported**,

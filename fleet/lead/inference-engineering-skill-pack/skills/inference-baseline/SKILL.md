@@ -76,6 +76,14 @@ For a snapshot of C tokens, test the first changed zero-based index at C−1, C 
 
 In the [Qwen4 two-checkpoint experiment](https://github.com/kiraboshi/TuringServe/tree/133c7d83bd5b4ad853ab0195c32fe34cfbcb8f56/docs/evaluation/q4-hybrid), an 80-row table restored 794 tokens after an uncached opener. Always-on caching restored 13, the same as its unrelated control. Unrelated requests ran faster with always-on caching. These observations apply to the tested fixture and are unsuitable as fixed pass thresholds.
 
+### Trace alternating requests across checkpoint replacements
+
+1. Probe the exact server binary and route with the intended method and authentication. A handler can exist in source while the executable omits its registration. Record the build and template, then compare rendered bytes and token IDs against the chat path using identical special-token flags. Keep renderer checks outside the timed window. Verify generated answers separately against isolated cold references.
+2. For A → B → A → B, identify each snapshot by process, slot and creation event. Replay creates, removals, restores and resets in log order. A reset invalidates prior snapshots in that slot. A replacement at position 441 can also cover 442 tokens. If either snapshot could explain a hit, mark opener survival unknown.
+3. Declare the required return visits and arm orders before starting. Apply the pressure limits to preflight, warmup and controls too. Record the first failed gate, completed calls by type and cleanup. Keep incomplete series out of speed comparisons.
+
+For example, 215025 microseconds of I/O PSI some over 5.00036 seconds gives 4.30% stalled time. With a 2% limit, stop before issuing the next request. Two successful cold references and zero completed pairs support a correctness result for those references alone.
+
 ## Gates
 
 - **Identity gate:** model, binary, libraries, config, and workload are recorded.
