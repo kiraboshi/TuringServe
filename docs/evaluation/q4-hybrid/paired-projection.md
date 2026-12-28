@@ -35,8 +35,33 @@ A rejected pair returns control to generic fusion and ordinary dispatch. In the 
 
 Each pair accounts for two inline tables. The remaining 40 mode 2 tables are individual projections. Cached counts operations entering the cache path, not hits. Misses and payload bytes describe matrix traffic. Direct counts pinned-source bytes, and wait_us includes upstream stream work. None records a rejection reason, tensor stride, per-output equality or isolated kernel time. The [timing comparisons](DECISIONS.md) ran separately with tracing off.
 
-## Testable gap in route ID layout
+## Expert ID layout from router to cache
 
-The [ID copy](../../../ggml/src/ggml-cuda/moe_cache.cuh#L528) uses a flat copy for compact rows. Otherwise it copies 32 contiguous bytes per eight-ID row using nb[1] as source pitch. That accommodates row padding but cannot gather elements spaced by nb[0] greater than four. The [operator constructor](../../../ggml/src/ggml.c#L3362) checks ID type and dimensions without proving unit inner stride. Backend scheduling might materialize a compact tensor first. No evidence shows a noncompact inner stride reached this installed workload.
+The [Qwen4 graph](../../../src/models/qwen4exp.cpp#L2649) passes 256 experts and eight selections for this model. The [shared router](../../../src/llama-graph.cpp#L1983) chooses TOP_K for 256 experts with 1–16 selections. For T tokens the [constructor](../../../ggml/src/ggml.c#L5399) allocates dense I32 IDs of shape [8, T, 1, 1]. The [CUDA implementation](../../../ggml/src/ggml-cuda/top-k.cu#L51) writes each row at offset 8i in int32 elements or sorts into temporary storage and copies the first eight entries per row into the compact destination.
 
-A synthetic control can use 16 int32 values alternating IDs 0 through 7 with sentinel 99. A view with nb[0]=8 and nb[1]=64 logically selects 0 through 7. Reading its first 32 bytes yields 0, 99, 1, 99, 2, 99, 3, 99. Compare that view with compact and row-padded controls. First establish whether the actual dispatch boundary accepts or normalizes the view. Require identical logical IDs and both output tensors for supported layouts, or explicit rejection before copying. A pair-only guard would leave the shared single-operation copy exposed. If reachable, enforce the layout contract at the common boundary or gather by stride. No installed correctness failure or performance gain is established.
+| Producer | Inner stride in bytes | Row pitch in bytes | [Cache host read](../../../ggml/src/ggml-cuda/moe_cache.cuh#L528) |
+|---|---:|---:|---|
+| Normal 256/8 TOP_K | 4 | 32 | Flat 32T bytes |
+| [ARGSORT top-eight view](../../../ggml/src/ggml.c#L5381) over E > 8 experts | 4 | 4E | 32 bytes per row, skipping padding |
+| Explicit CONT of that view | 4 | 32 | Flat 32T bytes |
+| Synthetic permuted view | 8 | 64 | Includes intervening values |
+
+The ARGSORT view retains the full sorted tensor's pitch. The test forces this constructor with E = 256 to isolate the layout. Normal 256/8 routing takes TOP_K even when its CUDA implementation internally sorts. For a single token the pitched read only touches the first row.
+
+On [EXEC_PATH_NONE](../../../src/llama-graph.cpp#L2096), selected_experts_mm retains the original tensor. The [up](../../../src/llama-graph.cpp#L2298), [gate](../../../src/llama-graph.cpp#L2318) and [down](../../../src/llama-graph.cpp#L2410) projections pass it through the [LoRA helper](../../../src/llama-graph.cpp#L1342) to [MUL_MAT_ID](../../../ggml/src/ggml.c#L3362) as src[2]. The constructor preserves the pointer. Separate DSP paths can insert CONT before flattening or mapping noncontiguous IDs. Those paths do not establish a general packing guarantee.
+
+The [scheduler](../../../ggml/src/ggml-backend.cpp#L1603) can use a supported buffer directly. For an unsupported cross-backend input it reuses a copy per source, destination and copy index. [Layout duplication](../../../ggml/src/ggml-backend.cpp#L921) preserves every stride. The [direct host weight exception](../../../ggml/src/ggml-backend.cpp#L1179) concerns src[0]. Thus an ordinary scheduler transfer preserves both compact and padded ID layouts.
+
+The host read requires consecutive I32 values within each row. A synthetic interleaved view passes graph construction but a contiguous row read returns alternating IDs and sentinels. Neither normal producer creates this layout. There is no evidence of an installed failure or a reason to add packing to normal decode.
+
+### CPU reproduction
+
+From the repository root, set B to a CPU build directory containing bin/libggml-base.so.
+
+```sh
+c++ -std=c++17 -Wall -Wextra -Iggml/include scripts/q4/test_route_layout.cpp \
+    -L"$B/bin" -Wl,-rpath,"$B/bin" -lggml-base -o "$B/test_route_layout"
+"$B/test_route_layout"
+```
+
+The [test](../../../scripts/q4/test_route_layout.cpp) checks real ggml graph metadata and models the row read with seeded storage for T = 1 and 3. Scheduling and CUDA behavior above come from source inspection. The test does not execute the graph, verify backend acceptance of the synthetic view or compare projection outputs.
