@@ -223,3 +223,19 @@ merges, and the merge commit file lists distinguish their scope.
   to expert misses and compare disk bytes, host memory pressure and decode
   time at equal device budgets and matched output. Adding RAM demand could
   increase contention on this host.
+
+### CUDA baseline for #33248
+
+Both archived ioA and ioB launches assign routed weights to CPU with
+`-ot`. In the [CUDA source](https://github.com/kiraboshi/TuringServe/blob/8caf5de/ggml/src/ggml-cuda/moe_cache.cuh#L706-L715),
+`direct` counts transfers from pinned sources to the device. It has no
+disk I/O meaning. In the [matched decode records](https://github.com/kiraboshi/TuringServe/blob/8caf5de/docs/evaluation/q4-hybrid/io-aggregate.json)
+for positions 1 and 4, direct bytes equal the entire logical payload in
+each request. The totals are 10,673,176,576 bytes for split pools and
+18,698,174,464 for unsplit pools. This excludes prompt processing.
+The installed binary's complete source ancestry remains unknown.
+
+Use current pinned transfers as the baseline. A comparison against an
+assumed pageable source would overstate the opportunity. First correlate
+expert misses with file-backed reads, major faults and wait time. The
+separate HTP reader cannot establish those costs on this CUDA workload.
