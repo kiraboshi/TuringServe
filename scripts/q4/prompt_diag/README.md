@@ -45,3 +45,5 @@ See [COUNTERS.md](COUNTERS.md) for the separate optional counter contract.
 See [PRIMED.md](PRIMED.md) for descriptive probe comparisons after fresh priming.
 
 See [REHEARSAL.md](REHEARSAL.md) for the synthetic end-to-end roster and review checks.
+
+See [SYNTHETIC_SEALS.md](SYNTHETIC_SEALS.md) for the separate Linux retained-object prototype.

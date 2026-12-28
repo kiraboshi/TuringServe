@@ -127,15 +127,22 @@ def validate(folder,design,tier,primed_extra=None):
         require_extra_tier(tier)
     root=Path(folder)
     require({p.name for p in root.iterdir()}=={str(i) for i in range(16)},'arm count')
-    seen=set(); results=[]; last=0; previous_ticks=0
-    for index,ref in enumerate(schedule()[design]):
+    def read_arm(index):
         d=root/str(index)
         require(not d.is_symlink() and not (d/'auth').exists(),'arm directory')
         def read(name):
             p=d/name
             require(p.is_file() and not p.is_symlink(),'file identity')
             return p.read_bytes()
-        raw={k:read(k) for k in ('pending.json','private.jsonl','events.json','server.log')}
+        return {k:read(k) for k in ('pending.json','private.jsonl','events.json','server.log')}
+    return _validate_records(read_arm,design,tier,primed_extra)
+
+
+def _validate_records(read_arm,design,tier,primed_extra):
+    """Shared parsing only. The caller owns source admission and tier checks."""
+    seen=set(); results=[]; last=0; previous_ticks=0
+    for index,ref in enumerate(schedule()[design]):
+        raw=read_arm(index)
         a=parse(raw['pending.json'])
         data=[parse(line) for line in raw['private.jsonl'].splitlines()]
         events=parse(raw['events.json'])
