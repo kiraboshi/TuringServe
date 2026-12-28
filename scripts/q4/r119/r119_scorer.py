@@ -32,8 +32,8 @@ class ScorerError(Exception):
     """Invalid evidence or unusable series input."""
 
 
-# Defaults are the frozen revision-6 values.  A series may override them in
-# series.json["frozen"], but the scorer records the effective values.
+# Revision 6 fixes the limits in IMMUTABLE_LIMITS. The scorer reports and
+# ignores attempts to change those limits through series.json["frozen"].
 DEFAULTS: dict[str, Any] = {
     "series_budget_s": 720.0,
     "arm_cap_s": 180.0,
