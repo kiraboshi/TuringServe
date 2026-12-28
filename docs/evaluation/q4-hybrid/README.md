@@ -72,3 +72,28 @@ For a follow-up, repeat the two-checkpoint test under low pressure with diverse 
 The [two-checkpoint repeat](prefix3.jsonl) used a separate uncached item-17 lookup, an eight-second pause and the five-second preflight gate. To reproduce the measurement on Linux, add `--warm-psi` to the prefix client command. This option implements the wrapper protocol used for the repeat. Each row includes monotonic seconds relative to the first measured request and differences of the Linux PSI some counters in microseconds. Divide each counter by 10,000 times the request duration in seconds to obtain the percentage of time with stalls.
 
 Across all 12 requests, memory and I/O stalls were 0.50% and 0.84%. All answers and hashes matched. All four B follow-ups again restored 442 tokens and processed 128. Median first visible text was 3,680 ms cold and 851 ms with reuse. Two requests exceeded a preflight band during generation. B1 repeat reached 1.27% memory and 7.37% I/O, and A2 changed item reached 2.81% and 2.25%. Keeping those observations visible, the low-pressure A1/B1 changed-item pair measured 3,670 and 841 ms. The low-pressure B2/A2 exact-repeat pair measured 851 and 3,689 ms. Each pair is a single observation. The repeated cache counts provide stronger evidence than a precise latency ratio.
+
+### Offline checks
+
+Run the three-turn scorer against the original 12-row sequences from the repository root.
+
+    python3 scripts/q4/prompt_reuse_ttft.py --selftest
+    python3 scripts/q4/prompt_reuse_ttft.py --results docs/evaluation/q4-hybrid/prefix3.jsonl
+
+Exit 0 means the workload checks passed and reuse occurred on the expected turns. Exit 1 reports unmet expectations such as the valid negative result in prefix1. Exit 2 indicates invalid input. The scorer reads embedded per-request pressure deltas from prefix3 or accepts a separate paired boundary file with `--boundaries`. It is specific to the three-turn experiment. The four-turn length experiment uses different flags and controls.
+
+### Always-enabled reuse
+
+Run `python3 scripts/q4/length_screen.py --port 1248 lengths.jsonl` against the stock profile with two checkpoints. The recorded run used one uncached 48-row item-17 warmup and the same preflight as the warm replication. Each size has four cache-disabled requests followed by the same four with reuse enabled from the opener. The last question asks for the minutes in two hours. It shares the chat framing but none of the table content. This is a fixed-order diagnostic with one observation per condition.
+
+[All 24 responses](lengths1.jsonl) matched their expected answers and paired visible hashes. The evidence adds the server task number and the token counts of checkpoints created and restored to the client output. Run `python3 scripts/q4/score_lengths.py docs/evaluation/q4-hybrid/lengths1.jsonl` to compare the cached counts with each unrelated control.
+
+| Rows | Prompt tokens | Cold opener snapshot | Always-on opener snapshots | Restored on change / repeat / unrelated |
+|---|---:|---:|---:|---:|
+| 16 | 218 | 90 | 13, 218 | 13 / 13 / 13 |
+| 48 | 570 | 442 | 13, 570 | 13 / 13 / 13 |
+| 80 | 922 | 794 | 13, 922 | 13 / 13 / 13 |
+
+Always-on reuse showed no benefit beyond the shared chat framing in token counts. At 48 rows, cold and always-on changed-item TTFT were 3,752 and 3,679 ms. Exact repeats took 3,734 and 3,805 ms. Some 16- and 80-row requests exceeded the pressure bands. Avoid drawing a speed conclusion from this fixed order.
+
+The earlier 442-token restoration depended on the opener being uncached. A two-checkpoint setting by itself does not reproduce that result. A useful next experiment is to preserve a snapshot before the last prompt chunk on a cache-enabled opener while checking the cost to normal multi-turn conversations.

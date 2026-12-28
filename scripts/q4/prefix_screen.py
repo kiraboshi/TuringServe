@@ -20,6 +20,10 @@ def post(port, path, payload):
 def lookup(port, index, reuse):
     key = LOOKUPS[index]
     prompt = PREFIX + f"Item {key:02d} ="
+    return query(port, index, reuse, prompt, str(1000+key*37))
+
+
+def query(port, index, reuse, prompt, expected):
     payload = dict(model=MODEL, messages=[dict(role="user", content=prompt)],
                    temperature=0, seed=42, max_tokens=16, stream=True, cache_prompt=reuse)
     first = timing = None
@@ -52,7 +56,7 @@ def lookup(port, index, reuse):
         raise ValueError(f"incomplete response {stops}")
     text = "".join(chunks)
     return dict(index=index, time=time.time(), reuse=reuse, prompt_sha256=digest(prompt),
-                text_sha256=digest(text), answer=text, match=text.strip() == str(1000+key*37),
+                text_sha256=digest(text), answer=text, match=text.strip() == expected,
                 ttft_ms=1000*(first-start), timings=timing, finish=stops[0], done=True)
 
 
