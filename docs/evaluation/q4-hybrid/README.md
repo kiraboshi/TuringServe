@@ -250,3 +250,16 @@ Position 0 is a separate 16-token warmup. Positions 1–4 use the same 56-token 
 | 4 | 23.686 | 42.22 | 1.405 / 0.865 | 1650–1785 | Exclude |
 
 The warmup had 2.011% memory stalls and is excluded independently of its short length. All four measured hashes matched. CPU throttle counts were stable and there was no GPU thermal slowdown flag. No monotonic slowdown was established. Two qualified positions are insufficient to establish a trend.
+
+### Repeat after cooldown
+
+The [second sequence](decode2.jsonl) used the same runtime settings and reference, again with 11,100 slots. All four output hashes matched. The warmup exceeded both pressure bands and is excluded. Both sequences assign hardware samples using each request's own start timestamp, so startup and idle samples before the request are excluded.
+
+| Position | ms/token | Decode tok/s | Memory / I/O some (%) | Sampled SM MHz | Pressure gate |
+|---|---:|---:|---:|---:|---|
+| 1 | 23.434 | 42.67 | 0.735 / 1.074 | 1665–1785 | Pass |
+| 2 | 23.921 | 41.80 | 1.374 / 2.930 | 1650–1815 | Exclude |
+| 3 | 23.640 | 42.30 | 3.760 / 1.667 | 1635–1800 | Exclude |
+| 4 | 23.547 | 42.47 | 0.051 / 1.290 | 1620–1800 | Pass |
+
+The eligible positions in the first run rose from 42.01 to 43.27 tok/s. The repeat went from 42.67 to 42.47 tok/s. This single-prompt check did not establish consistent slowing across request positions. The restricted coverage leaves smaller effects unresolved. No idle-gap comparison was run.
