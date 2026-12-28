@@ -580,3 +580,17 @@ Use four fresh trace-off servers in this order. A1 and A2 select PROJECT=1 (inli
 | 4 | A2 | 1 | Subtract from B2 |
 
 Use the cross-prompt protocol above with its existing settings, checks, preflight, stop rules and no retries. Each launch runs the separate fixed warmup followed by lighthouse, clouds and library code. Both signed comparisons use PROJECT=2 minus PROJECT=1 in predicted milliseconds per token. Negative favors mode 2. Require all twelve measured hashes to match and all six contrasts to pass pressure limits and have one strict sign for a set-wide direction. Otherwise report the set result as inconclusive. Show each order separately. This design balances linear drift but mode 2 always occupies the inner launches. A nonlinear time effect can mimic a mode difference. Mode 0 is outside this comparison.
+
+### Incremental pairing result
+
+**Inconclusive across the three prompts.** The library-code comparison reversed direction, and one cloud-guide comparison failed the pressure gate. Only the lighthouse fixture favored mode 2 in both qualifying orders. The earlier mode 2 versus 0 result includes inline slot passing as well as pairing. This series cannot assign that gain to pairing alone.
+
+The [aggregate](inc-abba.json) covers four fresh, trace-off launches. Recorded environments and nonoverlapping sample windows confirmed order 1, 2, 2, 1. All twelve measured outputs matched their references, with zero prompt reuse. All four separate warmups matched. Each run allocated 10920 slots with 5415.2 MiB free beforehand. Sampled CPU and GPU peaks were 85 °C and 77.5 °C. No guard fired or launch was repeated.
+
+| Fixture | A1 (1) | B1 (2) | B2 (2) | A2 (1) | B1 − A1 | B2 − A2 |
+|---|---:|---:|---:|---:|---:|---:|
+| Lighthouse | 22.3074 | 22.1073 | 22.1672 | 22.4553 | −0.2001 | −0.2881 |
+| Cloud guide | 23.5661 | 23.4628 | 23.3733 | 23.6063 | Excluded | −0.2329 |
+| Library code | 25.0332 | 24.8143 | 25.2980 | 25.1487 | −0.2189 | +0.1492 |
+
+Values are server decode ms/token, with differences calculated before rounding. B1 cloud-guide pressure was 1.3843% memory and 4.0145% I/O. The other eleven measured requests passed. A1 waited through two high preflight windows before passing. Warmups were excluded by design. A1 warmup exceeded the memory limit and B1 and A2 warmups exceeded both limits. Mode 2 occupied both inner launches, so nonlinear drift remains a possible confounder. Dispatch was observed in separate diagnostics only. No defaults changed.
