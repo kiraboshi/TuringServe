@@ -40,3 +40,29 @@ Each run warms up on 16 tokens and measures three uncached 384-token responses. 
 All 12 visible hashes matched. Every run registered 12,656 MiB of mapped expert weights, allocated 11,100 expert slots and had at least 730 MiB free VRAM in the measurement samples. There was no recorded CPU package throttle increment or GPU thermal slowdown. The monitor stopped on loss of AC power, GPU contention, CPU at 94 °C, GPU at 83 °C or a thermal event.
 
 Keep the stock setting. B1 was contended during generation. B2 and A2 had similar measured pressure, with B2 about 5.3% slower and hotter. GPU temperatures approached the 78 °C pacing target. This short screen cannot isolate a driver cost or establish a sustained rate. A profile with different kernels, cache allocations or power targets needs its own controls.
+
+## Repeated lookups on a single slot
+
+Run the following from the repository root against a fresh private server. Use the stock command above, then repeat with only the checkpoint count changed from one to two. The server has no shared RAM prompt cache. The experiment exercises the active slot.
+
+    python3 scripts/q4/test_prefix_screen.py
+    python3 scripts/q4/prefix_screen.py --port 1248 prefix1.jsonl
+
+The fixture asks for item 17 in a synthetic 48-row table, switches to item 34, then repeats that second request exactly. Each prompt uses 570 tokens. The expected answers are 1629, 2258 and 2258. Each A1, B1, B2, A2 sequence starts with an uncached opener. Only the two B follow-ups request reuse. This tests switching reuse on after a cold opener. It cannot measure a changed tail after a cache-enabled opener. The first opener also pays initialization costs and is excluded from follow-up comparisons.
+
+The validator checks ordering, visible answers, raw hashes, stops, completion of the stream, token counts and prompt accounting against the corresponding cold case. A cache miss is a valid observation. Inspect cache_n to determine whether the request actually reused tokens.
+
+With [one checkpoint](prefix1.jsonl) every request processed all 570 prompt tokens. On the exact repeats the server checked a snapshot at position 569 against the same threshold and replayed the entire prompt. The current source in tools/server/server-context.cpp skips intermediate snapshots for one checkpoint on a non-SWA hybrid text request. The exact repeat needs logits, so its checkpoint must leave at least one token to process. Do not relax the snapshot validity check without verifying recurrent state and logits.
+
+With [two checkpoints](prefix2.jsonl), even the opener with cache_prompt=false created an intermediate snapshot at position 441. The flag controls reading a previous prompt and does not guarantee that the server saves no state. The logs show a 63.094 MiB snapshot restored on all four B follow-ups. A second snapshot at position 569 was also recorded. Both profiles retained 11,100 expert slots. The active GPU sample minimum was 728 MiB free in each run.
+
+| Checkpoints | Turn | A1 / A2 first visible text (ms) | B1 / B2 first visible text (ms) | B cached / processed tokens |
+|---|---|---:|---:|---:|
+| 1 | Changed item | 3631 / 3605 | 3769 / 3741 | 0 / 570 |
+| 1 | Exact repeat | 3602 / 3698 | 3768 / 3897 | 0 / 570 |
+| 2 | Changed item | 3683 / 3671 | 871 / 846 | 442 / 128 |
+| 2 | Exact repeat | 3816 / 3698 | 868 / 838 | 442 / 128 |
+
+All 24 answers matched the fixture, with five generated tokens each. In the two-checkpoint run median follow-up TTFT was 3,690 ms without reuse and 857 ms with reuse. The 442-token restoration is directly observed. Both runs had elevated stalls. Approximate PSI some over the lookup period through cleanup was 2.65% memory and 2.76% I/O with one checkpoint, 2.09% and 2.64% with two. Treat the timings as descriptive. The short synthetic sequence does not establish a general speedup or decode improvement.
+
+For a follow-up, repeat the two-checkpoint test under low pressure with diverse prompt lengths and an always-cached opener. Check quality, host memory cost, concurrent slots and interleaved clients before changing a default.
