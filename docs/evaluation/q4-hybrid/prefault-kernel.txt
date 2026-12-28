@@ -1,0 +1,20 @@
+page=4096 length=8388645
+default prefix=4194305 before resident=3 present=0 outside_prefix=1/0
+  advice=3 offset=0 bytes=4194305 rc=0 error=0
+  after resident=2049 present=2049 outside_prefix=1024/1024
+  content=ok
+bounded prefix=4194305 before resident=3 present=0 outside_prefix=1/0
+  advice=22 offset=0 bytes=4194304 rc=0 error=0
+  advice=22 offset=4194304 bytes=1 rc=0 error=0
+  after resident=1026 present=1025 outside_prefix=1/0
+  content=ok
+default prefix=8388645 before resident=3 present=0 outside_prefix=0/0
+  advice=3 offset=0 bytes=8388645 rc=0 error=0
+  after resident=2049 present=2049 outside_prefix=0/0
+  content=ok
+bounded prefix=8388645 before resident=3 present=0 outside_prefix=0/0
+  advice=22 offset=0 bytes=4194304 rc=0 error=0
+  advice=22 offset=4194304 bytes=4194304 rc=0 error=0
+  advice=22 offset=8388608 bytes=37 rc=0 error=0
+  after resident=2049 present=2049 outside_prefix=0/0
+  content=ok
