@@ -85,7 +85,7 @@ c++ -std=c++17 -Wall -Wextra -Werror -Iggml/src scripts/q4/test_stage_trace.cpp 
 python3 -m unittest discover -s scripts/q4 -p 'test_prefill*.py'
 ```
 
-The [host test](../../../scripts/q4/test_stage_trace.cpp) checks disabled and invalid inputs, output fields, independent projections, 191 selected experts in one and 66 runs, and full staging at 192. With the build switch absent, preprocessing the cache header body after omitting includes and pragma lines matched cd40d0e with CUDART_VERSION unset and set to 12000. With the switch defined, the body contained one counter hook and one emission site. Runtime-off diagnostic builds still check the switch and have conditional accounting code. This source comparison cannot establish binary equality. CUDA compilation, runtime attribution and device behavior remain untested.
+The [host test](../../../scripts/q4/test_stage_trace.cpp) checks disabled and invalid inputs, output fields, independent projections, 191 selected experts in one and 66 runs, and full staging at 192. With the build switch absent, preprocessing the cache header body after omitting includes and pragma lines matched cd40d0e with CUDART_VERSION unset and set to 12000. With the switch defined, the body contained one counter hook and one emission site. Runtime-off diagnostic builds still check the switch and have conditional accounting code. This source comparison cannot establish binary equality. The SM75 translation unit compiled as described below. Runtime attribution and device behavior remain untested.
 
 ## Isolated request validation
 
@@ -99,3 +99,58 @@ python3 -m unittest discover -s scripts/q4 -p 'test_validate_stage.py'
 The first Q4_IO record closes prefill after exactly 39 ordered gate/up/down triples. The validator checks the known per-layer byte sizes, shared counts, full cutoff, logical totals and pinned status. With U selected experts, packed calls range from one to min(U, 257−U). Each separator needs an omitted expert. Full staging requires one call. Layer 39 contributes eight unique IDs and three cache hits at the projection level. The validator requires 3668 summed selections and 4734001152 logical weight bytes. Subsequent Q4_IO records must fit the reference decode profile and request length. They contribute nothing to the staging totals.
 
 The [tests](../../../scripts/q4/test_validate_stage.py) exercise both synthetic endpoints and malformed, fragmented, mixed and incomplete records. In a separate offline parser check, inserting each synthetic endpoint into the archived ioA, project1 and project2 request envelopes passed all six combinations, excluding 383 decode rows each. Those archives contain no measured staging rows. The checker deliberately rejects unfamiliar layouts. Aggregate agreement cannot recover IDs, prove identical route sets, authenticate origin or distinguish spliced records with identical fields. The stage lines have no task ID, so independent isolation evidence remains essential. Actual transfer subdivision, completion, output correctness and speed require separate evidence.
+
+## SM75 compile check
+
+At a72adbd, two isolated Ninja Release builds with NVCC 12.8.93 produced the CUDA object below. The generated commands both targeted compute_75 and sm_75. Only the enabled build defined GGML_CUDA_Q4_STAGE_TRACE and included the diagnostic header in its dependency list. Only its object contained the switch and format strings. Both emitted the same three missing-initializer warnings for ggml_backend_buffer_type_i::is_host_addressable in ggml-cuda.cu at lines 850, 1171 and 1563. This checked one translation unit. No backend link, GPU execution, deployment or model launch was performed.
+
+From the repository root with CMake, Ninja, a compatible CUDA toolkit and host compiler on PATH, use Bash and a fresh scratch directory. The default arm omits the option. Keep the generated files local.
+
+```bash
+set -eu
+export CUDA_VISIBLE_DEVICES=""
+root=$(mktemp -d)
+obj=ggml/src/ggml-cuda/CMakeFiles/ggml-cuda.dir/ggml-cuda.cu.o
+for variant in default enabled; do
+    out="$root/$variant"
+    opts=()
+    if [[ "$variant" == enabled ]]; then opts+=(-DGGML_CUDA_Q4_STAGE_TRACE=ON); fi
+    cmake -S . -B "$out" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_CUDA_ARCHITECTURES=75 \
+        -DGGML_CUDA=ON -DGGML_CUDA_GRAPHS=ON -DGGML_CUDA_NCCL=OFF \
+        -DLLAMA_BUILD_UI=OFF -DLLAMA_OPENSSL=OFF "${opts[@]}"
+    grep '^GGML_CUDA_Q4_STAGE_TRACE:BOOL=' "$out/CMakeCache.txt"
+    ninja -C "$out" -j1 "$obj" >"$out/compile.log" 2>&1
+    ninja -C "$out" -t deps "$obj" >"$out/deps"
+    grep 'warning:' "$out/compile.log" || true
+done
+python3 - "$root" "$obj" <<'PY'
+import json, pathlib, sys
+for variant in ("default", "enabled"):
+    path = pathlib.Path(sys.argv[1]) / variant
+    enabled = variant == "enabled"
+    data = (path / sys.argv[2]).read_bytes()
+    commands = json.loads((path / "compile_commands.json").read_text())
+    cmd, = [c["command"] for c in commands if c["file"].endswith("/ggml-cuda.cu")]
+    assert "compute_75" in cmd and "sm_75" in cmd
+    assert ("-DGGML_CUDA_Q4_STAGE_TRACE" in cmd) == enabled
+    assert ("ggml-q4-stage-trace.h" in (path / "deps").read_text()) == enabled
+    for marker in (b"TURINGSERVE_Q4_STAGE_TRACE", b"q4-stage layer="):
+        assert (marker in data) == enabled
+PY
+```
+
+## What small-gap grouping could change
+
+Consider only already packed projections. Leave full staging unchanged. Merge consecutive selected runs across internal gaps of at most one or two omitted experts by also copying the intervening weights. This would require a destination layout and ID remap that preserve those holes. The existing compact buffer cannot safely accept such copies unchanged.
+
+For U selected experts, each bridged gap removes one logical stage call and adds its length times the expert size. At most U−1 gaps can be bridged. Summing across the 39 layers and three projections bounds the reduction at 3 × (3660−39) = 10,863 calls. Zero is also possible. With a one-expert limit, the maximum added bytes are the original 4,734,001,152 minus one expert per projection (50,479,104). With a two-expert limit, copying the entire weight span is the upper bound.
+
+| Maximum gap | Feasible calls removed, endpoints | Additional logical weight bytes, endpoints |
+|---|---:|---:|
+| One expert | 0 to 10,863 | 0 to 4,683,522,048 |
+| Two experts | 0 to 10,863 | 0 to 8,188,649,472 |
+
+The [synthetic endpoint checks](../../../scripts/q4/test_prefill_gaps.py) reuse the all-packed witness. Clustered IDs give zero. Separating every selected ID by one hole attains both one-gap maxima. Distributing all unused experts between selections in gaps of one or two attains both two-gap maxima. Even knowing the existing run count cannot identify savings. Two runs per projection separated by one versus three holes have identical baseline counters but permit 117 versus zero merges at limit two.
+
+Run `python3 -m unittest discover -s scripts/q4 -p 'test_prefill_gaps.py'` offline. The archive cannot establish a positive saving in calls or time. A useful next diagnostic would count internal gaps of lengths one and two by projection. Transfer cost, submission overhead and remap work would still need separate measurements. No runtime change is proposed from these bounds alone.
