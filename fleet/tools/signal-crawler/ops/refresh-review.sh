@@ -4,6 +4,8 @@ umask 077
 cd "$(dirname "$0")"
 out="${XDG_STATE_HOME:-$HOME/.local/state}/signal-review"
 mkdir -p "$out"
+exec 9>"$out/.refresh.lock"
+flock -w 20 9
 tmp=$(mktemp "$out/.review.XXXXXXXX")
 trap 'rm -f "$tmp"' EXIT
 export PGCONNECT_TIMEOUT=5 LC_MESSAGES=C

@@ -1,3 +1,5 @@
+import json
+from unittest.mock import patch
 import tempfile
 import unittest
 from pathlib import Path
@@ -38,3 +40,19 @@ class QueueTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 update(src, dest)
             self.assertEqual(dest.read_bytes(), before)
+
+    def test_failed_publish_then_retry(self):
+        header = "generated_utc\n---\n{}\n" + "|".join(FIELDS) + "\n---\n"
+        line = "https://github.com/example/2 | 1 | 2 | t | t | older\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            src, dest = Path(tmp)/"source", Path(tmp)/"report"
+            src.write_text(header.format("first") + "(0 rows)")
+            update(src, dest)
+            before = dest.read_bytes()
+            src.write_text(header.format("second") + line + "(1 row)")
+            with patch("social_review_diff.os.replace", side_effect=OSError("failed")):
+                with self.assertRaises(OSError):
+                    update(src, dest)
+            self.assertEqual(dest.read_bytes(), before)
+            update(src, dest)
+            self.assertEqual(json.loads(dest.read_text())["counts"]["entered"], 1)
