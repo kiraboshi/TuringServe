@@ -3,6 +3,8 @@ import json
 import re
 import sys
 
+MAX_HOST_US = (1 << 63) - 1  # PRId64
+MAX_PIN_BYTES = 16384 * 1024 * 1024  # llama-model.cpp registration budget
 PHASES = ("index", "init_mappings", "buffer_setup", "load_all_data", "pin")
 RECORD = re.compile(
     r"q4-startup scope=host phase=(\w+) event=(?:(begin|skip)|"
@@ -34,7 +36,11 @@ def parse(lines):
         if event == "skip" and not opened and name in ("load_all_data", "pin"):
             entry["status"] = "skipped"
         elif event is None and opened:
-            count, size = int(count), int(size)
+            elapsed, count, size = int(elapsed), int(count), int(size)
+            # q4_pin_tensor rejects zero bytes, so count <= size also bounds
+            # the count below 64-bit size_t even when parsing on another host.
+            if elapsed > MAX_HOST_US or size > MAX_PIN_BYTES or count > size:
+                raise ValueError(f"line {number}: startup value outside emitter bounds")
             if name == "pin":
                 registered = status in ("ok", "partial")
                 if bool(count) != registered or bool(size) != registered:
@@ -42,7 +48,7 @@ def parse(lines):
                 entry.update(pinned_count=count, pinned_bytes=size)
             elif count or size or status not in ("ok", "failed"):
                 raise ValueError(f"line {number}: invalid non-pin record")
-            entry.update(status=status, host_us=int(elapsed))
+            entry.update(status=status, host_us=elapsed)
         else:
             raise ValueError(f"line {number}: unmatched event or invalid skip")
         expected += 1

@@ -46,6 +46,21 @@ class StartupTrace(unittest.TestCase):
             self.assertNotIn("load_all_data", result["measured_host_us"])
             self.assertEqual(result["phases"]["pin"]["status"], "missing")
 
+    def test_emitter_bounds(self):
+        rows = BASE + records("pin")
+        for index, field, value in [
+                (1, "host_us=42", 1 << 63),
+                (-1, "pinned_bytes=4096", (1 << 34) + 1),
+                (-1, "pinned_count=1", 1 << 64),
+                (-1, "pinned_count=1", 4097)]:
+            bad = rows.copy()
+            bad[index] = bad[index].replace(field, field.split("=")[0] + "=" + str(value))
+            with self.subTest(field=field, value=value), self.assertRaisesRegex(ValueError, "bounds"):
+                parse(bad)
+        rows[1] = rows[1].replace("host_us=42", f"host_us={(1 << 63) - 1}")
+        rows[-1] = rows[-1].replace("pinned_bytes=4096", f"pinned_bytes={1 << 34}")
+        self.assertTrue(parse(rows)["complete"])
+
     def test_reject_invalid(self):
         for rows in (BASE[1:], BASE+BASE, BASE[:1]+BASE, records("index", "skip"),
                      records("index", "failed")+records("init_mappings"),
