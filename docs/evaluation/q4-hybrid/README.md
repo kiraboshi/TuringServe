@@ -270,3 +270,25 @@ The eligible positions in the first run rose from 42.01 to 43.27 tok/s. The repe
     python3 scripts/q4/review_decode_screen.py --run docs/evaluation/q4-hybrid/decode1.jsonl
 
 The scorer also accepts a directory containing raw `results` and `samples` JSONL files. It joins samples by each request's wall start plus monotonic duration. Portable packets use request-relative offsets. A separate 16-token warmup must precede all four measured positions. The scorer compares the measured responses against fixture 0 in `cold_screen.py`. It reports a within-run change only when every position passes validation and the 1% memory and 2% I/O limits. Exit 0 indicates a valid packet even if pressure excluded some positions. Exit 1 indicates invalid evidence and exit 2 indicates an input error. Check runtime identity, allocation and thermal logs separately.
+
+## Equal-cap expert pools
+
+The earlier transfer experiment changed both pool layout and transfer grouping in its sustained comparison. This screen isolated the layout switch with grouped transfers on. Repeat the identical-prompt protocol above on two fresh servers, first [split](poolA.jsonl) and then [unsplit](poolB.jsonl). Set `TURINGSERVE_EXPERT_CACHE_MB=4500` and `TURINGSERVE_Q4_DMA=0`, changing only `TURINGSERVE_Q4_POOLS` from 1 to 0. Keep 40 layers, slabs on, project and admission off, tracing unset, 128/128 batches, one slot and no speculation. Each server received its own 16-token warmup.
+
+Before timing each arm, the executable, seven mapped project libraries and launcher matched the SHA-256 values in [identity.json](identity.json). Both model shards were mapped by name and inode using the earlier shard hashes as provenance. The shards were not rehashed during this screen. Complete installed source provenance remains unknown.
+
+Both logs reported 5415.2 MiB free immediately before allocation and 12656 MiB pinned. The reviewed allocator reserves 640 + 200 MiB, leaving more than the requested cap. The byte counts below are computed from slot layout and agree with the rounded log values. The binary logs only one decimal place in MiB.
+
+| Layout | Slots | Computed bytes | Logged MiB |
+|---|---:|---:|---:|
+| Split | 10920 | 728 × (10 × 401408 + 3 × 450560 + 2 × 557056) = 4717346816 | 4498.8 |
+| Unsplit | 8417 | 8417 × 560560 = 4718233520 | 4499.7 |
+
+| Position | Split tok/s | Unsplit tok/s | Split memory / I/O % | Unsplit memory / I/O % | Pair |
+|---|---:|---:|---:|---:|---|
+| 1 | 40.06 | 40.36 | 6.721 / 7.676 | 0.315 / 1.334 | Exclude |
+| 2 | 42.11 | 39.72 | 0.467 / 0.831 | 0.903 / 1.425 | Pass |
+| 3 | 41.67 | 40.79 | 1.993 / 2.325 | 0.037 / 0.320 | Exclude |
+| 4 | 42.14 | 40.55 | 1.265 / 1.408 | 0.011 / 0.424 | Exclude |
+
+All eight measured outputs matched the fixed reference. The CPU throttle count stayed constant and the GPU reported no thermal slowdown. Only position 2 qualified in both runs. Split was 6.0% faster on that pair. A single pair in one launch order cannot establish a repeatable layout advantage. Defaults remain unchanged.
