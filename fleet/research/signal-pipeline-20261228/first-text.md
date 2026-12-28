@@ -1,0 +1,34 @@
+# Qwen4 first visible text and response completion
+
+Mode 2 finished all six archived 384-token comparisons sooner. First text
+arrived later in three, including library code in both launch orders.
+Neither adjacent pair passed the retrospective pressure checks. Keep the
+default unchanged.
+
+## Mode 2 minus stock in milliseconds
+
+Positive values indicate longer durations with mode 2. The table uses
+B1 minus A1 and B2 minus A2 regardless of launch order. Fireworks reviewed
+the archive and the coordinator checked all 30 deltas against the
+[comparison script](https://github.com/kiraboshi/TuringServe/blob/68b859ccdbba30c8ad1cc508e2f38d85883adb5a/scripts/q4/cross_latency.py)
+by negating each reported saving.
+
+| Order | Prompt | First text | Server prompt | Residual | Completion | Server decode |
+|---|---|---:|---:|---:|---:|---:|
+| AB | lighthouse | -3.785 | -3.799 | +0.014 | -455.04 | -451.16 |
+| AB | cloud | -15.197 | -12.786 | -2.411 | -373.70 | -358.44 |
+| AB | library | +2.716 | -1.654 | +4.370 | -305.24 | -307.94 |
+| BA | lighthouse | -7.721 | -7.575 | -0.146 | -309.83 | -302.15 |
+| BA | cloud | +7.635 | +8.838 | -1.203 | -198.06 | -205.70 |
+| BA | library | +7.384 | +5.400 | +1.984 | -260.83 | -268.26 |
+
+The residual equals client time to first visible text minus server prompt
+time. In the AB library comparison, prompt time fell by 1.654 ms while
+first text took 2.716 ms longer. The archive cannot explain the 4.370 ms
+increase in the residual. The client and server measure different intervals.
+Across the 12 requests, client completion differed from first text plus
+server decode by up to 0.1191 ms.
+
+All measured requests passed their pressure checks. B1 failed during
+warmup and B2 required a second preflight. These fixed-order observations
+cannot establish a first-text benefit or predict short-answer performance.
