@@ -614,3 +614,19 @@ Run the same independent 16-token warmup followed by lighthouse, cloud guide and
 | Library code | 25.6482 | 25.1356 | 24.9897 | 25.4351 | −0.5127 | −0.4454 |
 
 Times and signed differences are server decode ms/token, computed before rounding. Mode 1 occupied both inner launches. The fixed sequence cannot distinguish a mode effect from nonlinear drift or separate prompt identity from cache history. Dispatch was checked separately. No effects were estimated by subtraction across studies. Defaults remain unchanged.
+
+### Alternating recurrent sessions (offline assessment)
+
+Reviewed the archived four-file diff for [llama.cpp PR 35981](https://github.com/ggml-org/llama.cpp/pull/35981) at head `1b6ccd4b29c84004c1bda7a03cfe2b9c05a5bbb2` against base `358311e5fea241d3d7ab045218a7d758f88ca475`. No patch was applied or built. No alternating-session benchmark was run.
+
+The upstream scheduler detects a divergent prompt with exact recurrent reuse requirements and zero reusable tokens at the split. It can preserve the live branch by selecting another idle slot, or request a RAM save where eligible. It tracks unused split-only saves per slot to discourage repeated one-off branches. A usable checkpoint before the split, an extension of the live prompt or a better cached match changes the decision.
+
+The local [slot selector](../../../tools/server/server-context.cpp) uses longest common prefix similarity. On a similarity match it requests a cache update when the retained fraction of the outgoing prompt is below 0.5. LRU fallback also requests an update. A nonzero RAM cache and eligible completion are required, and saving requires a cacheable outgoing prompt. The [RAM loader](../../../tools/server/server-task.cpp) compares both retained fraction and similarity. An explicit slot ID bypasses the ordinary selector in this tree. The upstream scheduler files are absent here, so this is a behavioral port candidate, not a drop-in change.
+
+Our installed single-slot runs logged RAM prompt caching disabled and no idle-slot caching. They had neither a spare slot nor a RAM branch store. The observed 13 versus 442 tokens restored on the 48-row opener exercise came from active-slot checkpoints. An unrelated reset followed by a new opener does not demonstrate restoration of a displaced branch. The logs support the configuration finding. Incomplete build provenance prevents inferring exact patch ancestry.
+
+**Minimal regression design**
+
+1. Build independent cold answer and visible-hash references for two deterministic synthetic branches with a long identical rendered prefix and distinct branch-only values. Preserve each complete branch history for a follow-up asking for its own value. Check the actual token split, retained fraction ≥0.5 and similarity above threshold on switches. Require zero reusable recurrent state at the split for the primary case.
+2. On fresh baseline and candidate processes run A, B, A follow-up, B follow-up, then reverse the starting branch. Use one slot, no explicit slot ID, cacheable requests, no disk snapshots, no speculation and no usable intermediate checkpoint. Compare RAM disabled with a bounded RAM budget sufficient for the outgoing states. Verify save, admission, load, slot ID, restored and evaluated tokens separately. Require exact cold answers and no cross-branch leakage. A RAM hit needs evidence of restoring the correct saved branch and reducing replay relative to the cold control.
+3. Separately test two unpinned slots with RAM and idle caching disabled for live-slot preservation. Add controls for an eligible checkpoint, a plain extension, a noncacheable outgoing branch and a chain of one-off branches. Verify unused split saves are bounded and unrelated entries survive. Record memory, save/load overhead and time to first visible text independently. Treat unmatched token splits or absent restore provenance as inconclusive.
