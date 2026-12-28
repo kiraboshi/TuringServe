@@ -72,6 +72,8 @@ a cache-disabled control. Report the process as warm after warmup.
 3. Compare elapsed time from opener start through repeat completion. Report unrelated latency separately. Mark resource pressure on each request, including resets. Keep a sequence with a contaminated timed request out of the clean timing comparison.
 4. Change a queried value on each side of the checkpoint. Compare the edited request against uncached truth for the identical prompt. Stop on stale output. Check that the restored count does not exceed the common prefix of the fully rendered token sequences. Raw prompt offsets can miss template tokens.
 
+For a snapshot of C tokens, test the first changed zero-based index at C−1, C and C+1. Keep the raw token arrays and compare the server's decision with the specific branch used for changed tails. If rendered IDs are unavailable, label any position inferred from server thresholds and state the alignment assumptions. In the [changed-tail test](https://github.com/kiraboshi/TuringServe/commit/39e0e09e6230cef227c00652363296c592dae0a5), the non-sliding-window path accepted equality at C. An exact repeat may take a different branch.
+
 In the [Qwen4 two-checkpoint experiment](https://github.com/kiraboshi/TuringServe/tree/133c7d83bd5b4ad853ab0195c32fe34cfbcb8f56/docs/evaluation/q4-hybrid), an 80-row table restored 794 tokens after an uncached opener. Always-on caching restored 13, the same as its unrelated control. Unrelated requests ran faster with always-on caching. These observations apply to the tested fixture and are unsuitable as fixed pass thresholds.
 
 ## Gates

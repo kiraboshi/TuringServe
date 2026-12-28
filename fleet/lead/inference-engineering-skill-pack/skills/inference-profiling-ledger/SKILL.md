@@ -47,6 +47,10 @@ The output is a **run packet** that a reviewer can inspect without rerunning the
 - Do not include credentials, tokens, or private prompts in a shared packet.
 - Do not delete raw evidence to make a summary cleaner.
 
+### Verify the denominator before comparing throughput
+
+Trace a reported counter to the increment site in the tested build. Record its scope, reset behavior, included phases and excluded events. For example, a graph cache hit counter omits misses and may include prefill. Dividing generated tokens by its delta cannot establish tokens per decode execution. Require a decode-specific count covering hits and misses. If unavailable, report the hit count separately and leave executions unknown. For speculative decoding, distinguish draft proposals, accepted tokens, verification steps and final emitted tokens.
+
 ## Output
 
 A run directory with a manifest, raw logs, telemetry files, exactness/quality files, and a short report. Use [the run-packet template](../../templates/run-packet.md) and [the evidence schema](../../references/evidence-schema.md).
