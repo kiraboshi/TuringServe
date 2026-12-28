@@ -21,3 +21,13 @@ The [historical mode 2 warmup](README.md#paired-projection-eligibility) had 2.20
 Run `python3 scripts/q4/validate_stage.py request.log` on the measured excerpt. Require the [39 ordered triples and aggregate checks](prefill-review.md#isolated-request-validation), the zero-miss reference above and project2 inline_ids/pairs of 3/1 at prefill and 120/40 at decode. The parser also accepts other modes and response lengths. Verify the exact client profile, 383 excluded rows, mode, warmup and safety evidence independently.
 
 Reject or quarantine missing, mixed, reordered, malformed or unexpected records. Never repair the log by deleting lines. A missing stage record could reflect a disabled hook, naming mismatch, cached path or lost logging. It proves neither a cache hit nor zero traffic. A missing Q4_IO summary cannot establish zero misses. Stage rows carry no request ID. Even internally consistent aggregates cannot prove route identity or rule out indistinguishable splices. Report a different valid profile separately. Diagnostic logging can change host timing, so exclude these runs from speed comparisons.
+
+## Offline two-request check
+
+Run `python3 scripts/q4/validate_capture.py DIRECTORY` with the complete server `log`, two streaming JSONL records in `results` and one raw PSI record in `preflight.jsonl`. The wrapper checks the observed startup, allocation, task order, POSTs, project2 counters, nap continuity, both sets of 117 stage records and both client fixtures. It expects 1 and 602 cumulative naps at the two prefills. Unknown lines between the two intervals fail closed. Keep the original log intact for review.
+
+* Exit 2 indicates an input or structural error.
+* Exit 1 retains structural diagnostics with `pressure_eligible=false`. Each request needs nonnegative integer memory and IO some/full microsecond deltas. Preflight needs at least five seconds in `seconds` plus `memory_some_us` and `io_some_us`. Missing or percentage-only preflight evidence cannot qualify. Each interval must stay strictly below 1% memory and 2% IO pressure.
+* Exit 0 passes those checks only. Independently verify the build, environment, request settings, process identity, authentication, live guards and cleanup. This offline tool cannot enforce the stop before the second POST.
+
+The historical project2 log fails the stage requirement. Inserting synthetic witnesses in memory for parser testing reproduced a structural pass with 15 and 383 excluded decode rows. The archived warmup alone fails at 2.20283% memory even with a clean synthetic preflight. No measured stage distribution can be inferred from this test.

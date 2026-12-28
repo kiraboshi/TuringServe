@@ -13,7 +13,10 @@ STAGE = re.compile(r"q4-stage layer=(\d+) projection=(gate|up|down) tokens=56 un
 FIELDS = "width unique bytes reads wait_us cached misses bypass direct stage_us naps_total inline_ids pairs".split()
 
 
-def validate(lines):
+def validate(lines, *, project2=False, warmup=False):
+    require(not warmup or project2, "warmup requires project2")
+    allocation = status = False
+    direct = 10878976 if warmup else 0
     task = None
     prefetch = http = False
     state = "launch"
@@ -56,13 +59,16 @@ def validate(lines):
             require(state in ("stage", "io") and len(layers) == 117, "early or late IO record")
             row = counters(line)
             require(list(row) == FIELDS and row["reads"] == 40 and row["bypass"] == 0
-                    and row["direct"] == (row["bytes"] if io else 0), "unexpected IO profile")
+                    and row["direct"] == (row["bytes"] if io else direct), "unexpected IO profile")
             if not io:
-                require((row["width"], row["cached"], row["misses"], row["stage_us"]) ==
-                        (1, 3, 0, 0), "final layer cache")
+                require((row["width"], row["cached"], row["misses"]) ==
+                        (1, 3, 24 if warmup else 0) and (warmup or row["stage_us"] == 0), "final layer cache")
                 require(row["unique"] == 8 + sum(n for n, *_ in layers[::3]) == 3668
-                        and row["bytes"] == weight == 4734001152, "prefill totals")
+                        and row["bytes"] - direct == weight == 4734001152, "prefill totals")
                 mode = (row["inline_ids"], row["pairs"])
+                if project2:
+                    require(mode == (3, 1) and row["naps_total"] == (1 if warmup else 602),
+                            "project2 mode or nap sequence")
                 require(mode in ((0, 0), (3, 0), (3, 1)), "projection mode")
             else:
                 require((row["inline_ids"], row["pairs"]) == (40*mode[0], 40*mode[1])
@@ -82,12 +88,25 @@ def validate(lines):
             if re.fullmatch(r"q4-dma mode=0 groups=\d+ batches=\d+ splits=0 dma_us=\d+ overlap_us=0", line):
                 require(state == "io", "unexpected DMA record")
                 continue
+            if warmup and re.fullmatch(
+                    r"turing_moe_cache: allocated 4498\.8 MiB \(10920 slots, pools=1 slabs=1 "
+                    r"admission=0; free VRAM before=[0-9]+\.[0-9]+ MiB\)", line):
+                require(state == "stage" and not allocation, "cache allocation")
+                allocation = True
+                continue
+            if warmup and re.fullmatch(
+                    r"[0-9.]+ I ple_prefetch_rows: enabled calls=1 last rows=16 pages=16 "
+                    r"madvise=16 \| totals rows=16 pages=16 madvise=16", line):
+                require(state == "io" and not status, "prefetch status")
+                status = True
+                continue
             match = SLOT.fullmatch(line)
             require(match and (task is None or match[1] == task), "unexpected line or task")
             task, event = match.groups()
             if state == "launch" and event == "processing task, is_child = 0":
                 state = "prompt"
             elif state == "prompt" and re.fullmatch(r"new prompt, n_ctx_slot = \d+, n_keep = 0, task\.n_tokens = 56", event):
+                require(not project2 or "n_ctx_slot = 2048," in event, "context size")
                 state = "cache"
             elif state == "cache" and event == "cached n_tokens = 0, memory_seq_rm [0, end)":
                 state = "sampler"
@@ -110,6 +129,9 @@ def validate(lines):
             else:
                 raise ValueError("unexpected request boundary or chronology")
     require(state == "done", "incomplete request")
+    if project2:
+        require(http and (allocation or not warmup), "missing POST or allocation")
+        require(len(io) == (16 if warmup else 384), "project2 request length")
     full_count = sum(n >= 192 for n, *_ in layers[::3])
     return dict(projection_gaps=gaps, packed_bridge_bytes=added,
                 full_layers=full_count, packed_layers=39-full_count, weight_bytes=weight,

@@ -12,7 +12,7 @@ COUNTS = (56, 52, 59)
 WARM = "c4801451770149169b44f3b6b85247da7aa5e82af69c86c0c407f0b7e61b68c4"
 
 
-def check(row, position, previous):
+def check_fixture(row, position, previous):
     index = max(0, position-1)
     t = row["timings"]
     if (row["position"] != position or row["prompt_sha256"] != digest(PROMPTS[index])
@@ -26,11 +26,16 @@ def check(row, position, previous):
     if not (all(map(number, (start, end, ms, row["wall"]))) and
             previous <= start < end and ms > 0):
         raise ValueError("invalid timing")
+    return index, start, end, ms, t["predicted_n"]
+
+
+def check(row, position, previous):
+    index, start, end, ms, predicted = check_fixture(row, position, previous)
     counters = [row[f"{r}_{k}_us"] for r in ("memory", "io") for k in ("some", "full")]
     if any(type(v) is not int or v < 0 for v in counters):
         raise ValueError("invalid PSI")
     mem, io = [v/1e4/(end-start) for v in counters[::2]]
-    return dict(position=position, fixture=index, ms_per_token=ms/t["predicted_n"],
+    return dict(position=position, fixture=index, ms_per_token=ms/predicted,
                 psi_memory_pct=mem, psi_io_pct=io, pressure_excluded=mem > 1 or io > 2)
 
 
