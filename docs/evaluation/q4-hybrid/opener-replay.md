@@ -40,3 +40,25 @@ Server prefill uses prompt_ms. First visible text uses client ttft_ms. Wall sums
 All 24 sweep and 60 matched records, including resets, passed the fixture answer, prompt and visible hash, stop and stream checks. Matching prompts agreed on total prompt and generated counts across files. Logged restores agreed with cache counts. These checks cover the archived questions only.
 
 Run `python3 scripts/q4/opener_replay.py docs/evaluation/q4-hybrid` from the repository root. Each size/order record includes per-turn and grouped results. The cold reference repeats for convenience and counts once per size. No model or server is required.
+
+## Opt-in offline example for 48 rows
+
+From the repository root, print each phase separately. Each line is one chat completions request body. These commands only write JSONL to stdout.
+
+```sh
+python3 scripts/q4/opener_example.py reset
+python3 scripts/q4/opener_example.py lookups
+python3 scripts/q4/opener_example.py control
+```
+
+Only `lookups` produces the three table requests. Each contains one complete user message. The last two bodies are identical. The archive assumes one exclusive slot, two checkpoints, unchanged model and template, and sequential completion in one process without intervening traffic. The uncached reset matches prior history and does not flush server state. Keep reset and control outside lookup totals.
+
+| Phase | cache_prompt | Answer | Evaluated / restored / generated |
+|---|---|---:|---:|
+| Unrelated reset | false | 120 | 33 / 0 / 4 |
+| Item 17 | false | 1629 | 570 / 0 / 5 |
+| Item 34 | true | 2258 | 128 / 442 / 5 |
+| Repeat item 34 | true | 2258 | 128 / 442 / 5 |
+| Unrelated control | true | 120 | 33 / 0 / 4 |
+
+The regression checks user-content SHA-256 and reuse flags against both archived orders, then checks their recorded token counts and checkpoint restores. These are historical observations. The generator does no tokenization, inference or slot selection and changes no defaults.
