@@ -300,3 +300,19 @@ gate and up projection fusion with SwiGLU is relevant to decode, but the
 local SM75 server dispatches CUDA. This patch leaves that path unchanged.
 Skip a local run. Revisit if a CUDA implementation supports the installed
 expert types and the hybrid dispatch path.
+
+### Reconciliation of the 18:20 UTC research queues
+
+DeepSeek reviewed 34 continuing social links and 10 candidates from 30
+upstream entries. No social link entered or resurfaced in that refresh.
+The two queues overlap earlier reviews. In particular, this log already
+covers the architecture restriction on [#34310](https://github.com/ggml-org/llama.cpp/pull/34310)
+and the diagnostic scope of [#36126](https://github.com/ggml-org/llama.cpp/pull/36126).
+Check the review log alongside the primary index before marking a lead new.
+
+Keep [#34719](https://github.com/ggml-org/llama.cpp/pull/34719) closed for
+the current cached verification workload. The prior evaluation concerns
+a fused matrix-matrix path with a different intermediate layout from the
+matrix-vector path used here. Reopen if a compatible implementation appears
+or a trace shows this workload dispatching the relevant matrix-matrix kernel.
+No new GPU comparison follows from this review.
