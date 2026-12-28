@@ -67,3 +67,26 @@ Measure queue wait from enqueue to dequeue so parsing and tokenization
 stay separate. Keep the client's first visible text measurement even when
 server timestamps are available. The archived timings cannot reconstruct
 these intervals.
+
+## Startup before streamed requests
+
+The four archived launches spent most of the logged startup interval
+between the final unused-tensor warning and the output-layer offload
+message. The table uses seconds from server log timestamps. The final
+column runs from the CUDA buffer report to the first common initialization
+message.
+
+| Launch | Model load start to first idle | Warning to offload | Share of startup | Buffer to init |
+|---|---:|---:|---:|---:|
+| A1 | 14.012 | 10.786 | 77.0% | 2.554 |
+| B1 | 25.339 | 22.011 | 86.9% | 2.657 |
+| B2 | 15.650 | 12.579 | 80.4% | 2.407 |
+| A2 | 11.770 | 8.794 | 74.7% | 2.293 |
+
+The [loader source](https://github.com/kiraboshi/TuringServe/blob/754046f47b7df3a8559394ec685609f8ca84e745/src/llama-model.cpp#L1739-L1866)
+places mapping initialization and buffer allocation within the dominant
+interval. Loading tensor data and [registering pinned memory](https://github.com/kiraboshi/TuringServe/blob/754046f47b7df3a8559394ec685609f8ca84e745/src/llama-model.cpp#L1886-L2004)
+occur later. The logs cannot separate those costs or establish page-cache
+state. Measure each operation separately before selecting an optimization.
+First idle is a server log marker. Process launch and client readiness
+require independent timestamps.
