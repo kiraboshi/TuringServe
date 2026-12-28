@@ -1,5 +1,7 @@
 # Qwen4 performance decisions on the 8 GiB SM75 laptop
 
+See the [cold prefill review](prefill-review.md) for the fixed-budget comparisons and trace limits.
+
 Keep defaults unchanged. For long, uncached answers, the strongest measured option is a session with `TURINGSERVE_Q4_PROJECT=2`. For repeated lookups on one table, the largest first-visible gain came from changing when the client starts reuse. These recommendations answer different latency questions. The rankings reflect confidence in the workload-specific action.
 
 Scope is the two-shard Qwen4-35B-A3B-UD-Q2_K_XL [installed configuration](identity.json), CPU expert offload and a single active slot. Installed source ancestry remains incomplete. The later isolated CUDA build has separate evidence.

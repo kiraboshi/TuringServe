@@ -1,0 +1,34 @@
+# Cold prefill review
+
+**Keep physical batch 128 for the tested cold table lookups.** The strongest evidence is the [fixed-budget comparison](README.md#physical-microbatch-size-and-cold-prefill). Across eight individual requests in four pressure-qualified pairs, server prompt time was 99.03–99.71% of client time to first visible text. These clocks have different boundaries. Their ratio identifies prefill as the main latency target without partitioning the remaining time.
+
+| Launch pair | Zero-based position | Prompt tokens | Prompt ms, 128 | Prompt ms, 64 | Reduction vs 64 |
+|---|---:|---:|---:|---:|---:|
+| A3 / B2 | 3 | 570 | 3521 | 5436 | 35.22% |
+| A4 / B3 | 0 | 570 | 3757 | 5163 | 27.24% |
+| A4 / B3 | 2 | 922 | 5856 | 8440 | 30.62% |
+| A4 / B3 | 3 | 570 | 3596 | 5168 | 30.42% |
+
+Logical batch stayed at 128, with 10,920 expert slots, one checkpoint and no speculation. B2 ran before A3 and A4 before B3. Both sides had to stay below 1% memory and 2% I/O pressure. Four pairs failed that historical gate. All measured responses matched the expected visible answer. Only one longer pair qualified. Exclude automatic-capacity comparisons because slot counts changed. No decode benefit follows from these data.
+
+## What the traces measure
+
+The [single-slot trace](trace1/trace.txt) used automatic capacity in a separate diagnostic process. Skip the first response (warmup) and all decode graphs. The second response's five prompt chunks took 977.410, 772.868, 738.923, 701.096 and 560.224 ms. The four full 128-token chunks consumed 85.1% of the 3750.521 ms sum. The final 58 tokens cost 9.66 ms/token versus 5.48–6.04 for the three middle chunks. The first full chunk also ran slower at 7.64 ms/token. Position, router selections and chunk size vary together. The [trace synchronizes each graph](../../../tools/server/server-context.cpp#L5522), so these durations include completed work and cannot measure ordinary overlap. The [server prompt time](trace1/results.jsonl) of 3751.406 ms covers those same chunks.
+
+Separate private Q4_IO logs for ioA, project1 and project2 show the first measured 56-token lighthouse prompt after warmup. At 4500 MiB, all three recorded 40 ID reads, 3668 summed unique routes, 4734001152 logical expert bytes (4.409 GiB), three cached operations and zero cache misses. The [packed path](../../../ggml/src/ggml-cuda/moe_cache.cuh#L813) also counts bytes. The cached path's zero staging and direct counters do not imply zero copies. Identify prefill by request boundaries because the final operation can report width one. The ID waits ranged from 518 to 618 ms and include upstream work. They cannot establish transfer time, device utilization or a projection-mode advantage. Keep these short prompts separate from the table comparison.
+
+## Next measurement
+
+Prioritize traffic per prompt chunk. The packed path streams all 256 experts once at least 192 are used. Otherwise it copies contiguous runs of selected experts. Record selected counts, full versus packed decisions, bytes and copy counts by layer and chunk before changing the threshold. Compare the existing policy with packing above the cutoff on identical routes. Fewer bytes may require more copy submissions. Use separate device timing diagnostics and untraced prompt latency controls with fixed capacity, reversed launch order, exact outputs and pressure checks. Current evidence cannot rank transfer, compute and synchronization costs or establish savings from changing the cutoff.
+
+## Offline reproduction
+
+Run from the repository root. Keep only within_bands pairs and divide the difference in prompt times by the 64-token physical batch result. The private Q4_IO observations above are aggregate evidence.
+
+```sh
+d=docs/evaluation/q4-hybrid
+python3 scripts/q4/compare_microbatch.py "$d/mbA3.json" "$d/mbB2.json"
+python3 scripts/q4/compare_microbatch.py "$d/mbA4.json" "$d/mbB3.json"
+python3 scripts/q4/validate_q4trace.py --trace "$d/trace1/trace.txt" \
+  --warmup "$d/trace1/warmup.jsonl" --results "$d/trace1/results.jsonl"
+```
