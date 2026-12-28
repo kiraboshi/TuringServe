@@ -1,0 +1,106 @@
+{
+  "warmup": {
+    "body": {
+      "model": "Qwen4-35B-A3B",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Return only the number of minutes in two hours."
+        }
+      ],
+      "temperature": 0,
+      "seed": 42,
+      "max_tokens": 16,
+      "stream": true,
+      "cache_prompt": false
+    },
+    "answer": "120",
+    "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+    "length": 33
+  },
+  "opener": {
+    "body": {
+      "model": "Qwen4-35B-A3B",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Look up the following entries. Reply with just the four digits.\nItem 00 = 6363\nItem 01 = 9376\nItem 02 = 2211\nItem 03 = 1467\nItem 04 = 4315\nItem 05 = 5598\nItem 06 = 8147\nItem 07 = 8895\nItem 08 = 4758\nItem 09 = 9780\nItem 10 = 6815\nItem 11 = 5954\nItem 12 = 3544\nItem 13 = 8726\nItem 14 = 8816\nItem 15 = 8992\nItem 16 = 2500\nItem 17 = 8578\nItem 18 = 2634\nItem 19 = 6136\nItem 20 = 1734\nItem 21 = 6220\nItem 22 = 3771\nItem 23 = 7682\nItem 24 = 7369\nItem 25 = 5937\nItem 26 = 3737\nItem 27 = 6886\nItem 28 = 3722\nItem 29 = 6234\nItem 30 = 6796\nItem 31 = 4316\nItem 32 = 7242\nItem 33 = 9940\nItem 34 = 2976\nItem 35 = 1956\nItem 36 = 3338\nItem 37 = 5903\nItem 38 = 1224\nItem 39 = 3066\nItem 40 = 9263\nItem 41 = 4782\nItem 42 = 6192\nItem 43 = 6940\nItem 44 = 2291\nItem 45 = 2810\nItem 46 = 6486\nItem 47 = 8785\nItem 37 ="
+        }
+      ],
+      "temperature": 0,
+      "seed": 42,
+      "max_tokens": 16,
+      "stream": true,
+      "cache_prompt": true
+    },
+    "answer": "5903",
+    "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+    "length": 570
+  },
+  "truth_continue": {
+    "body": {
+      "model": "Qwen4-35B-A3B",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Look up the following entries. Reply with just the four digits.\nItem 00 = 6363\nItem 01 = 9376\nItem 02 = 2211\nItem 03 = 1467\nItem 04 = 4315\nItem 05 = 5598\nItem 06 = 8147\nItem 07 = 8895\nItem 08 = 4758\nItem 09 = 9780\nItem 10 = 6815\nItem 11 = 5954\nItem 12 = 3544\nItem 13 = 8726\nItem 14 = 8816\nItem 15 = 8992\nItem 16 = 2500\nItem 17 = 8578\nItem 18 = 2634\nItem 19 = 6136\nItem 20 = 1734\nItem 21 = 6220\nItem 22 = 3771\nItem 23 = 7682\nItem 24 = 7369\nItem 25 = 5937\nItem 26 = 3737\nItem 27 = 6886\nItem 28 = 3722\nItem 29 = 6234\nItem 30 = 6796\nItem 31 = 4316\nItem 32 = 7242\nItem 33 = 9940\nItem 34 = 2976\nItem 35 = 1956\nItem 36 = 3338\nItem 37 = 6903\nItem 38 = 1224\nItem 39 = 3066\nItem 40 = 9263\nItem 41 = 4782\nItem 42 = 6192\nItem 43 = 6940\nItem 44 = 2291\nItem 45 = 2810\nItem 46 = 6486\nItem 47 = 8785\nItem 37 ="
+        },
+        {
+          "role": "assistant",
+          "content": "6903"
+        },
+        {
+          "role": "user",
+          "content": "Return only the number of minutes in two hours."
+        }
+      ],
+      "temperature": 0,
+      "seed": 42,
+      "max_tokens": 16,
+      "stream": true,
+      "cache_prompt": false
+    },
+    "answer": "120",
+    "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+    "length": 596
+  },
+  "truth_unrelated": {
+    "body": {
+      "model": "Qwen4-35B-A3B",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Read all the following entries. Reply with just the four digits.\nPart 00 = 9600\nPart 01 = 1937\nPart 02 = 5544\nPart 03 = 8308\nPart 04 = 6977\nPart 05 = 9711\nPart 06 = 5882\nPart 07 = 9824\nPart 08 = 7804\nPart 09 = 8675\nPart 10 = 4954\nPart 11 = 8028\nPart 12 = 7929\nPart 13 = 2945\nPart 14 = 1357\nPart 15 = 5877\nPart 16 = 3840\nPart 17 = 2099\nPart 18 = 8397\nPart 19 = 6007\nPart 20 = 2824\nPart 21 = 7763\nPart 22 = 4680\nPart 23 = 5214\nPart 24 = 6137\nPart 25 = 5835\nPart 26 = 5952\nPart 27 = 5256\nPart 28 = 4281\nPart 29 = 1179\nPart 30 = 9663\nPart 31 = 7760\nPart 32 = 2016\nPart 33 = 5643\nPart 34 = 9556\nPart 35 = 3054\nPart 36 = 4083\nPart 37 = 5097\nPart 38 = 2300\nPart 39 = 9291\nPart 40 = 4697\nPart 41 = 8985\nPart 42 = 8663\nPart 43 = 5281\nPart 44 = 5030\nPart 45 = 6575\nPart 46 = 8158\nPart 47 = 9172\nPart 37 ="
+        }
+      ],
+      "temperature": 0,
+      "seed": 42,
+      "max_tokens": 16,
+      "stream": true,
+      "cache_prompt": false
+    },
+    "answer": "5097",
+    "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+    "length": 570
+  },
+  "opener_on": {
+    "body": {
+      "model": "Qwen4-35B-A3B",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Look up the following entries. Reply with just the four digits.\nItem 00 = 6363\nItem 01 = 9376\nItem 02 = 2211\nItem 03 = 1467\nItem 04 = 4315\nItem 05 = 5598\nItem 06 = 8147\nItem 07 = 8895\nItem 08 = 4758\nItem 09 = 9780\nItem 10 = 6815\nItem 11 = 5954\nItem 12 = 3544\nItem 13 = 8726\nItem 14 = 8816\nItem 15 = 8992\nItem 16 = 2500\nItem 17 = 8578\nItem 18 = 2634\nItem 19 = 6136\nItem 20 = 1734\nItem 21 = 6220\nItem 22 = 3771\nItem 23 = 7682\nItem 24 = 7369\nItem 25 = 5937\nItem 26 = 3737\nItem 27 = 6886\nItem 28 = 3722\nItem 29 = 6234\nItem 30 = 6796\nItem 31 = 4316\nItem 32 = 7242\nItem 33 = 9940\nItem 34 = 2976\nItem 35 = 1956\nItem 36 = 3338\nItem 37 = 5903\nItem 38 = 1224\nItem 39 = 3066\nItem 40 = 9263\nItem 41 = 4782\nItem 42 = 6192\nItem 43 = 6940\nItem 44 = 2291\nItem 45 = 2810\nItem 46 = 6486\nItem 47 = 8785\nItem 37 ="
+        }
+      ],
+      "temperature": 0,
+      "seed": 42,
+      "max_tokens": 16,
+      "stream": true,
+      "cache_prompt": true,
+      "shared_prefix_opener": true
+    },
+    "answer": "5903",
+    "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+    "length": 570
+  }
+}

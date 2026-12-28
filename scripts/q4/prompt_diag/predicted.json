@@ -1,0 +1,3974 @@
+{
+  "null": [
+    {
+      "block": 0,
+      "position": 0,
+      "arm": "A",
+      "order": [
+        "unrelated",
+        "continue"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 16,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        }
+      ]
+    },
+    {
+      "block": 0,
+      "position": 1,
+      "arm": "B",
+      "order": [
+        "unrelated",
+        "continue"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 16,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        }
+      ]
+    },
+    {
+      "block": 0,
+      "position": 2,
+      "arm": "B",
+      "order": [
+        "unrelated",
+        "continue"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 16,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        }
+      ]
+    },
+    {
+      "block": 0,
+      "position": 3,
+      "arm": "A",
+      "order": [
+        "unrelated",
+        "continue"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 16,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        }
+      ]
+    },
+    {
+      "block": 1,
+      "position": 0,
+      "arm": "B",
+      "order": [
+        "unrelated",
+        "continue"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 16,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        }
+      ]
+    },
+    {
+      "block": 1,
+      "position": 1,
+      "arm": "A",
+      "order": [
+        "unrelated",
+        "continue"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 16,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        }
+      ]
+    },
+    {
+      "block": 1,
+      "position": 2,
+      "arm": "A",
+      "order": [
+        "unrelated",
+        "continue"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 16,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        }
+      ]
+    },
+    {
+      "block": 1,
+      "position": 3,
+      "arm": "B",
+      "order": [
+        "unrelated",
+        "continue"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 16,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        }
+      ]
+    },
+    {
+      "block": 2,
+      "position": 0,
+      "arm": "A",
+      "order": [
+        "continue",
+        "unrelated"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 16,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              592,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        }
+      ]
+    },
+    {
+      "block": 2,
+      "position": 1,
+      "arm": "B",
+      "order": [
+        "continue",
+        "unrelated"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 16,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              592,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        }
+      ]
+    },
+    {
+      "block": 2,
+      "position": 2,
+      "arm": "A",
+      "order": [
+        "continue",
+        "unrelated"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 16,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              592,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        }
+      ]
+    },
+    {
+      "block": 2,
+      "position": 3,
+      "arm": "B",
+      "order": [
+        "continue",
+        "unrelated"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 16,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              592,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        }
+      ]
+    },
+    {
+      "block": 3,
+      "position": 0,
+      "arm": "B",
+      "order": [
+        "continue",
+        "unrelated"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 16,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              592,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        }
+      ]
+    },
+    {
+      "block": 3,
+      "position": 1,
+      "arm": "A",
+      "order": [
+        "continue",
+        "unrelated"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 16,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              592,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        }
+      ]
+    },
+    {
+      "block": 3,
+      "position": 2,
+      "arm": "B",
+      "order": [
+        "continue",
+        "unrelated"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 16,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              592,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        }
+      ]
+    },
+    {
+      "block": 3,
+      "position": 3,
+      "arm": "A",
+      "order": [
+        "continue",
+        "unrelated"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 16,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              592,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        }
+      ]
+    }
+  ],
+  "primed": [
+    {
+      "block": 0,
+      "position": 0,
+      "arm": "A",
+      "order": [
+        "unrelated",
+        "continue"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "opener",
+          "request": "c60b25931558681169f8df9d8ef7fc397a79620a3ad9a9b136ea602cfb207b6b",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              570,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              570,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "opener",
+          "request": "c60b25931558681169f8df9d8ef7fc397a79620a3ad9a9b136ea602cfb207b6b",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              570,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 443,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              570,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        }
+      ]
+    },
+    {
+      "block": 0,
+      "position": 1,
+      "arm": "B",
+      "order": [
+        "unrelated",
+        "continue"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "opener",
+          "request": "4d2f2c4d65580b878dcf0f02a1907b33094d9028e27d1450e2250cd8311cf9c9",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": true,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              442,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "opener",
+          "request": "4d2f2c4d65580b878dcf0f02a1907b33094d9028e27d1450e2250cd8311cf9c9",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": true,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              442,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 443,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        }
+      ]
+    },
+    {
+      "block": 0,
+      "position": 2,
+      "arm": "B",
+      "order": [
+        "unrelated",
+        "continue"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "opener",
+          "request": "4d2f2c4d65580b878dcf0f02a1907b33094d9028e27d1450e2250cd8311cf9c9",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": true,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              442,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "opener",
+          "request": "4d2f2c4d65580b878dcf0f02a1907b33094d9028e27d1450e2250cd8311cf9c9",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": true,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              442,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 443,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        }
+      ]
+    },
+    {
+      "block": 0,
+      "position": 3,
+      "arm": "A",
+      "order": [
+        "unrelated",
+        "continue"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "opener",
+          "request": "c60b25931558681169f8df9d8ef7fc397a79620a3ad9a9b136ea602cfb207b6b",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              570,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              570,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "opener",
+          "request": "c60b25931558681169f8df9d8ef7fc397a79620a3ad9a9b136ea602cfb207b6b",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              570,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 443,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              570,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        }
+      ]
+    },
+    {
+      "block": 1,
+      "position": 0,
+      "arm": "B",
+      "order": [
+        "unrelated",
+        "continue"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "opener",
+          "request": "4d2f2c4d65580b878dcf0f02a1907b33094d9028e27d1450e2250cd8311cf9c9",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": true,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              442,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "opener",
+          "request": "4d2f2c4d65580b878dcf0f02a1907b33094d9028e27d1450e2250cd8311cf9c9",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": true,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              442,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 443,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        }
+      ]
+    },
+    {
+      "block": 1,
+      "position": 1,
+      "arm": "A",
+      "order": [
+        "unrelated",
+        "continue"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "opener",
+          "request": "c60b25931558681169f8df9d8ef7fc397a79620a3ad9a9b136ea602cfb207b6b",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              570,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              570,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "opener",
+          "request": "c60b25931558681169f8df9d8ef7fc397a79620a3ad9a9b136ea602cfb207b6b",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              570,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 443,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              570,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        }
+      ]
+    },
+    {
+      "block": 1,
+      "position": 2,
+      "arm": "A",
+      "order": [
+        "unrelated",
+        "continue"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "opener",
+          "request": "c60b25931558681169f8df9d8ef7fc397a79620a3ad9a9b136ea602cfb207b6b",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              570,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              570,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "opener",
+          "request": "c60b25931558681169f8df9d8ef7fc397a79620a3ad9a9b136ea602cfb207b6b",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              570,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 443,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              570,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        }
+      ]
+    },
+    {
+      "block": 1,
+      "position": 3,
+      "arm": "B",
+      "order": [
+        "unrelated",
+        "continue"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "opener",
+          "request": "4d2f2c4d65580b878dcf0f02a1907b33094d9028e27d1450e2250cd8311cf9c9",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": true,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              442,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "opener",
+          "request": "4d2f2c4d65580b878dcf0f02a1907b33094d9028e27d1450e2250cd8311cf9c9",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": true,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              442,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 443,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        }
+      ]
+    },
+    {
+      "block": 2,
+      "position": 0,
+      "arm": "A",
+      "order": [
+        "continue",
+        "unrelated"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "opener",
+          "request": "c60b25931558681169f8df9d8ef7fc397a79620a3ad9a9b136ea602cfb207b6b",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              570,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 443,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              570,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        },
+        {
+          "kind": "opener",
+          "request": "c60b25931558681169f8df9d8ef7fc397a79620a3ad9a9b136ea602cfb207b6b",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 443,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              592,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              570,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              570,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        }
+      ]
+    },
+    {
+      "block": 2,
+      "position": 1,
+      "arm": "B",
+      "order": [
+        "continue",
+        "unrelated"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "opener",
+          "request": "4d2f2c4d65580b878dcf0f02a1907b33094d9028e27d1450e2250cd8311cf9c9",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": true,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              442,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 443,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        },
+        {
+          "kind": "opener",
+          "request": "4d2f2c4d65580b878dcf0f02a1907b33094d9028e27d1450e2250cd8311cf9c9",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 443,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": true,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              592,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              442,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        }
+      ]
+    },
+    {
+      "block": 2,
+      "position": 2,
+      "arm": "A",
+      "order": [
+        "continue",
+        "unrelated"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "opener",
+          "request": "c60b25931558681169f8df9d8ef7fc397a79620a3ad9a9b136ea602cfb207b6b",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              570,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 443,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              570,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        },
+        {
+          "kind": "opener",
+          "request": "c60b25931558681169f8df9d8ef7fc397a79620a3ad9a9b136ea602cfb207b6b",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 443,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              592,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              570,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              570,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        }
+      ]
+    },
+    {
+      "block": 2,
+      "position": 3,
+      "arm": "B",
+      "order": [
+        "continue",
+        "unrelated"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "opener",
+          "request": "4d2f2c4d65580b878dcf0f02a1907b33094d9028e27d1450e2250cd8311cf9c9",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": true,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              442,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 443,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        },
+        {
+          "kind": "opener",
+          "request": "4d2f2c4d65580b878dcf0f02a1907b33094d9028e27d1450e2250cd8311cf9c9",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 443,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": true,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              592,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              442,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        }
+      ]
+    },
+    {
+      "block": 3,
+      "position": 0,
+      "arm": "B",
+      "order": [
+        "continue",
+        "unrelated"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "opener",
+          "request": "4d2f2c4d65580b878dcf0f02a1907b33094d9028e27d1450e2250cd8311cf9c9",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": true,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              442,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 443,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        },
+        {
+          "kind": "opener",
+          "request": "4d2f2c4d65580b878dcf0f02a1907b33094d9028e27d1450e2250cd8311cf9c9",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 443,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": true,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              592,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              442,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        }
+      ]
+    },
+    {
+      "block": 3,
+      "position": 1,
+      "arm": "A",
+      "order": [
+        "continue",
+        "unrelated"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "opener",
+          "request": "c60b25931558681169f8df9d8ef7fc397a79620a3ad9a9b136ea602cfb207b6b",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              570,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 443,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              570,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        },
+        {
+          "kind": "opener",
+          "request": "c60b25931558681169f8df9d8ef7fc397a79620a3ad9a9b136ea602cfb207b6b",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 443,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              592,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              570,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              570,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        }
+      ]
+    },
+    {
+      "block": 3,
+      "position": 2,
+      "arm": "B",
+      "order": [
+        "continue",
+        "unrelated"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "opener",
+          "request": "4d2f2c4d65580b878dcf0f02a1907b33094d9028e27d1450e2250cd8311cf9c9",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": true,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              442,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 443,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        },
+        {
+          "kind": "opener",
+          "request": "4d2f2c4d65580b878dcf0f02a1907b33094d9028e27d1450e2250cd8311cf9c9",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 443,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": true,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              592,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              442,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              442,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        }
+      ]
+    },
+    {
+      "block": 3,
+      "position": 3,
+      "arm": "A",
+      "order": [
+        "continue",
+        "unrelated"
+      ],
+      "rows": [
+        {
+          "kind": "warmup",
+          "request": "8e37a94183ff5023b7a2731890f46b4cf6c6739f92402623ce242d575b1ade98",
+          "messages": "3b923bae0ea44b9db4d84726b639471e6a04f5e7e45ddf1d0896b8dca6ed2eec",
+          "tokens": "b58275ed7dfa15cf790875fe1c7442e59968405d57b44adfb966cec2c8c6dd45",
+          "answer": "120",
+          "lcp": 0,
+          "prompt_n": 33,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "save",
+              29,
+              1
+            ]
+          ],
+          "release": 36
+        },
+        {
+          "kind": "opener",
+          "request": "c60b25931558681169f8df9d8ef7fc397a79620a3ad9a9b136ea602cfb207b6b",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              29,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              570,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_continue",
+          "request": "4854da2229b19fea6d970be1b700b125c72fb7963340d4e26a6d03a25b2866d1",
+          "messages": "b293e2b6b8728d414f9637c5ef8e1a9102becef4313c2726b28ad7f798152a03",
+          "tokens": "90b80b7f9656e6e0357f5500d729933ad655586372843549f675839bbdc1ce9c",
+          "answer": "120",
+          "lcp": 443,
+          "prompt_n": 596,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              570,
+              0
+            ],
+            [
+              "save",
+              592,
+              1
+            ]
+          ],
+          "release": 599
+        },
+        {
+          "kind": "opener",
+          "request": "c60b25931558681169f8df9d8ef7fc397a79620a3ad9a9b136ea602cfb207b6b",
+          "messages": "b5fecdd7884849f23cbbcbcbf371acc7f4e2108af6d441f0ff1fde31afd33a22",
+          "tokens": "b7bb01632eab41b491dd73212ef26103cad2435a914cdd6ab177f7a190289a7f",
+          "answer": "5903",
+          "lcp": 443,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": true,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              592,
+              0
+            ],
+            [
+              "save",
+              13,
+              1
+            ],
+            [
+              "save",
+              570,
+              2
+            ]
+          ],
+          "release": 574
+        },
+        {
+          "kind": "truth_unrelated",
+          "request": "46392969230ef8fc7625b44d836d24914c27f05bdd0110f0ce47e34408f79b11",
+          "messages": "2f18f18c0c9462527ae19909f53b946f9f68260d783c54ceb5fb307f7d2c56fe",
+          "tokens": "aa2a6aee6d513ffc6259794fe80a73c380552bad41772f4b1d72658b742763d5",
+          "answer": "5097",
+          "lcp": 16,
+          "prompt_n": 570,
+          "cache_n": 0,
+          "cache": false,
+          "hint": false,
+          "disk": 0,
+          "tail": null,
+          "events": [
+            [
+              "invalidate",
+              13,
+              0
+            ],
+            [
+              "invalidate",
+              570,
+              0
+            ],
+            [
+              "save",
+              442,
+              1
+            ]
+          ],
+          "release": 574
+        }
+      ]
+    }
+  ]
+}
