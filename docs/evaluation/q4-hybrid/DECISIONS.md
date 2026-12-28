@@ -1,0 +1,32 @@
+# Qwen4 performance decisions on the 8 GiB SM75 laptop
+
+Keep defaults unchanged. For long, uncached answers, the strongest measured option is a session with `TURINGSERVE_Q4_PROJECT=2`. For repeated lookups on one table, the largest first-visible gain came from changing when the client starts reuse. These recommendations answer different latency questions. The rankings reflect confidence in the workload-specific action.
+
+Scope is the two-shard Qwen4-35B-A3B-UD-Q2_K_XL [installed configuration](identity.json), CPU expert offload and a single active slot. Installed source ancestry remains incomplete. The later isolated CUDA build has separate evidence.
+
+| Rank | Workload and action | Measured evidence | Limit |
+|---|---|---|---|
+| 1 | For 384-token uncached decode, try mode 2 against stock 0 for one supervised session. | [Six contrasts](cross-abba.json) across two launch directions favored 2. Throughput rose 3.55–5.32% for lighthouse, 2.27–4.00% for cloud guide and 2.81–3.25% for library code. All 12 measured outputs matched and passed pressure gates. | Fixed prompt order and both inner launches on mode 2. One excluded warmup exceeded pressure limits. No sustained or general quality claim. |
+| 2 | For closely related table lookups, use two checkpoints, open with reuse off and enable it on follow-ups. | [First order](opener1.jsonl) and [reverse](opener2.jsonl) both restored 442 versus 13 tokens at 48 rows. First visible text on the switch took 842 versus 3608 ms and 906 versus 3547 ms. All 60 answers across sizes matched. | The unrelated follow-up favored always-on reuse. Some controls and one small-table switch were contended. The sequence repeated item 34 without returning to 17. |
+| 3 | For cold 48–80 row prefill, retain physical microbatch 128 over 64. | [Fixed-budget comparisons](README.md#fixed-budget-repeat-in-reverse-launch-order) favored 128 in all four eligible pairs across two orders. | Four of eight pairs were excluded. Only one eligible pair covered 80 rows. |
+| 4 | Retain split expert pools at the tested equal cap. | [Counter evidence](README.md#paired-counter-results) showed 42.9% fewer logical payload bytes and 42.8% fewer misses across two eligible positions. | Only one separate timing pair qualified (+6.0%). Physical bandwidth and repeatable speed gains remain unknown. |
+
+For rank 1, use the [session settings and rollback](README.md#session-only-reproduction-and-rollback). The tested allocation was 10,920 expert slots at 4500 MiB. Stop the process and remove overrides to return to ordinary settings. For rank 2, restore the original client flags when the table session ends. A changed answer or failed safety guard ends the comparison.
+
+## Regressions and unresolved questions
+
+* **Avoid blocking CUDA waits.** [B2 versus A2](README.md#results) fell from 39.801 to 37.682 decode tokens/s, about 5.3% slower, with higher temperatures. B1 was contended.
+* **Keep the combined projection result intact.** [Inline versus stock](slot-abba.json) favored inline in five qualifying contrasts but lost one cloud comparison to I/O pressure. [Pairing versus inline](inc-abba.json) reversed direction on library code and lost one cloud comparison. These studies cannot assign the combined gain to either component.
+* **Leave pool sizes and pacing alone.** [Pool redistribution](README.md#equal-byte-allocation-sensitivity-on-the-older-route-trace) had mixed simulated effects below 0.2% in magnitude. [Repeated decode](README.md#repeat-after-cooldown) showed no consistent position slowdown. An idle gap was not tested.
+* **Keep correctness separate.** The [uncached coding baseline](coding1.jsonl) chose C instead of B before any reuse. Visible hash matches on the library prompt do not resolve that failure.
+* **No alternating-session conclusion.** The installed renderer returned 404 before generation. The [isolated smoke](https://github.com/kiraboshi/TuringServe/blob/151ddbabf2613cd512fc6b2aeed5da2548624303/docs/evaluation/q4-hybrid/route-sm75.md) verified six input pairs. The [isolated alternating series](https://github.com/kiraboshi/TuringServe/blob/151ddbabf2613cd512fc6b2aeed5da2548624303/docs/evaluation/q4-hybrid/alternating-sm75.md) passed two cold references and stopped before the first comparison at 4.300188% I/O pressure. Neither run demonstrates checkpoint survival through a return or displaced-branch recovery from RAM.
+
+## Next distinct test, proposed only
+
+**Does mode 2 still improve uncached decode when prompt position changes?** Every earlier cross-prompt launch ran lighthouse, cloud guide, library code in that order. Prompt reuse was disabled, but previous prompts could still affect expert residency. Change the sequence while preserving the same three reference hashes.
+
+1. Use two blocks of four fresh private processes. Run cloud guide → library code → lighthouse in block one and library code → lighthouse → cloud guide in block two. Each block uses modes 2, 0, 0, 2 so the candidate occupies the outer launches. Pair adjacent launches within each block. Report the two rotations separately. The original sequence is historical context only.
+2. Freeze the installed identity, original warmup and sampling parameters, split cap, 10,920 slots, trace-off settings and zero prompt reuse. Bind references and prompt counts to fixture identity independently of position. Validate the reordered scorer offline first. Bound the study to eight warmups and 24 measured responses with no retries. Use the [existing process guards](README.md#session-only-reproduction-and-rollback), exclusive lock and cleanup checks. Require strict unrounded memory and I/O PSI some below 1% and 2% respectively on preflight, warmups and measured requests.
+3. Compare server decode ms/token within each pair and report first-visible and wall time separately. Require all 12 paired contrasts to favor mode 2, exact visible hashes, matching token counts and clean guards for a positive screen. Stop on a failed gate. Mixed directions or missing pairs leave the claim unresolved. Even a pass covers these rotations only. Nonlinear launch drift, unseen prompts and pairing attribution remain open.
+
+No new benchmark was launched and no defaults were changed for this decision review.

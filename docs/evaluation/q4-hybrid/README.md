@@ -1,5 +1,7 @@
 # Qwen4 on an 8 GiB RTX 2070 Super Max-Q
 
+See the [workload decisions and proposed follow-up](DECISIONS.md) for a ranked summary.
+
 ## Blocking CUDA waits
 
 This test measures a single laptop in hybrid graphics mode on AC power with the performance profile. The model was Qwen4-35B-A3B UD-Q2_K_XL in two GGUF shards. The [identity manifest](identity.json) identifies the installed Linux executable (version 12, embedded revision 0c06eee), libraries, launcher and shards. The harness branch started at fb75916. The installed build's complete source provenance is unknown. Results apply to those binaries only.
