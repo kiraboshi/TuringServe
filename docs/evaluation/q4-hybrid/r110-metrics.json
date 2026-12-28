@@ -1,0 +1,142 @@
+[
+  {
+    "project": 0,
+    "cpu_ticks": 2172,
+    "cpu_ms_per_token": 18.854166666666668,
+    "peak_cpu_C": 82.0,
+    "peak_gpu_C": 72.3125,
+    "min_free_MiB": 803,
+    "launch_to_client_s": 9.033014209999237,
+    "measured": [
+      {
+        "prompt_tokens": 56,
+        "decode_tokens": 384,
+        "decode_ms": 9292.78,
+        "first_content_ms": 642.5806449988158,
+        "prefill_ms": 586.681,
+        "wall_ms": 9935.357538997778
+      },
+      {
+        "prompt_tokens": 52,
+        "decode_tokens": 384,
+        "decode_ms": 9368.198,
+        "first_content_ms": 664.1739510087064,
+        "prefill_ms": 599.25,
+        "wall_ms": 10032.353763002902
+      },
+      {
+        "prompt_tokens": 59,
+        "decode_tokens": 384,
+        "decode_ms": 10215.259,
+        "first_content_ms": 715.8051699952921,
+        "prefill_ms": 656.629,
+        "wall_ms": 10931.038748996798
+      }
+    ]
+  },
+  {
+    "project": 2,
+    "cpu_ticks": 1968,
+    "cpu_ms_per_token": 17.083333333333332,
+    "peak_cpu_C": 80.0,
+    "peak_gpu_C": 72.91,
+    "min_free_MiB": 803,
+    "launch_to_client_s": 8.845612990000518,
+    "measured": [
+      {
+        "prompt_tokens": 56,
+        "decode_tokens": 384,
+        "decode_ms": 8441.588,
+        "first_content_ms": 628.3292110019829,
+        "prefill_ms": 571.092,
+        "wall_ms": 9069.816565999645
+      },
+      {
+        "prompt_tokens": 52,
+        "decode_tokens": 384,
+        "decode_ms": 8970.55,
+        "first_content_ms": 646.6174659872195,
+        "prefill_ms": 587.48,
+        "wall_ms": 9617.10738299007
+      },
+      {
+        "prompt_tokens": 59,
+        "decode_tokens": 384,
+        "decode_ms": 9422.159,
+        "first_content_ms": 707.8161409881432,
+        "prefill_ms": 647.31,
+        "wall_ms": 10129.844484996283
+      }
+    ]
+  },
+  {
+    "project": 2,
+    "cpu_ticks": 1961,
+    "cpu_ms_per_token": 17.022569444444443,
+    "peak_cpu_C": 78.0,
+    "peak_gpu_C": 73.28125,
+    "min_free_MiB": 803,
+    "launch_to_client_s": 8.808287335006753,
+    "measured": [
+      {
+        "prompt_tokens": 56,
+        "decode_tokens": 384,
+        "decode_ms": 8428.25,
+        "first_content_ms": 628.0749910074519,
+        "prefill_ms": 571.649,
+        "wall_ms": 9056.283737008926
+      },
+      {
+        "prompt_tokens": 52,
+        "decode_tokens": 384,
+        "decode_ms": 8901.172,
+        "first_content_ms": 646.8139469943708,
+        "prefill_ms": 588.115,
+        "wall_ms": 9547.931958994013
+      },
+      {
+        "prompt_tokens": 59,
+        "decode_tokens": 384,
+        "decode_ms": 9419.622,
+        "first_content_ms": 708.0436710093636,
+        "prefill_ms": 649.317,
+        "wall_ms": 10127.59431100858
+      }
+    ]
+  },
+  {
+    "project": 0,
+    "cpu_ticks": 2196,
+    "cpu_ms_per_token": 19.0625,
+    "peak_cpu_C": 83.0,
+    "peak_gpu_C": 74.25,
+    "min_free_MiB": 803,
+    "launch_to_client_s": 8.805305486006546,
+    "measured": [
+      {
+        "prompt_tokens": 56,
+        "decode_tokens": 384,
+        "decode_ms": 9157.578,
+        "first_content_ms": 656.483198996284,
+        "prefill_ms": 598.841,
+        "wall_ms": 9813.971313997172
+      },
+      {
+        "prompt_tokens": 52,
+        "decode_tokens": 384,
+        "decode_ms": 9653.183,
+        "first_content_ms": 688.6009789886884,
+        "prefill_ms": 625.717,
+        "wall_ms": 10341.644353000447
+      },
+      {
+        "prompt_tokens": 59,
+        "decode_tokens": 384,
+        "decode_ms": 10236.387,
+        "first_content_ms": 745.8895669988124,
+        "prefill_ms": 688.522,
+        "wall_ms": 10982.313653003075
+      }
+    ]
+  }
+]
