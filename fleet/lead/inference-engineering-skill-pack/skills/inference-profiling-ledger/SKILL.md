@@ -51,6 +51,12 @@ The output is a **run packet** that a reviewer can inspect without rerunning the
 
 Trace a reported counter to the increment site in the tested build. Record its scope, reset behavior, included phases and excluded events. For example, a graph cache hit counter omits misses and may include prefill. Dividing generated tokens by its delta cannot establish tokens per decode execution. Require a decode-specific count covering hits and misses. If unavailable, report the hit count separately and leave executions unknown. For speculative decoding, distinguish draft proposals, accepted tokens, verification steps and final emitted tokens.
 
+### Align samples to each request
+
+Record wall time at request start and monotonic timestamps at both edges. When the sampler uses wall time, select samples from the recorded wall start through that start plus the monotonic duration. Check for clock jumps and report empty windows as missing data. The first sample can precede model load by tens of seconds. Test the join with an idle sample before load and verify that its clock stays out of the request range.
+
+Use pressure counter deltas measured at the request boundaries. For a microsecond counter, divide its delta by 10,000 times elapsed seconds to obtain percent. Apply thresholds before rounding. In a repeated-prompt screen, keep warmup separate and compare eligible positions across runs. In the [two-run example](https://github.com/kiraboshi/TuringServe/commit/4b20e83153eb09f4b409fbd428b397b8c1ef884a), positions 1 and 3 qualified in one run and 1 and 4 in the other. Only position 1 overlapped, so the data could not establish a repeated trend.
+
 ## Output
 
 A run directory with a manifest, raw logs, telemetry files, exactness/quality files, and a short report. Use [the run-packet template](../../templates/run-packet.md) and [the evidence schema](../../references/evidence-schema.md).
