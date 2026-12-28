@@ -1,0 +1,21 @@
+Q4TRACE init trace=1 ckpt_trace=1
+Q4TRACE graph phase=prompt n_tokens=128 n_rs_seq=0 recompute=0 ret=0 wall_us=1046911 target_graphs=1 decode_graphs=0 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE graph phase=prompt n_tokens=128 n_rs_seq=0 recompute=0 ret=0 wall_us=707919 target_graphs=2 decode_graphs=0 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE graph phase=prompt n_tokens=128 n_rs_seq=0 recompute=0 ret=0 wall_us=710547 target_graphs=3 decode_graphs=0 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE graph phase=prompt n_tokens=128 n_rs_seq=0 recompute=0 ret=0 wall_us=728872 target_graphs=4 decode_graphs=0 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE graph phase=prompt n_tokens=58 n_rs_seq=0 recompute=0 ret=0 wall_us=668577 target_graphs=5 decode_graphs=0 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE graph phase=decode n_tokens=1 n_rs_seq=0 recompute=0 ret=0 wall_us=95912 target_graphs=6 decode_graphs=1 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE graph phase=decode n_tokens=1 n_rs_seq=0 recompute=0 ret=0 wall_us=50414 target_graphs=7 decode_graphs=2 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE graph phase=decode n_tokens=1 n_rs_seq=0 recompute=0 ret=0 wall_us=41962 target_graphs=8 decode_graphs=3 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE graph phase=decode n_tokens=1 n_rs_seq=0 recompute=0 ret=0 wall_us=41227 target_graphs=9 decode_graphs=4 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE summary where=final_response target_graphs=9 decode_graphs=4 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE graph phase=prompt n_tokens=128 n_rs_seq=0 recompute=0 ret=0 wall_us=977410 target_graphs=10 decode_graphs=4 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE graph phase=prompt n_tokens=128 n_rs_seq=0 recompute=0 ret=0 wall_us=772868 target_graphs=11 decode_graphs=4 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE graph phase=prompt n_tokens=128 n_rs_seq=0 recompute=0 ret=0 wall_us=738923 target_graphs=12 decode_graphs=4 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE graph phase=prompt n_tokens=128 n_rs_seq=0 recompute=0 ret=0 wall_us=701096 target_graphs=13 decode_graphs=4 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE graph phase=prompt n_tokens=58 n_rs_seq=0 recompute=0 ret=0 wall_us=560224 target_graphs=14 decode_graphs=4 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE graph phase=decode n_tokens=1 n_rs_seq=0 recompute=0 ret=0 wall_us=26539 target_graphs=15 decode_graphs=5 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE graph phase=decode n_tokens=1 n_rs_seq=0 recompute=0 ret=0 wall_us=28655 target_graphs=16 decode_graphs=6 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE graph phase=decode n_tokens=1 n_rs_seq=0 recompute=0 ret=0 wall_us=27799 target_graphs=17 decode_graphs=7 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE graph phase=decode n_tokens=1 n_rs_seq=0 recompute=0 ret=0 wall_us=30320 target_graphs=18 decode_graphs=8 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
+Q4TRACE summary where=final_response target_graphs=18 decode_graphs=8 recompute_graphs=0 draft_calls=0 draft_tokens=0 update_tgt=0 update_bytes=0 load_tgt=0 load_bytes=0
