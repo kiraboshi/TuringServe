@@ -366,3 +366,16 @@ and one pair on two rows. Mode 1 recorded zero pairs across all 400 rows.
 Both recorded 120 inline projections on 398 rows and three on two rows.
 These are host dispatch counts. They establish neither device completion
 nor a speedup. Other subgraphs need separate capture and replay evidence.
+
+### Remaining entries from the 18:30 UTC feed
+
+DeepSeek reviewed the five remaining proposals against a single SM75 GPU
+running CUDA text inference. None supplies a new Qwen4 speed comparison.
+
+| Proposal | Decision for this deployment |
+|---|---|
+| [#34619](https://github.com/ggml-org/llama.cpp/pull/34619) | Skip the tensor-parallel AllReduce path on a single GPU. |
+| [#36136](https://github.com/ggml-org/llama.cpp/pull/36136) | The expert matrix-vector implementation targets WebGPU. |
+| [#36135](https://github.com/ggml-org/llama.cpp/pull/36135) | The prefill changes target AMD RDNA 2 through Vulkan. |
+| [#36134](https://github.com/ggml-org/llama.cpp/pull/36134) | Track separately for CUDA pooling correctness. |
+| [#36138](https://github.com/ggml-org/llama.cpp/pull/36138) | Check clients for conflicting token limits and completion counts before changing request validation. |
