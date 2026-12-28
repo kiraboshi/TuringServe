@@ -198,3 +198,18 @@ Both automatic launches changed expert capacity along with microbatch size. Keep
     python3 scripts/q4/compare_microbatch.py docs/evaluation/q4-hybrid/mbA3.json docs/evaluation/q4-hybrid/mbB2.json
 
 The comparator consumes the published packets, which combine the client rows with verified runtime settings. A3 exceeded the memory band at zero-based positions 0 and 2. B2 exceeded the I/O band at positions 0 and 1, including 2.0023% at position 0. Only the last 48-row pair qualified. Server prefill took 3521 ms at 128 versus 5436 ms at 64, and first visible text took 3546 versus 5466 ms. Neither 80-row pair qualified. Keep 128 for this setup. One qualifying pair cannot establish a general latency ratio or a decode result.
+
+### Fixed-budget repeat in reverse launch order
+
+[A4 at 128](mbA4.json) ran before [B3 at 64](mbB3.json), both with 10,920 expert slots. All eight answers matched. A4 position 1 exceeded the pressure bands (2.48% memory and 4.03% I/O). Every B3 request stayed within both limits.
+
+| Position | Rows | Prompt ms at 128 / 64 | First text ms at 128 / 64 | Paired comparison |
+|---:|---:|---:|---:|---|
+| 0 | 48 | 3757 / 5163 | 3787 / 5214 | Include |
+| 1 | 80 | 5793 / 8514 | 5824 / 8541 | Exclude |
+| 2 | 80 | 5856 / 8440 | 5881 / 8465 | Include |
+| 3 | 48 | 3596 / 5168 | 3620 / 5192 | Include |
+
+    python3 scripts/q4/compare_microbatch.py docs/evaluation/q4-hybrid/mbA4.json docs/evaluation/q4-hybrid/mbB3.json
+
+Across the two fixed-budget launch orders, four of eight pairs qualified. All four favored 128. Only one qualifying pair covered 80 rows. Retain the 128-token physical batch for these cold prompts. The [separate single-slot trace](trace1/README.md) was excluded from all performance comparisons.
