@@ -556,3 +556,14 @@ Mode 2 pairs eligible adjacent gate/up operations with shared activation and eig
 An older 2880 MiB screen used 6990 slots. Mode 1 versus 0 measured 27.28 versus 30.84 tokens/s on one prompt and 26.95 versus 26.68 on another. Mode 2 measured 34.11 and 29.65 respectively. The trial switched prompts between forward and reverse order, and thermal conditions varied. Separate archived diagnostics showed inline tables / pairs of 0/0, 120/0 and 120/40 on 32 full decode rows per mode. These validate the distinction between mechanisms. The current 4500 MiB comparison measures their combined effect.
 
 A minimal follow-up would use one fixed lighthouse fixture, fresh processes in order 0–1–2 then 2–1–0, the same 16-token warmup and one measured 384-token response per launch. Verify mode 1 dispatch separately first. Keep tracing off for timing and apply the same guards, exact hash and unrounded pressure rules. Compare signed 1−0 and 2−1 ms/token separately in each order, requiring two clean agreeing comparisons per contrast. Mode 1 always occupies the middle position, so this is an exploratory screen. No follow-up was launched for this assessment.
+
+### Inline-only dispatch check
+
+A separate guarded launch changed PROJECT to 1 using the paired diagnostic's settings. The installed executable and mapped library identities matched. The 4500 MiB split cache allocated 10920 slots (4498.8 MiB) with 5415.2 MiB free beforehand. Five-second preflight memory and I/O pressure were 0.194% and 1.176%. Peak sampled CPU and GPU temperatures were 76 °C and 67.16 °C. The throttle count stayed constant and no guard fired.
+
+| Lighthouse request | Steps with 120 inline tables and zero pairs | Misses | Payload bytes | Memory / I/O pressure |
+|---|---:|---:|---:|---:|
+| Separate 16-token warmup | 15/15 | 4980 | 2144608256 | 0.378% / 1.676% |
+| 384-token fixture 0 | 383/383 | 13421 | 5771984896 | 0.495% / 1.765% |
+
+Both visible hashes matched the archived references. Every decode step matched the corresponding PROJECT=0 split diagnostic on misses and payload. This confirms inline-only dispatch on the tested request. The trace does not measure its speed benefit.
