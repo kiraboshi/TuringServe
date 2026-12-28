@@ -40,7 +40,7 @@ class Quota(unittest.TestCase):
         from urllib.error import HTTPError
         import upstream
 
-        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {"XDG_STATE_HOME": root}), \
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {"XDG_STATE_HOME": root, "INVOCATION_ID": "quota"}), \
                 patch("upstream.urlopen") as fetch, patch("upstream.time.time", return_value=100) as clock, \
                 patch("upstream.Path.home", return_value=Path(root)):
             state = Path(root)/"signal-review"
@@ -49,6 +49,8 @@ class Quota(unittest.TestCase):
             cached = dict(checked_utc="old", seen={"1":"2026-12-28T18:00:00Z"},
                           candidates=[dict(change="unchanged")])
             snapshot.write_text(json.dumps(cached))
+            (state/"upstream-attempt.json").write_text(json.dumps(
+                dict(outcome="success", checked_utc="old")))
 
             def check(outcome, retry=None):
                 status = json.loads((state/"upstream-attempt.json").read_text())
@@ -127,6 +129,49 @@ class Interrupted(unittest.TestCase):
                 os.environ["INVOCATION_ID"] = "c"
                 upstream.main()
                 self.assertEqual(upstream.read_current(state, "c")["candidates"][0]["change"], "updated")
+
+
+    def test_missing_identity_and_legacy_status(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        import upstream
+
+        for outcome in (None, "running", "error"):
+            with self.subTest(outcome=outcome), tempfile.TemporaryDirectory() as root, \
+                    patch.dict(os.environ, {"XDG_STATE_HOME": root, "INVOCATION_ID": ""}), \
+                    patch("upstream.urlopen") as fetch, patch("upstream.Path.home", return_value=Path(root)):
+                state = Path(root)/"signal-review"
+                state.mkdir()
+                row = dict(number=1, title="CUDA", state="open", updated_at="2026-12-28T18:00:00Z")
+                snapshot = state/"upstream.json"
+                snapshot.write_text(json.dumps(dict(checked_utc="old", seen={"1":row["updated_at"]})))
+                if outcome:
+                    (state/"upstream-attempt.json").write_text(json.dumps(dict(outcome=outcome)))
+                previous = {p.name:p.read_bytes() for p in state.iterdir()}
+                with self.assertRaises(ValueError):
+                    upstream.main()
+                self.assertEqual(previous, {p.name:p.read_bytes() for p in state.iterdir()})
+                fetch.assert_not_called()
+                os.environ["INVOCATION_ID"] = "current"
+                fetch.return_value.__enter__.return_value.read.return_value = json.dumps([row]).encode()
+                upstream.main()
+                current = upstream.read_current(state, "current")
+                self.assertEqual(current["candidates"][0]["change"], "unknown")
+
+    def test_status_swap(self):
+        import upstream
+        from unittest.mock import patch
+        from pathlib import Path
+        old = b'{"invocation_id":"a","outcome":"success","checked_utc":"old"}'
+        new = b'{"invocation_id":"b","outcome":"success","checked_utc":"new"}'
+        snapshots = [old, b'{"checked_utc":"old"}', new, new, b'{"checked_utc":"new"}', new]
+        with patch.object(Path, "read_bytes", side_effect=snapshots):
+            self.assertEqual(upstream.read_current(Path("."), "b")["checked_utc"], "new")
+        with patch.object(Path, "read_bytes", side_effect=snapshots):
+            with self.assertRaises(ValueError):
+                upstream.read_current(Path("."), "a")
 
 
 if __name__ == "__main__":

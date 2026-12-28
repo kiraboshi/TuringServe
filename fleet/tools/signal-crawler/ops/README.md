@@ -125,7 +125,12 @@ Use `upstream.read_current(state_directory, expected_invocation)` with the
 systemd invocation ID obtained independently for the desired service run.
 A previous success can survive a failure before the upstream command starts.
 Treat missing files, parse errors and a rejected poll as unavailable. Manual
-runs need a distinct externally supplied `INVOCATION_ID` to use this reader.
+runs need a distinct externally supplied `INVOCATION_ID` before polling. A missing ID stops the poll before any state change.
 Keep one writer. Until success is published, the attempt retains the last
 committed comparison index so an interrupted snapshot replacement cannot
 silently consume an update on retry.
+
+If an existing snapshot lacks a matching success record and no committed
+index survives, the next successful comparison labels candidates `unknown`.
+Review these alongside changed items. The successful page establishes a
+new baseline. Only a fresh directory starts with an empty known index.

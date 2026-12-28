@@ -68,6 +68,9 @@ def read_current(state, expected_invocation):
 
 
 def main():
+    invocation = os.environ.get("INVOCATION_ID", "").strip()
+    if not invocation:
+        raise ValueError("set a unique INVOCATION_ID before polling")
     state = Path(os.environ.get("XDG_STATE_HOME", Path.home()/".local/state"))/"signal-review"
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = state/"upstream.json"
@@ -75,8 +78,15 @@ def main():
     old = json.loads(path.read_text()) if path.exists() else {}
     prior = json.loads(status.read_text()) if status.exists() else {}
     # Carry the last accepted index through interrupted or unsuccessful polls.
-    baseline = prior.get("committed_seen", old.get("seen", {}))
-    attempt = dict(invocation_id=os.environ.get("INVOCATION_ID"),
+    if "committed_seen" in prior:
+        baseline = prior["committed_seen"]
+    elif (prior.get("outcome") == "success" and prior.get("checked_utc")
+          and prior["checked_utc"] == old.get("checked_utc")):
+        baseline = old["seen"]
+    else:
+        # An interrupted legacy writer may have replaced the snapshot.
+        baseline = None if path.exists() or status.exists() else {}
+    attempt = dict(invocation_id=invocation,
                    committed_seen=baseline, attempted_utc=datetime.now(timezone.utc).isoformat(),
                    checked_utc=old.get("checked_utc"), retry_at=None, outcome="running")
 
@@ -129,7 +139,11 @@ def refresh(state, attempt):
         if not isinstance(keys, (list, dict)):
             raise ValueError("invalid legacy discovery index")
         legacy = set(keys)
-    report = summarize(rows, attempt["committed_seen"], legacy)
+    baseline = attempt["committed_seen"]
+    report = summarize(rows, baseline or {}, legacy)
+    if baseline is None:
+        for candidate in report["candidates"]:
+            candidate["change"] = "unknown"
     report["checked_utc"] = datetime.now(timezone.utc).isoformat()
     with tempfile.NamedTemporaryFile(mode="w", dir=state, delete=False) as tmp:
         json.dump(report, tmp, indent=2)
