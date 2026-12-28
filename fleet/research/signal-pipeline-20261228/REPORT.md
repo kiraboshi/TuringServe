@@ -204,3 +204,18 @@ the broader review above. Count each artifact once across the two lists.
 - **Skip a local [Hy4.1 Flash](https://github.com/tencent-hunyuan/hy4.1-flash)
   trial.** The model differs in size and architecture. Track its Engram table
   offload separately for ideas about moving large lookup tables.
+
+## Checking prior mentions
+
+Run the offline checker from this directory with the triage log and any
+available research indexes. For example,
+
+```sh
+python3 upstream_dedup.py --triage ../../tools/signal-crawler/ops/upstream-triage-20261228.md --repo ggml-org/llama.cpp 34310 36126 36050
+```
+
+Add `--index PATH` for each Markdown index or JSON file with a `seen_keys`
+collection. The checker reports matching references by repository, kind
+and number. Bare repository references default to pull requests. A hit
+shows a prior mention. Check the cited revision and decision before
+skipping review of an updated proposal.
