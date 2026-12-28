@@ -58,3 +58,21 @@ name before probing larger allocations. Only Vulkan qualifies for that probe.
 Revisit for Vulkan allocation failures. The local CUDA experiment concerns
 the distribution of a fixed budget among three matrix sizes, so this probe
 does not address its remaining cache misses.
+
+## Graph reuse and slot restoration · 13:10 UTC
+
+- **Watch [#31156](https://github.com/ggml-org/llama.cpp/pull/31156)**
+  at a444f078948e for variable verification lengths or multiple sequences.
+  It proposes keeping recently used graph topologies in separate schedulers
+  that share compute buffers. The current single-slot decode uses a fixed
+  token width and no speculation. Before testing this change, count graph
+  rebuilds and CUDA graph captures as verification widths alternate. Check
+  the shared-buffer dependency [#34202](https://github.com/ggml-org/llama.cpp/pull/34202).
+- **Defer [#34469](https://github.com/ggml-org/llama.cpp/pull/34469)** at
+  d7490f0ab777. Its proposed cell-retention fix concerns serialized slot
+  restore with full-size sliding-window attention caches. The paired
+  projection test performs no slot-file restores. Revisit with a saved
+  slot that diverges beyond the attention window and compare reused
+  tokens and outputs against a fresh request.
+- **Keep [#36068](https://github.com/ggml-org/llama.cpp/pull/36068) on watch.**
+  Its head still matches the Turing configuration reviewed above.
