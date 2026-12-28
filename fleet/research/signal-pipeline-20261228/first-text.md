@@ -90,3 +90,17 @@ occur later. The logs cannot separate those costs or establish page-cache
 state. Measure each operation separately before selecting an optimization.
 First idle is a server log marker. Process launch and client readiness
 require independent timestamps.
+
+### Reproducing startup settings
+
+All four launch command lines used identical model flags, including
+`--mmap`, `--no-repack` and CPU placement for expert weights. None
+explicitly selected NUMA or memory locking. Each launch set
+`TURINGSERVE_Q4_PIN_MB=12900` and registered 12,656 MiB. CUDA host
+registration and operating system memory locking are separate operations.
+The logs leave the effective prefetch policy and prior page residency unknown.
+
+The [optional startup trace](https://github.com/kiraboshi/TuringServe/blob/0f1e7a1/docs/evaluation/q4-hybrid/startup-trace.md)
+records five host intervals when `TURINGSERVE_Q4_STARTUP_TRACE=1`.
+Keep it disabled for throughput comparisons. The archived launches predate
+the trace, so the table above cannot attribute the gap to any single phase.
