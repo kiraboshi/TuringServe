@@ -140,3 +140,20 @@ For the matched opener run use the separate verifier below. It checks the warmup
 | 80 | 895 / 5808 | 875 / 5582 |
 
 All 30 answers passed again. Both orders restored 90, 442 and 794 tokens respectively after an uncached opener, versus 13 after an enabled opener. All 12 changed-item and exact-repeat requests in the reverse run were within the pressure bands. Five other requests exceeded at least one band, including three resets, the 16-row uncached opener and one unrelated question. These results support the policy for repeated lookups in this fixture. The unrelated control continued to favor always-on reuse.
+
+### Same-length edits to a queried value
+
+Run `python3 scripts/q4/edit_screen.py --port 1248 edits.jsonl` on a private server with two checkpoints. The [recorded run](edit1.jsonl) used the same warmup and pressure preflight as the opener tests. Each group asks for the edited value without reuse, loads the original table uncached, then asks for the edited value with reuse enabled. The user prompt changes by one raw token and the full prompt length stays fixed. The client stops on an incorrect answer.
+
+| Rows | Item | Original → edited | Raw edit offset | Logged threshold | Restored / processed |
+|---|---|---|---:|---:|---:|
+| 48 | 05 | 1185 → 8185 | 75 | 90 | 0 / 570 |
+| 48 | 45 | 2665 → 8665 | 515 | 530 | 442 / 128 |
+| 80 | 77 | 3849 → 8849 | 867 | 882 | 794 / 128 |
+| 80 | 05 | 1185 → 8185 | 75 | 90 | 0 / 922 |
+
+All 12 visible answers matched exactly. Both early edits caused full replay. Both late edits restored the original intermediate checkpoint and returned the updated value. This checks four edits far from the boundary. It leaves adjacent-token edits and other templates untested.
+
+The evidence adds launch IDs, checkpoint events and the server's logged comparison threshold to the client rows. For plain contiguous text without sliding-window attention or other prefix adjustments, server-context.cpp computes the threshold as the common prefix length minus one, clamped at zero. The inferred rendered offsets are 91, 531, 883 and 91. These are inferred from that code path. The server did not expose rendered token sequences directly. The live guard initially included all template overhead in its upper bound. The published client and offline recheck use the stricter raw offset, assuming the template preserves internal token alignment. All four cases passed that recheck.
+
+Two 48-row uncached truth requests and the 80-row late-edit reuse request exceeded a pressure band. This is a correctness screen with no speed claim.
