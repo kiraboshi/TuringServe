@@ -73,7 +73,7 @@ int main() {
     t.params.cache_prompt=false; assert(c.opener_boundary(s)==-1); t.params.cache_prompt=true;
     c.params_base.n_ctx_checkpoints=1; assert(c.opener_boundary(s)==-1); c.params_base.n_ctx_checkpoints=2;
     assert(c.opener_boundary(s)==442);
-    for (int len : {397,398,570,571,572,922}) {
+    for (int len : {218,397,398,570,571,572,922}) {
         t.len=len;
         std::vector<int> opener(len,1);
         auto restore=[&](std::vector<int> request) {
@@ -103,6 +103,15 @@ int main() {
             if (c.save_end(s)) s.prompt.checkpoints.push_back({len-1,len-1,len});
             assert(s.prompt.checkpoints.size()==2);
             assert(restore(opener)==(expected>0 ? expected : 13));
+            if (len==218) {
+                // R121: 90 does not clear framing + spacing (13 + 256).
+                assert(!s.opener_saved);
+                assert(s.prompt.checkpoints.front().n_tokens==13);
+                assert(s.prompt.checkpoints.back().n_tokens==218);
+                auto edit=opener;
+                edit.back()=2;
+                assert(restore(edit)==13);
+            }
             if (len>=570) {
                 const int boundary=len-128;
                 for (int delta : {-1,0,1}) {
