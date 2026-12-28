@@ -1,0 +1,252 @@
+{
+  "policies": {
+    "0": {
+      "tasks": {
+        "warmup": {
+          "prefill": {
+            "evictions": 0,
+            "visits": 0,
+            "misses": 24,
+            "payload_bytes": 10878976,
+            "visits_per_eviction": null
+          },
+          "decode": {
+            "evictions": 0,
+            "visits": 0,
+            "misses": 5238,
+            "payload_bytes": 2261450752,
+            "visits_per_eviction": null
+          }
+        },
+        "19": {
+          "prefill": {
+            "evictions": 0,
+            "visits": 0,
+            "misses": 0,
+            "payload_bytes": 0,
+            "visits_per_eviction": null
+          },
+          "decode": {
+            "evictions": 17138,
+            "visits": 0,
+            "misses": 22796,
+            "payload_bytes": 9813803008,
+            "visits_per_eviction": 0.0
+          }
+        },
+        "405": {
+          "prefill": {
+            "evictions": 9,
+            "visits": 0,
+            "misses": 9,
+            "payload_bytes": 4079616,
+            "visits_per_eviction": 0.0
+          },
+          "decode": {
+            "evictions": 24939,
+            "visits": 0,
+            "misses": 24939,
+            "payload_bytes": 10772930560,
+            "visits_per_eviction": 0.0
+          }
+        },
+        "791": {
+          "prefill": {
+            "evictions": 6,
+            "visits": 0,
+            "misses": 6,
+            "payload_bytes": 2719744,
+            "visits_per_eviction": 0.0
+          },
+          "decode": {
+            "evictions": 21611,
+            "visits": 0,
+            "misses": 21611,
+            "payload_bytes": 9358491648,
+            "visits_per_eviction": 0.0
+          }
+        }
+      },
+      "misses_by_class": [
+        49667,
+        15158,
+        9798
+      ]
+    },
+    "4": {
+      "tasks": {
+        "warmup": {
+          "prefill": {
+            "evictions": 0,
+            "visits": 0,
+            "misses": 24,
+            "payload_bytes": 10878976,
+            "visits_per_eviction": null
+          },
+          "decode": {
+            "evictions": 0,
+            "visits": 0,
+            "misses": 5238,
+            "payload_bytes": 2261450752,
+            "visits_per_eviction": null
+          }
+        },
+        "19": {
+          "prefill": {
+            "evictions": 0,
+            "visits": 0,
+            "misses": 0,
+            "payload_bytes": 0,
+            "visits_per_eviction": null
+          },
+          "decode": {
+            "evictions": 17122,
+            "visits": 46781,
+            "misses": 22780,
+            "payload_bytes": 9806716928,
+            "visits_per_eviction": 2.73221586263287
+          }
+        },
+        "405": {
+          "prefill": {
+            "evictions": 9,
+            "visits": 20,
+            "misses": 9,
+            "payload_bytes": 4079616,
+            "visits_per_eviction": 2.2222222222222223
+          },
+          "decode": {
+            "evictions": 24928,
+            "visits": 73591,
+            "misses": 24928,
+            "payload_bytes": 10767646720,
+            "visits_per_eviction": 2.95214216944801
+          }
+        },
+        "791": {
+          "prefill": {
+            "evictions": 6,
+            "visits": 18,
+            "misses": 6,
+            "payload_bytes": 2719744,
+            "visits_per_eviction": 3.0
+          },
+          "decode": {
+            "evictions": 21601,
+            "visits": 67635,
+            "misses": 21601,
+            "payload_bytes": 9353756672,
+            "visits_per_eviction": 3.131105041433267
+          }
+        }
+      },
+      "misses_by_class": [
+        49652,
+        15147,
+        9787
+      ]
+    },
+    "16": {
+      "tasks": {
+        "warmup": {
+          "prefill": {
+            "evictions": 0,
+            "visits": 0,
+            "misses": 24,
+            "payload_bytes": 10878976,
+            "visits_per_eviction": null
+          },
+          "decode": {
+            "evictions": 0,
+            "visits": 0,
+            "misses": 5238,
+            "payload_bytes": 2261450752,
+            "visits_per_eviction": null
+          }
+        },
+        "19": {
+          "prefill": {
+            "evictions": 0,
+            "visits": 0,
+            "misses": 0,
+            "payload_bytes": 0,
+            "visits_per_eviction": null
+          },
+          "decode": {
+            "evictions": 17116,
+            "visits": 57534,
+            "misses": 22774,
+            "payload_bytes": 9804005376,
+            "visits_per_eviction": 3.361416218742697
+          }
+        },
+        "405": {
+          "prefill": {
+            "evictions": 9,
+            "visits": 17,
+            "misses": 9,
+            "payload_bytes": 4079616,
+            "visits_per_eviction": 1.8888888888888888
+          },
+          "decode": {
+            "evictions": 24918,
+            "visits": 95650,
+            "misses": 24918,
+            "payload_bytes": 10763010048,
+            "visits_per_eviction": 3.8385905770928646
+          }
+        },
+        "791": {
+          "prefill": {
+            "evictions": 6,
+            "visits": 17,
+            "misses": 6,
+            "payload_bytes": 2719744,
+            "visits_per_eviction": 2.8333333333333335
+          },
+          "decode": {
+            "evictions": 21602,
+            "visits": 90223,
+            "misses": 21602,
+            "payload_bytes": 9354690560,
+            "visits_per_eviction": 4.176604018146468
+          }
+        }
+      },
+      "misses_by_class": [
+        49645,
+        15139,
+        9787
+      ]
+    }
+  },
+  "whole_trace": [
+    {
+      "matrix_bytes": 401408,
+      "slots": 7280,
+      "compulsory": 16320,
+      "stock_misses": 49645,
+      "stock_repeat": 33325,
+      "oracle_misses": 26968,
+      "oracle_repeat": 10648
+    },
+    {
+      "matrix_bytes": 450560,
+      "slots": 2184,
+      "compulsory": 4943,
+      "stock_misses": 15139,
+      "stock_repeat": 10196,
+      "oracle_misses": 8177,
+      "oracle_repeat": 3234
+    },
+    {
+      "matrix_bytes": 557056,
+      "slots": 1456,
+      "compulsory": 3217,
+      "stock_misses": 9787,
+      "stock_repeat": 6570,
+      "oracle_misses": 5373,
+      "oracle_repeat": 2156
+    }
+  ]
+}

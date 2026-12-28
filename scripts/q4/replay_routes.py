@@ -41,7 +41,7 @@ def load(path):
     return rows
 
 
-def access(pool, capacity, keys):
+def access(pool, capacity, keys, *, scan=16, stats=None):
     # Touch hits before insertions. Oldest at the front, newest at the end.
     missing = []
     for key in keys:
@@ -53,7 +53,11 @@ def access(pool, capacity, keys):
     for key in missing:
         if len(pool) == capacity:
             victim = next(iter(pool))
-            for candidate in islice(pool, 16):
+            if stats is not None:
+                stats["evictions"] += 1
+            for candidate in islice(pool, scan):
+                if stats is not None:
+                    stats["visits"] += 1
                 if pool[candidate] == 0:
                     victim = candidate
                     break

@@ -388,3 +388,41 @@ The last two requests together moved 4980736 more simulated bytes with the selec
 
     python3 scripts/q4/pool_sensitivity.py route-1.log > frozen.json
     python3 scripts/q4/pool_sensitivity.py route-1.log --frozen frozen.json
+
+### Eviction scan work at 4500 MiB
+
+The earlier scan grid used 3600 MiB and omitted visit counts. This [offline comparison](eviction.json) uses the same historical routes and stock split capacities (7280/2184/1456) for all policies. Each starts empty and retains state across requests. Each operation touches all selected hits before inserting misses. The heat scan visits candidates from the least recent end, stopping at the first entry with zero heat before decrement. Hits saturate at seven. Each inspected candidate counts once, including a terminating zero. Plain LRU chooses the tail without inspecting heat. Common tail selection and free-slot fills contribute zero scan visits. The denominator counts full-pool evictions only.
+
+| Decode task | Policy | Payload bytes | Visits | Evictions | Visits / eviction |
+|---|---|---:|---:|---:|---:|
+| 19 | Stock 16 | 9804005376 | 57534 | 17116 | 3.361 |
+| 19 | Scan 4 | 9806716928 | 46781 | 17122 | 2.732 |
+| 19 | LRU | 9813803008 | 0 | 17138 | 0 |
+| 405 | Stock 16 | 10763010048 | 95650 | 24918 | 3.839 |
+| 405 | Scan 4 | 10767646720 | 73591 | 24928 | 2.952 |
+| 405 | LRU | 10772930560 | 0 | 24939 | 0 |
+| 791 | Stock 16 | 9354690560 | 90223 | 21602 | 4.177 |
+| 791 | Scan 4 | 9353756672 | 67635 | 21601 | 3.131 |
+| 791 | LRU | 9358491648 | 0 | 21611 | 0 |
+
+Across these three decode tasks, stock averaged 3.825 visits per eviction. Scan 4 averaged 2.954, cutting total visits 22.76% while increasing payload by 0.0214%. Plain LRU increased payload by 0.0786%. These are algorithmic work counts. There is no CPU time or end-to-end speed measurement to justify changing the default.
+
+The separate warmup decode moved 2261450752 bytes with no evictions. The three cached prefill projections per task moved 10878976, 0, 4079616 and 2719744 bytes in sequence for every policy. Prefill evictions were 0, 0, 9 and 6. Visits on the last two prefills were 17 and 17 for stock, 20 and 18 for scan 4 and zero for LRU. Ratios with no evictions are undefined.
+
+### Whole-trace lower bound with future knowledge
+
+For this calculation only, include warmup and the cached prefill operations along with measured decode. For each class require all eight selected matrices to reside simultaneously, mandatory insertion on every miss, no bypass, fixed capacity, fixed routes and no prefetch. On each operation reserve the selected group and evict unselected entries whose next use is farthest away. The usual exchange argument applies within each equal-size class. Evicting a nearer-use entry instead cannot help before its next use, when the farther-use entry can be exchanged back. Independent pools allow the three minima to be added. A compulsory miss is the first reference to a matrix and expert pair. All other misses are repeats.
+
+| Matrix bytes | Compulsory | Stock repeats | Stock total | Oracle repeats | Oracle total |
+|---|---:|---:|---:|---:|---:|
+| 401408 | 16320 | 33325 | 49645 | 10648 | 26968 |
+| 450560 | 4943 | 10196 | 15139 | 3234 | 8177 |
+| 557056 | 3217 | 6570 | 9787 | 2156 | 5373 |
+| All | 24480 | 50091 | 74571 | 16038 | 40518 |
+
+The minimum cached payload under these assumptions is 17502461952 bytes versus stock's 32200835072 bytes. That places a ceiling of 45.65% on the whole-trace reduction from eviction alone. Future knowledge is unavailable online. This bound does not apply separately to individual tasks or include streamed prefill traffic.
+
+Reproduce with the original local diagnostic log. The tests enumerate legal victim choices for every four-operation sequence of two-key groups drawn from four keys at capacity three, and for a sequence of eight-key groups at capacity ten.
+
+    python3 scripts/q4/eviction_bounds.py route-1.log
+    python3 -m unittest discover -s scripts/q4 -p 'test_eviction_bounds.py'
