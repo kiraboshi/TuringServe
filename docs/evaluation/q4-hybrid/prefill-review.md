@@ -165,3 +165,28 @@ The [validator](../../../scripts/q4/validate_stage.py) requires both fields, inc
 Output `projection_gaps` totals each policy separately across projections. Three projections sharing one gap contribute three observations. Only packed gaps could eliminate existing stage calls. Bridging both sizes would eliminate A+B packed calls and add `packed_bridge_bytes`, the sum of (A+2B) times each packed projection's expert size. Full-policy gaps describe omitted selections inside a span already copied. Neither field estimates time.
 
 The updated CPU checks cover edge omissions, internal lengths one through three, fragmented masks, policy separation and malformed counters. Both isolated SM75 objects were recompiled with the same three warnings. Only the enabled object contained the new format. All six synthetic archive combinations validated using the updated schema. No measured gap records, GPU execution or deployment were involved.
+
+## Isolated SM75 backend link
+
+**Both trace configurations linked offline.** This checks link compatibility at 86ecf3b using existing objects. No shared library was loaded. No server, model or GPU ran.
+
+### Reuse checks
+
+* Rejected the 151ddba worktree's build because Ninja marked `gated_delta_net.cu.o` stale. Left it untouched.
+* Used a separate 34f1691 build with a clean tracked ggml subtree. The ggml diff against 86ecf3b contained two CMake changes, the guarded cache header edits and the new counter header. The only C++/CUDA use of the trace define was in `moe_cache.cuh`. Only `ggml-cuda.cu.o` depended on that header.
+* Compared all 139 CUDA compile commands across the donor and two diagnostic configurations. After normalizing source roots and removing the enabled arm's trace define, the commands matched, including Release, compute_75/sm_75, graphs and fast math. Checked Ninja dependency records for all 139 donor objects and both replacement objects. Each record was valid, each listed dependency existed and none was newer than its object. Only the enabled replacement listed the counter header.
+* Used Ninja query tools only. Copied the objects and versioned ggml-base library into a fresh temporary directory, checked distinct file identities and matching hashes, and kept linker output and dependency files inside it. Replaying the donor link there reproduced its original backend byte for byte.
+
+### Link evidence
+
+The diagnostic links kept 138 donor objects and replaced `ggml-cuda.cu.o` with the corresponding [compile check](#sm75-compile-check) object. The generated link commands differed from the donor in build paths and the cuBLASLt library selection. Used the diagnostic configuration's toolkit cuBLASLt in place of the donor stub, retained the CUDA driver stub, set RUNPATH to `$ORIGIN` and added `-Wl,-z,defs`. The host linker was GNU ld 2.44 through g++ 14.2.0.
+
+| libggml-cuda.so.0.13.1 | Bytes | SHA-256 for this local check |
+|---|---:|---|
+| Donor replay | 62410592 | `353f915b0fd5333cd81c365cb0d02b26775c4120fcdf8c012e59c8406095a614` |
+| Trace off | 62410592 | `c3518f7d07a32677224bfc4ee11fdff7f8b634901905880656069747eff3c2d3` |
+| Trace on | 62411016 | `f9c3a492931727c1b08cd23a20e03c0baf322177824edfcf56ec04a400c71cfb` |
+
+Static ELF inspection found matching SONAME and ordered NEEDED entries for all three. Only the enabled diagnostic contained the runtime switch, staging format and gap markers. All 158 checked input and build metadata hashes were unchanged afterward. Temporary copies and outputs were removed.
+
+**Remaining limits.** Ninja metadata and a matching donor link cannot certify historical compilation provenance. The 138 reused objects were compiled without the target-wide define. A clean build of the complete backend and server, actual library mapping and [guarded capture](staging-capture.md) remain outstanding. No runtime symbol resolution, trace emission, overhead or speedup has been measured.

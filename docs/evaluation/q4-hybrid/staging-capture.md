@@ -1,6 +1,6 @@
 # Capturing the 56-token staging reference
 
-**Feasible in source, unverified on a fresh build.** The [compile check](prefill-review.md#sm75-compile-check) covered one CUDA object. The old logs have Q4_IO summaries and no measured q4-stage lines. Synthetic insertions tested the parser only. This offline audit did not link or launch a server.
+**Feasible in source, unverified on a fresh build.** The [isolated backend links](prefill-review.md#isolated-sm75-backend-link) reused 138 CUDA objects. The old logs have Q4_IO summaries and no measured q4-stage lines. Synthetic insertions tested the parser only. This offline audit did not link or launch a server.
 
 ## Evidence for a two-request sequence
 
