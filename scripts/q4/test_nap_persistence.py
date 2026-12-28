@@ -145,3 +145,92 @@ class Persistence(unittest.TestCase):
                     process.close()
                 control.close()
                 telemetry.close()
+
+
+def stalled_writer(channel, ready, fragment):
+    with channel:
+        channel.sendall(fragment)
+        ready.send(True)
+        time.sleep(30)
+
+
+def receive_receipt(channel, deadline):
+    """One length-prefixed frame. Readability can mean just one header byte."""
+    import select
+    channel.setblocking(False)
+    data = bytearray()
+    size = 4
+    while True:
+        remaining = deadline - now()
+        if remaining <= 0 or not select.select([channel], [], [], remaining)[0]:
+            raise TimeoutError("receipt deadline")
+        try:
+            chunk = channel.recv(size-len(data))
+        except BlockingIOError:
+            continue
+        if not chunk:
+            raise EOFError("incomplete receipt")
+        data.extend(chunk)
+        if len(data) == size:
+            if size == 4:
+                length = int.from_bytes(data, "big")
+                if not 0 < length <= 4096:
+                    raise ValueError("invalid receipt length")
+                size += length
+            else:
+                if now() >= deadline:
+                    raise TimeoutError("late receipt")
+                return bytes(data[4:])
+
+
+class PartialIPC(unittest.TestCase):
+    def test_stuck_writer(self):
+        import socket
+        ctx = mp.get_context("spawn")
+        for fragment in (b"\x00", (12).to_bytes(4, "big")+b"ab"):
+            with self.subTest(fragment=fragment):
+                reader, sender = socket.socketpair()
+                ready, notify = ctx.Pipe(False)
+                control, peer = ctx.Pipe()
+                job = ctx.Process(target=workload, args=(peer,))
+                store = ctx.Process(target=stalled_writer, args=(sender, notify, fragment))
+                job.start()
+                store.start()
+                sender.close()
+                peer.close()
+                notify.close()
+                try:
+                    self.assertTrue(control.poll(5) and control.recv() == "ready")
+                    self.assertTrue(ready.poll(5) and ready.recv() is True)
+                    origin = now() - .8  # 200 ms left on the original one-second budget.
+                    with self.assertRaises(TimeoutError):
+                        receive_receipt(reader, origin+1)
+                    job.kill()
+                    job.join(timeout=1)
+                    self.assertIsNotNone(job.exitcode)
+                    self.assertTrue(store.is_alive())
+                    store.kill()
+                    store.join(timeout=1)
+                    self.assertIsNotNone(store.exitcode)
+                finally:
+                    for process in (job, store):
+                        if process.is_alive():
+                            process.kill()
+                        process.join(timeout=2)
+                        process.close()
+                    for endpoint in (reader, control, ready):
+                        endpoint.close()
+
+    def test_frame_contract(self):
+        import socket
+        for raw, error in ((b"\x00", EOFError), (b"\xff"*4, ValueError),
+                           (b"\x00"*4, ValueError), (b"\x00\x00\x00\x02ok", None)):
+            a, b = socket.socketpair()
+            with a, b:
+                b.sendall(raw)
+                b.shutdown(socket.SHUT_WR)
+                if error:
+                    with self.assertRaises(error):
+                        receive_receipt(a, now()+1)
+                else:
+                    self.assertEqual(receive_receipt(a, now()+1), b"ok")
