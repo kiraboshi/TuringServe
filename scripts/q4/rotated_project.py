@@ -41,7 +41,8 @@ def validate(row, position, fixture, previous_end):
             and t["predicted_n"] == (384 if position else 16), "token count mismatch")
     ms = t["predicted_ms"]
     require(all(number(x) for x in (start, end, row["wall"], ms, row["ttft_ms"]))
-            and previous_end <= start < end and row["wall"] > 0 and ms > 0
+            and previous_end <= start < end and row["wall"] > 0
+            and 0 < ms <= 1000*(end-start) + 0.001
             and 0 < row["ttft_ms"] <= 1000*(end-start), "invalid timing")
     return dict(fixture=NAMES[fixture], position=position, ms_per_token=ms/t["predicted_n"],
                 ttft_ms=row["ttft_ms"], wall_ms=1000*(end-start), **pressure(row, end-start))

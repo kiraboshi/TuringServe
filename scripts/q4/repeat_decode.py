@@ -20,7 +20,7 @@ def pressure():
     return counters
 
 
-def run(port, output, *, fixtures=(0, 0, 0, 0), counts=(56,)):
+def run(port, output, *, fixtures=(0, 0, 0, 0), counts=(56,), on_row=None):
     with urlopen(f"http://127.0.0.1:{port}/slots", timeout=5) as response:
         slots = json.load(response)
         if len(slots) != 1 or slots[0]["is_processing"]:
@@ -41,6 +41,8 @@ def run(port, output, *, fixtures=(0, 0, 0, 0), counts=(56,)):
         row.update(position=position, prompt_sha256=digest(PROMPTS[index]), match=match,
                    wall=wall, start_s=start-origin, end_s=end-origin, **delta)
         print(json.dumps(row), file=output, flush=True)
+        if on_row is not None:
+            on_row(row)
         if match is False or row["timings"]["prompt_n"] != counts[index] or min(delta.values()) < 0:
             raise ValueError("invalid reference, prompt count or pressure interval")
 

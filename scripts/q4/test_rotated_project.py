@@ -99,3 +99,15 @@ class Rotation(unittest.TestCase):
         p.write_text(p.read_text().replace("PROJECT=2", "PROJECT=0"))
         with self.assertRaises(ValueError):
             score(self.root)
+
+    def test_impossible_baseline(self):
+        path = self.root/"r1_2"/"results"
+        rows = load_jsonl(path)
+        for ms in (100000, 10000.002):
+            rows[1]["timings"]["predicted_ms"] = ms
+            self.write(path, rows)
+            with self.assertRaisesRegex(ValueError, "invalid timing"):
+                score(self.root)
+        rows[1]["timings"]["predicted_ms"] = 10000.001
+        self.write(path, rows)
+        self.assertEqual(score(self.root)["direction"], "all favor mode 2")
