@@ -63,7 +63,8 @@ struct Cache {
         p.head = i;
     }
 
-    void apply(const Call &r, int scan, Counts &out) {
+    template<bool local, bool audit>
+    void apply(const Call &r, int scan, Counts &out, std::array<int,8> *chosen) {
         auto &p = pools[r.bucket];
         // Deterministic synthetic matrix addresses, never dereferenced.
         const void * base = reinterpret_cast<const void *>(0x100000000ULL + uintptr_t(r.matrix)*0x8000000ULL);
@@ -90,6 +91,7 @@ struct Cache {
             if (slots[victim].used) {
                 ++out.evictions;
                 int cur = p.tail;
+                int best = 256; // first nonzero slot always establishes the minimum
                 for (int k = 0; k < scan; ++k) {
                     ++out.visits;
                     if (!slots[cur].heat) {
@@ -97,11 +99,18 @@ struct Cache {
                         break;
                     }
                     --slots[cur].heat;
-                    if (slots[cur].heat < slots[victim].heat) victim = cur;
+                    if constexpr (local) {
+                        // Strictly smaller after aging. Only a preexisting zero ends the scan.
+                        if (slots[cur].heat < best) {
+                            best = slots[cur].heat;
+                            victim = cur;
+                        }
+                    } else if (slots[cur].heat < slots[victim].heat) victim = cur;
                     cur = slots[cur].prev;
                 }
                 index.erase(slots[victim].key);
             }
+            if constexpr (audit) (*chosen)[j] = victim;
             Slot &s = slots[victim];
             s.heat = 0;
             s.key = key;
@@ -120,7 +129,7 @@ int64_t cpu_ns() {
     return ts.tv_sec*1000000000LL + ts.tv_nsec;
 }
 
-template<bool check>
+template<bool check, bool local = false>
 void replay(Cache &cache, const std::vector<Call> &calls, int scan, Report &report) {
     int i = 0;
     for (int phase = 0; phase < 8; ++phase) {
@@ -128,16 +137,37 @@ void replay(Cache &cache, const std::vector<Call> &calls, int scan, Report &repo
         for (int j = 0; j < lengths[phase]; ++j) {
             const auto &r = calls[i++];
             const auto before = out.misses;
-            cache.apply(r, scan, out);
+            cache.apply<local, false>(r, scan, out, nullptr);
             if (check && out.misses-before != r.observed) throw std::runtime_error("reference miss");
         }
+    }
+}
+// Compare every insertion slot (including free slots), miss position and per-call
+// counters outside timing. The timed specializations omit decision recording.
+void verify(const std::vector<Call> &calls, Sizes sizes, bool direct, bool historical) {
+    Cache a(sizes, direct), b(sizes, direct);
+    for (const auto &r : calls) {
+        Counts x{}, y{};
+        std::array<int,8> u, v;
+        u.fill(-1);
+        v.fill(-1);
+        a.apply<false,true>(r, 16, x, &u);
+        b.apply<true,true>(r, 16, y, &v);
+        if (u != v || x != y || (historical && x.misses != r.observed))
+            throw std::runtime_error("victim decision mismatch");
+    }
+    for (size_t i = 0; i < a.slots.size(); ++i) {
+        const auto &x = a.slots[i], &y = b.slots[i];
+        if (x.heat != y.heat || x.prev != y.prev || x.next != y.next ||
+            x.used != y.used || !(x.key == y.key)) throw std::runtime_error("final slot mismatch");
     }
 }
 } // namespace
 
 int main(int argc, char ** argv) {
     const bool compare = argc == 2 && std::string(argv[1]) == "--index";
-    if (argc > 1 && !compare) return 2;
+    const bool victims = argc == 2 && std::string(argv[1]) == "--victims";
+    if (argc > 1 && !compare && !victims) return 2;
     std::vector<Call> calls(139692);
     for (auto &r : calls) {
         if (!(std::cin >> r.matrix >> r.bucket >> r.observed) ||
@@ -158,6 +188,25 @@ int main(int argc, char ** argv) {
         Report report{};
         replay<false>(warm, calls, scan, report);
         if (report != expected.at(scan)) return 3;
+    }
+    if (victims) {
+        for (bool direct : {false,true}) {
+            verify(calls, {5820,1746,1164}, direct, true);
+            verify(calls, stock, direct, false);
+            for (int round = -2; round < 24; ++round) {
+                for (int local : {int(round % 2 != 0), int(round % 2 == 0)}) {
+                    Cache cache(stock,direct);
+                    Report report{};
+                    const auto start = cpu_ns();
+                    if (local) replay<false,true>(cache,calls,16,report);
+                    else replay<false,false>(cache,calls,16,report);
+                    const auto elapsed = cpu_ns()-start;
+                    if (report != expected.at(16)) return 3;
+                    if (round >= 0) std::cout << direct << ' ' << round << ' ' << local << ' ' << elapsed << '\n';
+                }
+            }
+        }
+        return 0;
     }
     if (compare) {
         Cache direct({5820, 1746, 1164}, true);
