@@ -29,3 +29,11 @@ if (NOT GGML_CUDA)
     target_compile_definitions(renderer-parity PRIVATE LLAMA_HTTP_NO_UI TURING_RENDERER_TEST)
     target_link_libraries(renderer-parity PRIVATE llama llama-common mtmd cpp-httplib Threads::Threads ${CMAKE_DL_LIBS})
 endif()
+
+# Registration-only test. Use the same server core and initialization as turing-serve.
+if (GGML_CUDA)
+    add_executable(turing-route-test EXCLUDE_FROM_ALL main.cpp)
+    target_compile_features(turing-route-test PRIVATE cxx_std_17)
+    target_compile_definitions(turing-route-test PRIVATE LLAMA_HTTP_NO_UI TURING_TEST_TEMPLATE_ROUTE)
+    target_link_libraries(turing-route-test PRIVATE server-core)
+endif()

@@ -175,6 +175,9 @@ int serve(common_params & params, bool enable_lab) {
     http.post("/v1/chat/completions", routes.post_chat_completions);
     http.post("/v1/completions", routes.post_completions_oai);
     http.post("/v1/responses", routes.post_responses_oai);
+#ifdef TURING_TEST_TEMPLATE_ROUTE
+    http.post("/apply-template", routes.post_apply_template);
+#endif
     http.post("/tokenize", routes.post_tokenize);
     http.post("/detokenize", routes.post_detokenize);
 
