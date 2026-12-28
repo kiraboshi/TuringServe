@@ -21,6 +21,20 @@ def counters(line):
     return row
 
 
+def feasible_payload(misses, payload):
+    # Eight routes for each of 80 gate/up, 24 IQ3_S and 16 IQ4_XS matrices.
+    # Relative to the smallest matrix, each larger one adds 12 or 38 blocks.
+    extra, remainder = divmod(payload - 401408*misses, 4096)
+    if remainder or extra < 0:
+        return False
+    for large in range(min(misses, 16*8) + 1):
+        medium, rest = divmod(extra - 38*large, 12)
+        small = misses - medium - large
+        if not rest and 0 <= medium <= 24*8 and 0 <= small <= 80*8:
+            return True
+    return False
+
+
 def summarize(task, rows, predicted):
     require(predicted >= 2 and len(rows) == predicted, "incomplete or extra steps")
     # In these logs the final down projection can have width 1 even in prefill.
@@ -31,7 +45,7 @@ def summarize(task, rows, predicted):
                 "expected 40 layers, eight distinct routes and three cached matrices each")
         m = r["misses"]
         require(r["bypass"] <= m <= 960, "invalid miss count")
-        require(401408*m <= r["bytes"] <= 557056*m and r["bytes"] % 4096 == 0,
+        require(feasible_payload(m, r["bytes"]),
                 "unexpected expert payload")
         if "direct" in r:
             require(r["direct"] <= r["bytes"], "direct exceeds total")

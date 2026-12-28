@@ -1,6 +1,6 @@
 import unittest
 
-from review_io import review
+from review_io import feasible_payload, review
 
 OPEN = "slot launch_slot_: id  0 | task 17 | processing task, is_child = 0"
 PREFILL = "q4-io width=1 unique=3822 bytes=4937777152 cached=3 misses=0 bypass=0"
@@ -23,6 +23,15 @@ class TestIO(unittest.TestCase):
         self.assertEqual((row["payload_bytes"], row["misses"], row["lookups"]),
                          (802816, 2, 1920))
         self.assertIsNone(row["direct_bytes"])
+
+    def test_size_classes(self):
+        for size in (401408, 450560, 557056):
+            self.assertTrue(feasible_payload(1, size))
+        self.assertTrue(feasible_payload(960, 414711808))
+        self.assertFalse(feasible_payload(129, 129*557056))
+        self.assertFalse(feasible_payload(641, 641*401408))
+        with self.assertRaises(ValueError):
+            review(LOG.replace("401408", "405504", 1))
 
     def test_zero_misses(self):
         row, = review(LOG.replace(STEP, STEP.replace("401408", "0").replace(
