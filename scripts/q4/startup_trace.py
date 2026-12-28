@@ -1,4 +1,5 @@
 """Summarize one serial startup from a saved stderr stream on stdin."""
+import argparse
 import json
 import re
 import sys
@@ -13,7 +14,29 @@ RECORD = re.compile(
 )
 
 
-def parse(lines):
+# Archived 40-layer benchmark trunk, excluding the optional NextN block.
+PIN_MANIFESTS = {"qwen4-f24fad17": (120, (80*98 + 24*110 + 16*136) * 1048576)}
+
+
+def compare_pin(pin, manifest):
+    count, size = PIN_MANIFESTS[manifest]
+    result = dict(manifest=manifest, expected_count=count, expected_bytes=size)
+    if "pinned_count" not in pin:
+        return dict(result, status="missing")
+    dc = pin["pinned_count"] - count
+    db = pin["pinned_bytes"] - size
+    if dc == db == 0:
+        status = "aggregate_match"
+    elif max(dc, db) <= 0:
+        status = "short"
+    elif min(dc, db) >= 0:
+        status = "excess"
+    else:
+        status = "mixed"
+    return dict(result, status=status, count_delta=dc, bytes_delta=db)
+
+
+def parse(lines, *, pin_manifest=None):
     """Keep diagnostic durations separate from successfully measured intervals."""
     phases = {name: {"status": "missing"} for name in PHASES}
     expected = 0
@@ -54,8 +77,15 @@ def parse(lines):
         expected += 1
 
     measured = {name: row["host_us"] for name, row in phases.items() if row["status"] == "ok"}
-    return dict(complete=len(measured) == len(PHASES), measured_host_us=measured, phases=phases)
+    result = dict(complete=len(measured) == len(PHASES), measured_host_us=measured, phases=phases)
+    if pin_manifest is not None:
+        result["pin_check"] = compare_pin(phases["pin"], pin_manifest)
+    return result
 
 
 if __name__ == "__main__":
-    print(json.dumps(parse(sys.stdin), indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pin-manifest", choices=PIN_MANIFESTS,
+                        help="compare aggregate registration totals with a known benchmark")
+    args = parser.parse_args()
+    print(json.dumps(parse(sys.stdin, pin_manifest=args.pin_manifest), indent=2))

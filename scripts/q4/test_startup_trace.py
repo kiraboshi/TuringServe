@@ -46,6 +46,30 @@ class StartupTrace(unittest.TestCase):
             self.assertNotIn("load_all_data", result["measured_host_us"])
             self.assertEqual(result["phases"]["pin"]["status"], "missing")
 
+    def test_optional_manifest(self):
+        self.assertNotIn("pin_check", parse(BASE + records("pin")))
+        for count, size, expected in [
+                (120, 13270777856, "aggregate_match"),
+                (119, 13270777856, "short"), (120, 13270777855, "short"),
+                (121, 13270777856, "excess"), (120, 13270777857, "excess"),
+                (119, 13270777857, "mixed"), (121, 13270777855, "mixed")]:
+            rows = BASE + records("pin")
+            rows[-1] = rows[-1].split(" pinned_count")[0] + f" pinned_count={count} pinned_bytes={size}"
+            with self.subTest(count=count, size=size):
+                result = parse(rows, pin_manifest="qwen4-f24fad17")
+                self.assertTrue(result["complete"])
+                self.assertEqual(result["pin_check"]["status"], expected)
+
+    def test_pin_diagnostic_totals(self):
+        for ending, expected in [([], "missing"), (records("pin")[:1], "missing"),
+                                 (records("pin", "skip"), "missing"),
+                                 (records("pin", "skipped"), "short"),
+                                 (records("pin", "failed"), "short"),
+                                 (records("pin", "partial"), "short")]:
+            result = parse(BASE + ending, pin_manifest="qwen4-f24fad17")
+            self.assertFalse(result["complete"])
+            self.assertEqual(result["pin_check"]["status"], expected)
+
     def test_emitter_bounds(self):
         rows = BASE + records("pin")
         for index, field, value in [
