@@ -681,6 +681,7 @@ void llama_batch_allocr::clear() {
     n_outputs = 0;
 
     batch = {};
+    provenance.rows.clear();
 
     pos       .clear();
     n_seq_id  .clear();
@@ -714,6 +715,10 @@ llama_ubatch llama_batch_allocr::ubatch_add(const std::vector<int32_t> & idxs, u
     assert(n_tokens%n_seqs == 0);
 
     auto udata = std::make_shared<llama_ubatch::data_t>();
+
+    if (!provenance.rows.empty()) {
+        udata->provenance = provenance.remap(idxs);
+    }
 
     const int64_t n_embd_all = batch.embd ? (int64_t) n_tokens*n_embd : 0;
     const int64_t n_pos_all  =              (int64_t) n_tokens*n_pos_per_embd;

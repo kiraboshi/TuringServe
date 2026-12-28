@@ -3,6 +3,7 @@
 #include "llama.h"
 
 #include "llama-cparams.h"
+#include "q4-provenance.h"
 
 #include <array>
 #include <vector>
@@ -62,6 +63,7 @@ struct llama_ubatch {
         std::vector<int8_t>         output;
 
         std::vector<llama_seq_id> seq_id_data;
+        q4_provenance::row provenance;
     };
 
     // the llama_ubatch pointers above point to this data if set. otherwise - point to external non-owning data
@@ -76,6 +78,8 @@ struct llama_ubatch {
 class llama_batch_allocr {
 public:
     llama_batch_allocr(uint32_t n_pos_per_embd);
+
+    void set_provenance(q4_provenance::slice part) { provenance.copy(part, batch.n_tokens); }
 
     // sanitize and auto-gen missing data in the input batch
     // memory is optional. if provided will be used to check for sequence continuity and to determine the positions
@@ -131,6 +135,7 @@ private:
     void ubatch_print(const llama_ubatch & ubatch, int debug);
 
     llama_batch batch;
+    q4_provenance::batch_rows provenance;
 
     // only for debugging purposes
     const llama_vocab * vocab;

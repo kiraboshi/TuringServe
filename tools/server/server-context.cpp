@@ -3,6 +3,7 @@
 #include "server-chat.h"
 #include "server-common.h"
 #include "src/llama-kv-snapshot-store.h"
+#include "src/q4-provenance.h"
 #include <optional>
 #include <cstdlib>
 #include "server-http.h"
@@ -4291,6 +4292,8 @@ private:
 
         // start populating the batch for this iteration
         common_batch_clear(batch);
+        const bool trace_rows = q4_provenance::enabled();
+        q4_provenance::batch_rows provenance;
         batch_is_embd = false;
 
         // track if given slot can be batched with slots already in the batch
@@ -4563,7 +4566,13 @@ private:
         for (auto * slot_ptr : generating) {
             auto & slot = *slot_ptr;
 
+            const int first = batch.n_tokens;
             slot.update_batch(batch);
+            if (trace_rows) {
+                const bool verify = slot.spec_tree_armed || !slot.spec_draft.empty();
+                provenance.mark(first, batch.n_tokens, slot.task ? slot.task->id : -1,
+                        verify ? q4_provenance::phase::verify : q4_provenance::phase::decode);
+            }
         }
 
         // process in chunks of params.n_batch
@@ -5210,6 +5219,9 @@ private:
 
                     // the number of tokens added to the batch for the current slot
                     const auto n_tokens_cur = batch.n_tokens - n_tokens_prev;
+                    if (trace_rows) {
+                        provenance.mark(n_tokens_prev, batch.n_tokens, slot.task->id, q4_provenance::phase::prefill);
+                    }
 
                     const bool near_prompt_end = slot.task->n_tokens() < slot.prompt.n_tokens() + n_ubatch;
 
@@ -5517,7 +5529,8 @@ private:
                 }
             }
             const int ret = armed_tree_this_decode || tree_verify_slot == nullptr
-                ? llama_decode(ctx_tgt, batch_view)
+                ? (trace_rows ? q4_provenance::decode(ctx_tgt, batch_view, provenance.view(i, n_tokens))
+                              : llama_decode(ctx_tgt, batch_view))
                 : -1;
             if (profile_target) {
                 // Diagnostic synchronization makes this inclusive of completed

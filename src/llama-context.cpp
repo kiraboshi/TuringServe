@@ -3460,7 +3460,7 @@ static bool needs_raw_logits(const llama_ubatch & ubatch, const std::map<llama_s
     return false; // all sequences use backend sampling
 }
 
-int llama_context::decode(const llama_batch & batch_inp) {
+int llama_context::decode(const llama_batch & batch_inp, const q4_provenance::slice * part) {
     last_moe_prefill_error = {};
     // MTP hook batches carry both token (next-token id) and embd (h_pre_norm row),
     // so accept either present rather than requiring exactly one.
@@ -3497,7 +3497,7 @@ int llama_context::decode(const llama_batch & batch_inp) {
         }
     } aux_guard{this};
 
-    const int ret = decode_run(batch_inp, armed_tree);
+    const int ret = decode_run(batch_inp, armed_tree, part);
     if (ret == 0) {
         aux_guard.ok = true;
         decode_tick_paging();
@@ -3727,7 +3727,7 @@ int llama_context::decode_prepare_memory(const llama_batch & batch_inp, uint32_t
     return 0;
 }
 
-int llama_context::decode_run(const llama_batch & batch_inp, const decode_tree_verify & armed) {
+int llama_context::decode_run(const llama_batch & batch_inp, const decode_tree_verify & armed, const q4_provenance::slice * part) {
     embd_pre_norm_valid = false;
     for (auto & qt : qsa_topk_out) {
         qt.width  = 0;
@@ -3749,6 +3749,10 @@ int llama_context::decode_run(const llama_batch & batch_inp, const decode_tree_v
     }
 
     std::unique_ptr<llama_memory_context_i> mctx;
+    if (part) {
+        info.submission = q4_provenance::next_submission();
+        balloc->set_provenance(*part);
+    }
     const int memory_ret = decode_prepare_memory(batch_inp, info.n_tokens_all, mctx);
     if (memory_ret != 0) {
         return memory_ret;
@@ -3770,6 +3774,7 @@ int llama_context::decode_run(const llama_batch & batch_inp, const decode_tree_v
 }
 
 int llama_context::decode_run_ubatches(llama_memory_context_i * mctx, const decode_batch_info & info) {
+    unsigned ubatch_index = 0;
     const uint32_t n_tokens_all  = info.n_tokens_all;
     const uint32_t n_outputs_all = info.n_outputs_all;
 
@@ -3815,6 +3820,10 @@ int llama_context::decode_run_ubatches(llama_memory_context_i * mctx, const deco
                 sync_backends_no_perf();
                 moe_slots->set_prefill_warm_enabled(want_warm);
             }
+        }
+        if (info.submission) {
+            q4_provenance::emit(info.submission, ubatch_index++,
+                    ubatch.data ? ubatch.data->provenance : q4_provenance::row{});
         }
         const auto * res = process_ubatch(ubatch, ctx_type_to_graph_type(cparams.ctx_type), mctx, status);
 
@@ -9090,6 +9099,14 @@ int32_t llama_encode(
         LLAMA_LOG_ERROR("%s: failed to encode, ret = %d\n", __func__, ret);
     }
 
+    return ret;
+}
+
+int32_t q4_provenance::decode(llama_context * ctx, llama_batch batch, slice part) {
+    const int ret = ctx->decode(batch, &part);
+    if (ret != 0 && ret != 1) {
+        LLAMA_LOG_ERROR("llama_decode: failed to decode, ret = %d\n", ret);
+    }
     return ret;
 }
 

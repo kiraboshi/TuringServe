@@ -2,6 +2,7 @@
 
 #include "llama.h"
 #include "llama-ext.h"
+#include "q4-provenance.h"
 #include "llama-cparams.h"
 #include "llama-context-config.h"
 #include "llama-graph.h"
@@ -503,7 +504,7 @@ struct llama_context {
                        ggml_status & ret);
 
     int encode(const llama_batch & batch_inp);
-    int decode(const llama_batch & batch_inp);
+    int decode(const llama_batch & batch_inp, const q4_provenance::slice * part = nullptr);
     bool set_tree_verify(const int8_t * parent_idx, int32_t n_nodes);
 
     //
@@ -606,6 +607,7 @@ private:
     };
 
     struct decode_batch_info {
+        uint64_t submission = 0;
         uint32_t n_tokens_all  = 0;
         uint32_t n_outputs_all = 0;
         bool     has_samplers  = false;
@@ -615,7 +617,7 @@ private:
     int  decode_apply_tree_verify(const decode_tree_verify & armed, const llama_batch & batch_inp);
     int  decode_prepare_input(const llama_batch & batch_inp, const decode_tree_verify & armed, decode_batch_info & info);
     int  decode_prepare_memory(const llama_batch & batch_inp, uint32_t n_tokens_all, std::unique_ptr<llama_memory_context_i> & mctx);
-    int  decode_run(const llama_batch & batch_inp, const decode_tree_verify & armed);
+    int  decode_run(const llama_batch & batch_inp, const decode_tree_verify & armed, const q4_provenance::slice * part);
     int  decode_run_ubatches(llama_memory_context_i * mctx, const decode_batch_info & info);
     int  decode_rollback_ubatch(const llama_ubatch & ubatch, ggml_status status);
     int  decode_extract_outputs(const llm_graph_result * res, const llama_ubatch & ubatch,
