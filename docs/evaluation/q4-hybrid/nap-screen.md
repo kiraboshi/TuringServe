@@ -13,6 +13,19 @@ The private nap archives include 150 versus 0 (a–d), 150 versus 100 (bd/be) an
 
 In the two adjacent comparisons 100 µs reduced decode time by 1.10% and 0.95% while CPU increased by 0.095 and 0.182 ms per generated token. These figures use the three logged server evaluation times and the JSONL completion CPU total. The old summaries lack full endpoint and pressure evidence. Their prompt counts (53, 52, 40) also differ from the fixtures below. Treat this as evidence of a possible tradeoff only.
 
+### Earlier 100 versus 50 µs comparison
+
+The bi/bj archive used mode 2 with the same 3600 MiB cap, blocking waits, cache statistics and 8730 allocated slots. Compared with bd/be the launcher also enabled QKCONV and switched the library override from conv4-v1 to qkconv-v1. Keep the two sweeps separate. Each of the four bi/bj arms matched the other three on all four visible hashes including warmup.
+
+| Chronological archive | Requested µs | Sum of three 384-token decode times (ms) | Process CPU seconds |
+|---|---:|---:|---:|
+| bi100 | 100 | 24618.60 | 12.25 |
+| bi50 | 50 | 24413.52 | 11.61 |
+| bj50 | 50 | 24714.05 | 12.26 |
+| bj100 | 100 | 24592.94 | 12.04 |
+
+With 100 first, 50 reduced aggregate decode time by 0.83% and used 0.556 fewer CPU ms per generated token. With 50 first, it increased time by 0.49% and used 0.191 more CPU ms per token. Only the second prompt favored 50 in both orders. CPU differences use the recorded completion totals divided by 1152 generated tokens, including server work outside decode. The archive lacks the new per-read process identity and timing evidence. Both aggregate metrics reversed direction and these two pairs give no consistent reason to prefer 50.
+
 ## Proposed bounded check
 
 No launch performed. The open question is whether the tradeoff persists on the [project2 profile](paired-projection.md#remaining-decode-cost-in-project2) with tracing off. Use four fresh private processes in order 150, 100, 100, 150. The sleep value is cached in a function-local static. Hold the installed binary, mapped libraries, model, command, pinning, power profile and effective environment fixed except for NAP_US. Keep blocking, statistics, tracing and prior experimental overrides unset. Use one slot, no speculation, context 2048, batches 128/128 and CPU expert placement. Require 10920 slots and 12656 MiB registered after warmup.
