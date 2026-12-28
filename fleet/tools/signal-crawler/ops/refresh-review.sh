@@ -23,3 +23,4 @@ COMMIT;
 SQL
 python3 -B social_review_diff.py "$tmp"
 mv -f "$tmp" "$out/latest.txt"
+python3 -B read_pair.py "$out"

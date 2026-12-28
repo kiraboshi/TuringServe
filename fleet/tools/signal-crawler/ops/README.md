@@ -105,3 +105,9 @@ Scheduled runs continue refreshing social results and skip upstream requests
 until the reset passes. Check `upstream.json`'s `checked_utc` for the last
 successful upstream snapshot. A successful service exit during backoff
 does not imply new GitHub data. Other HTTP failures still surface as errors.
+
+For consumers of both social files, call `read_pair(directory)` from
+`read_pair.py`. It retries if publication overlaps the read and rejects
+different timestamps or ranked rows. A persistent mismatch raises
+`SnapshotUnavailable`. The refresh job runs the same check after publication.
+Check scan health and the separate GitHub timestamp for freshness.
