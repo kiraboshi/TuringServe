@@ -30,3 +30,22 @@ For rank 1, use the [session settings and rollback](README.md#session-only-repro
 3. Compare server decode ms/token within each pair and report first-visible and wall time separately. Require all 12 paired contrasts to favor mode 2, exact visible hashes, matching token counts and clean guards for a positive screen. Stop on a failed gate. Mixed directions or missing pairs leave the claim unresolved. Even a pass covers these rotations only. Nonlinear launch drift, unseen prompts and pairing attribution remain open.
 
 No new benchmark was launched and no defaults were changed for this decision review.
+
+### Frozen rotation preflight and scoring contract
+
+Plan only. Keep the installed profile and the isolated route experiment separate. The [offline scorer](../../../scripts/q4/rotated_project.py) accepts one root with the eight fresh launch directories below. No historical launch can fill a missing arm.
+
+| Directories in time order | PROJECT | Measured fixture order after the lighthouse warmup |
+|---|---|---|
+| r1_1, r1_2, r1_3, r1_4 | 2, 0, 0, 2 | Cloud guide, library code, lighthouse |
+| r2_1, r2_2, r2_3, r2_4 | 2, 0, 0, 2 | Library code, lighthouse, cloud guide |
+
+Before any future launch, independently review the scorer and validate the client against synthetic responses. Acquire the exclusive lock, verify the installed manifest, reserve private loopback port 1248, check AC, no competing compute PID, CPU below 79 °C, GPU below 65 °C and more than 7000 MiB free. Use the linked session profile with tracing off and change only PROJECT. Verify flags, process mappings, startup and monitored safety limits independently for each arm. Check allocation after warmup and require identical capacity. Retain private sample logs and confirm process exit and resource release between arms. Abort on a failed gate and preserve partial evidence. No replacement runs.
+
+Each directory must contain these private inputs.
+
+* `env` contains one effective setting per line. The scorer checks PROJECT, Q4_POOLS=1 and EXPERT_CACHE_MB=4500 under the TURINGSERVE prefix.
+* `preflight.jsonl` contains exactly one observation after readiness and before warmup. Record monotonic `seconds` of at least five and integer `memory_some_us` and `io_some_us` counter deltas. Historical percentage-only logs cannot be substituted.
+* `results` contains four JSON lines in [repeat_decode](../../../scripts/q4/repeat_decode.py) format. Use fixture indices (1,2,0) then (2,0,1), with counts (56,52,59) indexed by fixture. Position zero is always the original 16-token lighthouse warmup. Require zero cache, exact prompt and output hashes, complete streams and 384 generated tokens per measured request. Apply strict pressure limits to preflight and every request immediately. The existing stream collector alone does not enforce these limits.
+
+Run `python3 scripts/q4/rotated_project.py ROOT` offline. The scorer rejects incomplete inputs, shared evidence files, overlapping request windows and failed preflight or response checks. Each block compares launch 1 minus 2 and 4 minus 3 at matched positions. Negative decode deltas favor mode 2. A tie or reversal makes the set inconclusive. First-visible and wall-time differences remain descriptive. A passing score still requires independent verification of identity, thermal samples, allocation, exclusive ownership and cleanup.
