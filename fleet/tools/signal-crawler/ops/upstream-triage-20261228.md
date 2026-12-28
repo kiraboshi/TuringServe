@@ -447,3 +447,14 @@ lists SM75 as the minimum target for this INT8 shape. Check the actual
 device image and join direct or capture selections to the relevant
 prefill request before attributing execution to this path. Replay alone
 provides no fresh selection. No speedup was measured.
+
+### 19:17 UTC · Archived build evidence
+
+All four cross runs record the same CUDA library digest (SHA-256 prefix
+`353f915b0fd5`) and map the same library path and inode. The corresponding
+build directory targets architecture 75 with both cuBLAS and MMQ forcing
+off. All 22 MMQ CUDA translation units list both compute_75 and sm_75 in
+the compilation database. The database describes build commands. No
+archived record binds the resulting device image inventory to that library
+digest. Treat SM75 as the configured target and leave actual kernel
+execution unverified.
