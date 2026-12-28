@@ -292,3 +292,29 @@ Both logs reported 5415.2 MiB free immediately before allocation and 12656 MiB p
 | 4 | 42.14 | 40.55 | 1.265 / 1.408 | 0.011 / 0.424 | Exclude |
 
 All eight measured outputs matched the fixed reference. The CPU throttle count stayed constant and the GPU reported no thermal slowdown. Only position 2 qualified in both runs. Split was 6.0% faster on that pair. A single pair in one launch order cannot establish a repeatable layout advantage. Defaults remain unchanged.
+
+## Offline expert traffic audit
+
+In the older 3000 MiB transfer screen, size pools reduced decode matrix payload by 28.2%. Almost all the difference came from fewer matrix misses (28.1% fewer), with only 0.12% less payload per miss. Grouped transfers alone left both counts unchanged. This describes the archived workloads. The 4500 MiB poolA and poolB logs have neither detailed I/O nor cumulative cache counters. Their traffic is unknown.
+
+The [per-request summary](io-summary.json) retains the 16-token warmup separately as the first entry for each profile. Each table row below combines only the two subsequent 96-token requests. The first generated token follows prefill, leaving 95 decode steps per request and 190 per profile. Each complete step has 40 layers × 8 distinct experts × 3 matrices = 960 matrix lookups. The miss denominator is therefore 182400 per profile. Divide total payload by 190 for bytes/step and by total misses for bytes/miss. MB is decimal.
+
+| Archived profile | Slots | Misses | Miss % | MB/step | Bytes/miss |
+|---|---:|---:|---:|---:|---:|
+| baseline | 5611 | 37476 | 20.55 | 85.13 | 431608 |
+| pools | 7275 | 26936 | 14.77 | 61.12 | 431109 |
+| slabs | 5611 | 37476 | 20.55 | 85.13 | 431608 |
+| admit (48) | 7275 | 30357 | 16.64 | 68.96 | 431611 |
+| both (lower effective allocation, 2824.1 MiB) | 6855 | 29063 | 15.93 | 65.94 | 431099 |
+
+### What the counters measure
+
+In [moe_cache.cuh](../../../ggml/src/ggml-cuda/moe_cache.cuh), TURINGSERVE_EXPERT_CACHE_STATS prints cumulative hits and misses every 600 cache calls. These snapshots lack byte totals and need not coincide with request boundaries. TURINGSERVE_Q4_IO=1 emits a q4-io record at layer 39 down projection. On the cached path, bytes sums local misses times the actual matrix size, including bypass copies. The cached field counts matrix operations, not hits. Streaming also adds bytes without corresponding cache misses. The payload excludes routing IDs and does not measure physical PCIe traffic or elapsed DMA time. The newer direct counter covers grouped pinned-source copies and is a subset of bytes. The archived logs omit it, so direct_bytes is null. The stage_us field includes host enqueue work. ID wait time can include earlier stream work.
+
+### Smallest diagnostic
+
+    python3 scripts/q4/review_io.py /path/to/server.log
+
+Use existing single-slot, non-speculative logs with this model and layout. The parser requires one distinguishable prefill record per task, followed by exactly predicted tokens minus one records with width 1, unique 320 and cached 120. Even a prefill record can end at width 1. Mixed or missing steps, overlapping requests, truncation and unsupported layouts invalidate the summary. Task boundaries are inferred from serial server logging. Check output hashes, prompt counts, effective flags and pressure separately.
+
+If a new workload needs these counts, use one separate diagnostic capture with TURINGSERVE_Q4_IO=1 and the same reference fixture. Keep timed runs uninstrumented. Trace mode can enable CUDA timing events even with DMA overlap off on the split path. If attribution by matrix class becomes necessary, the smallest engine addition would be opt-in per-size miss counters at the existing local_misses update, reset and emitted alongside q4-io. Require their sum and size-weighted sum to reproduce misses and bytes on fully cached steps. No engine change is needed for aggregate payload.

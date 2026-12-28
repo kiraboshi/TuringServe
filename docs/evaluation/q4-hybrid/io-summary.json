@@ -1,0 +1,192 @@
+{
+  "baseline": [
+    {
+      "direct_bytes": null,
+      "task": 0,
+      "predicted": 16,
+      "steps": 15,
+      "lookups": 14400,
+      "misses": 5139,
+      "bypass": 0,
+      "payload_bytes": 2218917888,
+      "bytes_per_miss": 431780.09106830123,
+      "bytes_per_step": 147927859.2
+    },
+    {
+      "direct_bytes": null,
+      "task": 17,
+      "predicted": 96,
+      "steps": 95,
+      "lookups": 91200,
+      "misses": 18828,
+      "bypass": 0,
+      "payload_bytes": 8124071936,
+      "bytes_per_miss": 431488.84299978754,
+      "bytes_per_step": 85516546.69473684
+    },
+    {
+      "direct_bytes": null,
+      "task": 115,
+      "predicted": 96,
+      "steps": 95,
+      "lookups": 91200,
+      "misses": 18648,
+      "bypass": 0,
+      "payload_bytes": 8050884608,
+      "bytes_per_miss": 431729.1188331188,
+      "bytes_per_step": 84746153.76842105
+    }
+  ],
+  "pools": [
+    {
+      "direct_bytes": null,
+      "task": 0,
+      "predicted": 16,
+      "steps": 15,
+      "lookups": 14400,
+      "misses": 5139,
+      "bypass": 0,
+      "payload_bytes": 2218917888,
+      "bytes_per_miss": 431780.09106830123,
+      "bytes_per_step": 147927859.2
+    },
+    {
+      "direct_bytes": null,
+      "task": 17,
+      "predicted": 96,
+      "steps": 95,
+      "lookups": 91200,
+      "misses": 13840,
+      "bypass": 0,
+      "payload_bytes": 5966692352,
+      "bytes_per_miss": 431119.38959537575,
+      "bytes_per_step": 62807287.91578947
+    },
+    {
+      "direct_bytes": null,
+      "task": 114,
+      "predicted": 96,
+      "steps": 95,
+      "lookups": 91200,
+      "misses": 13096,
+      "bypass": 0,
+      "payload_bytes": 5645672448,
+      "bytes_per_miss": 431098.99572388513,
+      "bytes_per_step": 59428131.03157895
+    }
+  ],
+  "slabs": [
+    {
+      "direct_bytes": null,
+      "task": 1,
+      "predicted": 16,
+      "steps": 15,
+      "lookups": 14400,
+      "misses": 5139,
+      "bypass": 0,
+      "payload_bytes": 2218917888,
+      "bytes_per_miss": 431780.09106830123,
+      "bytes_per_step": 147927859.2
+    },
+    {
+      "direct_bytes": null,
+      "task": 19,
+      "predicted": 96,
+      "steps": 95,
+      "lookups": 91200,
+      "misses": 18828,
+      "bypass": 0,
+      "payload_bytes": 8124071936,
+      "bytes_per_miss": 431488.84299978754,
+      "bytes_per_step": 85516546.69473684
+    },
+    {
+      "direct_bytes": null,
+      "task": 122,
+      "predicted": 96,
+      "steps": 95,
+      "lookups": 91200,
+      "misses": 18648,
+      "bypass": 0,
+      "payload_bytes": 8050884608,
+      "bytes_per_miss": 431729.1188331188,
+      "bytes_per_step": 84746153.76842105
+    }
+  ],
+  "admit": [
+    {
+      "direct_bytes": null,
+      "task": 0,
+      "predicted": 16,
+      "steps": 15,
+      "lookups": 14400,
+      "misses": 5139,
+      "bypass": 0,
+      "payload_bytes": 2218917888,
+      "bytes_per_miss": 431780.09106830123,
+      "bytes_per_step": 147927859.2
+    },
+    {
+      "direct_bytes": null,
+      "task": 18,
+      "predicted": 96,
+      "steps": 95,
+      "lookups": 91200,
+      "misses": 15922,
+      "bypass": 8468,
+      "payload_bytes": 6872596480,
+      "bytes_per_miss": 431641.53247079515,
+      "bytes_per_step": 72343120.84210527
+    },
+    {
+      "direct_bytes": null,
+      "task": 117,
+      "predicted": 96,
+      "steps": 95,
+      "lookups": 91200,
+      "misses": 14435,
+      "bypass": 7836,
+      "payload_bytes": 6229819392,
+      "bytes_per_miss": 431577.37388292345,
+      "bytes_per_step": 65577046.231578946
+    }
+  ],
+  "both": [
+    {
+      "direct_bytes": null,
+      "task": 1,
+      "predicted": 16,
+      "steps": 15,
+      "lookups": 14400,
+      "misses": 5139,
+      "bypass": 0,
+      "payload_bytes": 2218917888,
+      "bytes_per_miss": 431780.09106830123,
+      "bytes_per_step": 147927859.2
+    },
+    {
+      "direct_bytes": null,
+      "task": 19,
+      "predicted": 96,
+      "steps": 95,
+      "lookups": 91200,
+      "misses": 14892,
+      "bypass": 0,
+      "payload_bytes": 6419456000,
+      "bytes_per_miss": 431067.41874832124,
+      "bytes_per_step": 67573221.05263157
+    },
+    {
+      "direct_bytes": null,
+      "task": 121,
+      "predicted": 96,
+      "steps": 95,
+      "lookups": 91200,
+      "misses": 14171,
+      "bypass": 0,
+      "payload_bytes": 6109585408,
+      "bytes_per_miss": 431132.9763601722,
+      "bytes_per_step": 64311425.34736842
+    }
+  ]
+}
