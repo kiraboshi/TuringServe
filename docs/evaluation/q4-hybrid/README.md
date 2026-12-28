@@ -459,3 +459,9 @@ The run used GCC 14.2.0 on an Intel Core i7-10750H, pinned to logical CPU 2 with
 
     g++ -std=c++20 -O3 -Wall -Wextra -Werror scripts/q4/bench_eviction.cpp -o /tmp/q4-bench-eviction
     taskset -c 2 python3 scripts/q4/bench_eviction.py route-1.log /tmp/q4-bench-eviction
+
+### Next measured target outside eviction
+
+In the older 8730-slot component profile, routed expert operations were the largest compute-stream category at 13.806 ms of 30.533 ms per detailed graph (120 sampled graphs). This interval includes transfers and waits. The all-graph span averaged 28.674 ms over 957 graphs, so instrumented samples deserve caution. Gate, up and down events averaged 1.385, 1.309 and 2.182 ms. The overlapping 4.762 ms DMA and 5.729 ms host ID synchronization intervals cannot be added to those measurements. ID synchronization includes waiting for upstream device work. It does not measure active CPU execution.
+
+The existing paired gate/up projection switch is a candidate for a controlled comparison. An older 3600 MiB blocking-wait ABBA screen measured 37.51 tokens/s at PROJECT=0 and 38.43 at PROJECT=2. Different prompts, cache sizes and wait settings prevent extrapolation to the current fixture. Before any timing comparison, check for 40 pairs per eligible single-token step in a separate diagnostic. Keep the 4500 MiB split allocation, slabs, DMA off, stock wait behavior and exact-output guards fixed. Disable tracing for timings and compare only matched pressure-qualified positions. No setting changed during this profile review.
