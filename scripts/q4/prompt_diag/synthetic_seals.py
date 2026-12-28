@@ -6,7 +6,7 @@ import os
 import sys
 
 from counters import check_arm
-from overhead import PIN, require, same
+from overhead import PIN, require
 from validate import _validate_records, parse
 
 if sys.platform.startswith('linux'):
@@ -46,7 +46,8 @@ class SyntheticReader:
             objects=[]
             for key,entry,source in zip(ORDER,manifest,handles,strict=True):
                 i,name,length,digest=entry
-                require(same((i,name),key) and type(length) is int and length>0,'manifest order or size')
+                require(type(i) is int and type(name) is str and (i,name)==key
+                        and type(length) is int and length>0,'manifest order or size')
                 fd=os.dup(source)
                 cleanup.callback(os.close,fd)
                 obj=identity(fd)

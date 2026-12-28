@@ -129,3 +129,16 @@ class Sealed(unittest.TestCase):
                 return orig(path)
             with patch.object(Path,'read_bytes',only_schedule):
                 self.assertEqual(sum(reader.rehearse()),24)
+
+    def test_repinned_noninteger_indices(self):
+        self.prepare()
+        for slot,value in ((0,False),(0,0.0),(4,True),(4,1.0)):
+            original=self.manifest[slot]
+            self.manifest[slot]=(value,*original[1:])
+            self.issue()
+            with self.subTest(slot=slot,value=value),self.assertRaisesRegex(ValueError,'manifest order'):
+                self.reader()
+            self.manifest[slot]=original
+        self.issue()
+        with self.reader() as reader:
+            self.assertEqual(sum(reader.rehearse()),24)
