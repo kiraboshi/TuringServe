@@ -93,3 +93,22 @@ skips the 16-column path when `volta_mma_available(cc)` is true. The tested
 sm_75 setup already completes these prompts. Skip a local speed trial.
 Revisit for a Volta compatibility report or a build targeting only older
 architectures. The Vulkan allocation proposal above still has the same head.
+
+## Fusion diagnostics and graph reuse · 13:40 UTC feed
+
+- **Watch [#36126](https://github.com/ggml-org/llama.cpp/pull/36126) at
+  57649fa for fusion tests.** Enabling the proposed statistics bypasses
+  CUDA graph capture and replay. It cannot demonstrate graph reuse under
+  normal serving conditions. For local Qwen4 paired projections, retain the
+  separate dispatch check and run timing with tracing disabled.
+- **Defer [#35039](https://github.com/ggml-org/llama.cpp/pull/35039) at
+  6f0bd2b.** The proposed fix concerns shared meta compute buffers. In the
+  [reviewed loader](https://github.com/kiraboshi/TuringServe/blob/3a81f09/src/llama.cpp),
+  meta-device creation requires tensor split mode. The single-device
+  benchmark used no such mode. Revisit if tensor splitting is enabled and
+  graph reuse drops across contexts.
+
+For alternating-session prompt reuse, see the separate
+[regression design](https://github.com/kiraboshi/TuringServe/commit/3a81f09)
+for [#35981](https://github.com/ggml-org/llama.cpp/pull/35981). A cache
+search alone cannot prove that the server installed a saved branch.
