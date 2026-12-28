@@ -462,6 +462,17 @@ The run used GCC 14.2.0 on an Intel Core i7-10750H, pinned to logical CPU 2 with
 
 ### Next measured target outside eviction
 
-In the older 8730-slot component profile, routed expert operations were the largest compute-stream category at 13.806 ms of 30.533 ms per detailed graph (120 sampled graphs). This interval includes transfers and waits. The all-graph span averaged 28.674 ms over 957 graphs, so instrumented samples deserve caution. Gate, up and down events averaged 1.385, 1.309 and 2.182 ms. The overlapping 4.762 ms DMA and 5.729 ms host ID synchronization intervals cannot be added to those measurements. ID synchronization includes waiting for upstream device work. It does not measure active CPU execution.
+In the older 8730-slot component profile, routed expert operations were the largest compute-stream category at 13.806 ms of the 30.533 ms compute-stream component sum (`comp_sum_ms`) per detailed graph (120 sampled graphs). The separate host wall measure (`wall_detail_ms`) was 29.069 ms. This interval includes transfers and waits. The all-graph span averaged 28.674 ms over 957 graphs, so instrumented samples deserve caution. Gate, up and down events averaged 1.385, 1.309 and 2.182 ms. The overlapping 4.762 ms DMA and 5.729 ms host ID synchronization intervals cannot be added to those measurements. ID synchronization includes waiting for upstream device work. It does not measure active CPU execution.
 
 The existing paired gate/up projection switch is a candidate for a controlled comparison. An older 3600 MiB blocking-wait ABBA screen measured 37.51 tokens/s at PROJECT=0 and 38.43 at PROJECT=2. Different prompts, cache sizes and wait settings prevent extrapolation to the current fixture. Before any timing comparison, check for 40 pairs per eligible single-token step in a separate diagnostic. Keep the 4500 MiB split allocation, slabs, DMA off, stock wait behavior and exact-output guards fixed. Disable tracing for timings and compare only matched pressure-qualified positions. No setting changed during this profile review.
+
+### Paired projection eligibility
+
+One separate diagnostic changed only TURINGSERVE_Q4_PROJECT from 0 to 2 relative to the split counter capture. The private server used the same executable and mapped project libraries, 4500 MiB cap, 10920 split slots (4498.8 MiB), grouped transfers, admission and DMA overlap off, and TURINGSERVE_Q4_IO=1. Free memory before allocation was 5415.2 MiB. The saved five-second preflight recorded memory and I/O pressure of 0.280% and 0.417%. Across 35 samples the CPU and GPU peaked at 68 °C and 62.72 °C. AC remained connected and the throttle counter stayed constant.
+
+| Request | Decode steps with 40 pairs | Matrix misses | Payload bytes | Memory / I/O pressure |
+|---|---:|---:|---:|---:|
+| 16-token warmup | 15/15 | 4980 | 2144608256 | 2.203% / 1.716% |
+| 384-token fixture 0 | 383/383 | 13421 | 5771984896 | 0.011% / 0.122% |
+
+The warmup exceeded the memory pressure limit and is excluded from measurement. Its output hash matched the earlier warmup. The measured response matched the fixed fixture hash with 56 prompt tokens, zero cached tokens, length finish and stream completion. Each measured decode step reported 40 pairs versus zero on the corresponding PROJECT=0 step at split position 1. Misses and payload agreed step by step. Both comparisons exclude prefill. This verifies paired projection dispatch for this request only. No throughput comparison was performed.
