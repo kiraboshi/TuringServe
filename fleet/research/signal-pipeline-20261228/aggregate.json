@@ -1,0 +1,10 @@
+{
+  "snapshot_at_utc": "2026-12-28T12:06:17Z",
+  "counts": {
+    "live_current_posts": 2558,
+    "fixture_current_excluded": 135,
+    "clean_posts": 2121,
+    "primary_pointer_posts": 168,
+    "primary_artifacts": 146
+  }
+}
