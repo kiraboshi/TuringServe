@@ -1,6 +1,7 @@
 #pragma once
 
 #include "llama.h"
+#include "../ggml/src/ggml-q4-submission.hpp"
 
 #include <atomic>
 #include <cinttypes>
@@ -10,7 +11,7 @@
 #include <vector>
 
 namespace q4_provenance {
-enum class phase { unknown, prefill, decode, verify };
+using phase = q4_submission::phase;
 
 struct row {
     int request = -1;

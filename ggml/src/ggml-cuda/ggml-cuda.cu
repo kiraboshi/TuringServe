@@ -5,6 +5,7 @@
 #include "ggml-cuda/allreduce.cuh"
 #include "ggml-cuda/common.cuh"
 #include "ggml-cuda/dense-trace.hpp"
+#include "ggml-q4-submit.h"
 #include "ggml-cuda/dsv4_hc.cuh"
 #include "ggml-cuda/sm75_q4_0.cuh"
 #include "ggml-cuda/acc.cuh"
@@ -4657,7 +4658,8 @@ static enum ggml_status ggml_backend_cuda_graph_compute(ggml_backend_t backend, 
     q4_dense::trace dense;
     const bool trace_dense = q4_dense::enabled();
     if (trace_dense) {
-        dense.prepare(cuda_ctx->device, cgraph->n_nodes, use_cuda_graph, cuda_graph_update_required);
+        dense.prepare(cuda_ctx->device, cgraph->n_nodes, use_cuda_graph, cuda_graph_update_required,
+                      q4_submission::current(backend, cgraph));
     }
 
     if (use_cuda_graph && cuda_graph_update_required) {

@@ -1,4 +1,5 @@
 #include "llama-context.h"
+#include "../ggml/src/ggml-q4-submit.h"
 
 #include "ggml.h"
 #include "llama-arch.h"
@@ -2517,7 +2518,8 @@ void llama_context::settle_moe_steps(bool drained) {
     }
 }
 
-llm_graph_result * llama_context::process_ubatch(const llama_ubatch & ubatch, llm_graph_type gtype, llama_memory_context_i * mctx, ggml_status & ret) {
+llm_graph_result * llama_context::process_ubatch(const llama_ubatch & ubatch, llm_graph_type gtype, llama_memory_context_i * mctx, ggml_status & ret,
+        const q4_submission::origin * source) {
     if (moe_slots) {
         moe_slots->ensure_unparked();
         if (moe_step_ledger.size() == moe_step_ledger.capacity()) {
@@ -3041,7 +3043,7 @@ llm_graph_result * llama_context::process_ubatch(const llama_ubatch & ubatch, ll
 
     const bool moe_stage2_step = step && moe_slots->begin_graph_step(step->epoch, (int) ubatch.n_tokens);
     step_unwind.stage2 = moe_stage2_step;
-    auto status = graph_compute(res->get_gf(), ubatch.n_tokens > 1);
+    auto status = graph_compute(res->get_gf(), ubatch.n_tokens > 1, source);
     bool drained = status != GGML_STATUS_SUCCESS;
     if (moe_stage2_step && !drained) {
         ggml_backend_sched_synchronize(sched.get());
@@ -3821,11 +3823,13 @@ int llama_context::decode_run_ubatches(llama_memory_context_i * mctx, const deco
                 moe_slots->set_prefill_warm_enabled(want_warm);
             }
         }
+        const auto tag = info.submission && ubatch.data ? ubatch.data->provenance : q4_provenance::row{};
+        const q4_submission::origin source{info.submission, ubatch_index, tag.request, tag.kind};
         if (info.submission) {
-            q4_provenance::emit(info.submission, ubatch_index++,
-                    ubatch.data ? ubatch.data->provenance : q4_provenance::row{});
+            q4_provenance::emit(info.submission, ubatch_index++, tag);
         }
-        const auto * res = process_ubatch(ubatch, ctx_type_to_graph_type(cparams.ctx_type), mctx, status);
+        const auto * res = process_ubatch(ubatch, ctx_type_to_graph_type(cparams.ctx_type), mctx, status,
+                                         info.submission ? &source : nullptr);
 
         if (!res) {
             return decode_rollback_ubatch(ubatch, status);
@@ -5692,7 +5696,8 @@ llm_graph_params llama_context::graph_params(
 
 ggml_status llama_context::graph_compute(
             ggml_cgraph * gf,
-                   bool   batched) {
+                   bool   batched,
+            const q4_submission::origin * source) {
     int n_threads        = batched ? cparams.n_threads_batch : cparams.n_threads;
     ggml_threadpool_t tp = batched ? threadpool_batch        : threadpool;
 
@@ -5709,7 +5714,8 @@ ggml_status llama_context::graph_compute(
         set_n_threads_fn.second(set_n_threads_fn.first, n_threads);
     }
 
-    auto status = ggml_backend_sched_graph_compute_async(sched.get(), gf);
+    auto status = source ? q4_submission::compute(sched.get(), gf, *source)
+                         : ggml_backend_sched_graph_compute_async(sched.get(), gf);
     if (status != GGML_STATUS_SUCCESS) {
         if (moe_slots) {
             ggml_backend_sched_synchronize(sched.get());

@@ -6,7 +6,7 @@ Group `q4-dense` lines by process and invocation. Each header gives the backend 
 
 Each node index refers to the current backend graph order. The numeric weight type uses the build's ggml type enum. K and M are the first two weight dimensions and N is the second activation dimension. Direct `mmq` and `mmvq` labels identify the selected host branch. The `split_mmq` and `split_mmvq` wrapper labels do not establish per-device dispatch. Other ordinary dense paths, including early returns, use `other`. Routed expert slices and operations consumed by graph fusion have no selection rows.
 
-Request, phase, microbatch, scheduler split and stable graph identity remain unknown. Never join on unknown values or infer prefill from N. These records alone cannot prove kernel completion, packed activation reuse, or speedup.
+Stable graph identity remains unknown. Scheduler and server metadata depend on the submission path. Never join on unknown values or infer prefill from N. These records alone cannot prove kernel completion, packed activation reuse, or speedup.
 
 ## Offline validation
 
@@ -20,4 +20,10 @@ Set `TURINGSERVE_Q4_ROW_TRACE=1` before the first server batch to enable a separ
 
 Each `q4-row` line identifies a process-local submission and a zero-based microbatch within it. The record precedes processing, so it cannot demonstrate completion. A failed preparation can leave gaps in submission numbers. This diagnostic emits no token values, positions or prompts. It does not change other server logging or pacing.
 
-There is no scheduler or CUDA linkage yet. Never join these records to `q4-dense` by order, width or numeric coincidence. Direct calls outside the server's target batch path remain untagged.
+## Scheduler attribution
+
+Enable both flags to correlate `q4-row` and `q4-dense` within one process by the explicit pair `(submission, ubatch)`. One pair can span many dense invocations. Mixed rows retain this pair with unknown request and phase. With dense tracing alone, scheduler views still carry split metadata, while the server fields remain unknown. The reader also accepts legacy headers with unknown provenance.
+
+Scheduler split IDs are zero-based. Each view has a half-open range `[begin, end)` relative to that split. A `full` view covers the whole split. Overlap submits a `prefix` of the next split early and its `remainder` later. A `callback` view records the range submitted between evaluation callbacks. Node indices are local to the submitted graph order. Graph optimization can reorder nodes, so a range alone cannot establish original tensor identity.
+
+The scheduler binds the metadata only around the inline backend call on the submitting thread. CUDA copies the values into its host trace before return. Nested calls restore the previous scope. A different thread, backend or graph has no implicit access to the record. Replay labels describe the current submission and never reconstruct the original selections. No new synchronization or device completion checks are added.

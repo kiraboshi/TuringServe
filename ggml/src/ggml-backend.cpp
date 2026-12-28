@@ -13,6 +13,7 @@
 #include "ggml-alloc.h"
 #include "ggml-impl.h"
 #include "ggml-q4-split-timing.h"
+#include "ggml-q4-submit.h"
 #include "ggml-q4-standin.h"
 #include "ggml-moe-cache-config.h"
 
@@ -1876,15 +1877,35 @@ static int ggml_q4_shared_prefix(ggml_backend_sched_t sched, ggml_backend_sched_
     return 0;
 }
 
-static ggml_status ggml_q4_submit_view(ggml_backend_t backend, ggml_cgraph * graph, int begin, int end) {
+static thread_local const q4_submission::scope * q4_active_view = nullptr;
+
+q4_submission::record q4_submission::current(ggml_backend_t backend, const ggml_cgraph * graph) {
+    return scope::read(q4_active_view, backend, graph);
+}
+
+static ggml_status ggml_q4_dispatch(ggml_backend_t backend, ggml_cgraph * graph,
+        const q4_submission::origin & source, int split, q4_submission::view view, int begin, int end) {
+    static const bool tracing = [] {
+        const char * flag = getenv("TURINGSERVE_Q4_DENSE_TRACE");
+        return flag && strcmp(flag, "1") == 0;
+    }();
+    if (tracing) {
+        const q4_submission::scope guard(q4_active_view, backend, graph, {source, split, view, begin, end});
+        return ggml_backend_graph_compute_async(backend, graph);
+    }
+    return ggml_backend_graph_compute_async(backend, graph);
+}
+
+static ggml_status ggml_q4_submit_view(ggml_backend_t backend, ggml_cgraph * graph, int begin, int end,
+        const q4_submission::origin & source, int split, q4_submission::view view) {
     ggml_cgraph part = ggml_graph_view(graph, begin, end);
     if (graph->uid) {
         part.uid = ggml_graph_subview_uid(graph->uid, begin, end - 1);
     }
-    return ggml_backend_graph_compute_async(backend, &part);
+    return ggml_q4_dispatch(backend, &part, source, split, view, begin, end);
 }
 
-static enum ggml_status ggml_backend_sched_compute_splits(ggml_backend_sched_t sched) {
+static enum ggml_status ggml_backend_sched_compute_splits(ggml_backend_sched_t sched, const q4_submission::origin & source) {
     GGML_ASSERT(sched);
     struct ggml_backend_sched_split * splits = sched->splits;
 
@@ -2067,7 +2088,7 @@ static enum ggml_status ggml_backend_sched_compute_splits(ggml_backend_sched_t s
                 if (submitted) {
                     auto * next = split + 1;
                     const auto status = ggml_q4_submit_view(sched->backends[next->backend_id],
-                                                            &next->graph, 0, submitted);
+                                                            &next->graph, 0, submitted, source, split_id + 1, q4_submission::view::prefix);
                     if (status != GGML_STATUS_SUCCESS) {
                         return status;
                     }
@@ -2085,8 +2106,11 @@ static enum ggml_status ggml_backend_sched_compute_splits(ggml_backend_sched_t s
             if (q4_experiment && !overlap && sched->n_copies == 1 && split_id + 1 < sched->n_splits) {
                 experiment.prepare(split->graph, split_backend, &splits[split_id + 1].graph);
             }
-            enum ggml_status ec = begin ? ggml_q4_submit_view(split_backend, &split->graph, begin, split->graph.n_nodes)
-                                        : ggml_backend_graph_compute_async(split_backend, &split->graph);
+            enum ggml_status ec = begin
+                ? ggml_q4_submit_view(split_backend, &split->graph, begin, split->graph.n_nodes,
+                                      source, split_id, q4_submission::view::remainder)
+                : ggml_q4_dispatch(split_backend, &split->graph, source, split_id,
+                                   q4_submission::view::full, 0, split->graph.n_nodes);
             if (q4_experiment) { experiment.finish(ec == GGML_STATUS_SUCCESS); }
             if (ec != GGML_STATUS_SUCCESS) {
                 return ec;
@@ -2114,7 +2138,8 @@ static enum ggml_status ggml_backend_sched_compute_splits(ggml_backend_sched_t s
                     gv.uid = ggml_graph_subview_uid(split->graph.uid, j0, j1);
                 }
 
-                enum ggml_status ec = ggml_backend_graph_compute_async(split_backend, &gv);
+                enum ggml_status ec = ggml_q4_dispatch(split_backend, &gv, source, split_id,
+                                                       q4_submission::view::callback, j0, j1 + 1);
                 if (ec != GGML_STATUS_SUCCESS) {
                     return ec;
                 }
@@ -2321,13 +2346,17 @@ enum ggml_status ggml_backend_sched_graph_compute(ggml_backend_sched_t sched, st
 }
 
 enum ggml_status ggml_backend_sched_graph_compute_async(ggml_backend_sched_t sched, struct ggml_cgraph * graph) {
+    return q4_submission::compute(sched, graph, {});
+}
+
+ggml_status q4_submission::compute(ggml_backend_sched_t sched, ggml_cgraph * graph, const origin & source) {
     GGML_ASSERT(sched);
     if (!sched->is_reset && !sched->is_alloc) {
         ggml_backend_sched_reset(sched);
     }
 
     const auto status = sched->is_alloc || ggml_backend_sched_alloc_graph(sched, graph)
-        ? ggml_backend_sched_compute_splits(sched)
+        ? ggml_backend_sched_compute_splits(sched, source)
         : GGML_STATUS_ALLOC_FAILED;
     if (status != GGML_STATUS_SUCCESS) {
         // A failed graph submission may already have set a sticky DSP error.

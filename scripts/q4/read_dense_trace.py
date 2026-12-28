@@ -6,7 +6,11 @@ import sys
 PREFIX = r"q4-dense invocation=(?P<invocation>[1-9][0-9]{0,19}) "
 HEADER = re.compile(PREFIX + (
     r"device=(?P<device>[0-9]+) mode=(?P<mode>direct|capture|replay) "
-    r"request=unknown phase=unknown ubatch=unknown split=unknown graph_id=unknown "
+    r"(?:request=unknown phase=unknown ubatch=unknown split=unknown |"
+    r"submission=(?P<submission>unknown|[1-9][0-9]*) ubatch=(?P<ubatch>unknown|[0-9]+) "
+    r"request=(?P<request>unknown|[0-9]+) phase=(?P<phase>unknown|prefill|decode|verify) "
+    r"split=(?P<split>unknown|[0-9]+) view=(?P<view>unknown|full|prefix|remainder|callback) "
+    r"begin=(?P<begin>unknown|[0-9]+) end=(?P<end>unknown|[0-9]+) )graph_id=unknown "
     r"selections=(?P<selections>[0-9]+)\n"
 ))
 ROW = re.compile(PREFIX + (
@@ -14,7 +18,23 @@ ROW = re.compile(PREFIX + (
     r"weight_type=(?P<weight_type>[0-9]+) k=(?P<k>[1-9][0-9]*) "
     r"m=(?P<m>[1-9][0-9]*) n=(?P<n>[1-9][0-9]*)\n"
 ))
-UNKNOWN = dict.fromkeys(("request", "phase", "ubatch", "split", "graph_id"), "unknown")
+def validate_context(data, line_no):
+    def known(key):
+        return data[key] != "unknown"
+
+    if (known("submission") != known("ubatch") or known("request") != known("phase")
+            or (known("request") and not known("submission"))
+            or (known("submission") and not known("split"))
+            or any(known(k) != known("split") for k in ("view", "begin", "end"))):
+        raise ValueError(f"line {line_no}: inconsistent provenance")
+    if known("split"):
+        begin, end = data["begin"], data["end"]
+        if (end < begin or data["selections"] > end - begin
+                or (data["view"] in ("full", "prefix") and begin != 0)
+                or (data["view"] == "prefix" and data["split"] == 0)
+                or (data["view"] == "remainder" and (begin == 0 or data["split"] == 0))
+                or (data["view"] != "full" and begin == end)):
+            raise ValueError(f"line {line_no}: invalid scheduler view")
 
 
 def parse(lines):
@@ -28,9 +48,12 @@ def parse(lines):
             raise ValueError(f"line {line_no}: malformed or truncated dense record")
         data = match.groupdict()
         for key, raw in data.items():
-            if key in ("mode", "path"):
+            if raw is None or raw == "unknown":
+                data[key] = "unknown"
                 continue
-            bits = 64 if key == "invocation" else 63 if key in ("k", "m", "n") else 31
+            if key in ("mode", "path", "view", "phase"):
+                continue
+            bits = {"invocation": 64, "submission": 64, "ubatch": 32, "k": 63, "m": 63, "n": 63}.get(key, 31)
             if len(raw) > 20 or int(raw) >= 1 << bits or raw != str(int(raw)):
                 raise ValueError(f"line {line_no}: invalid {key}")
             data[key] = int(raw)
@@ -40,7 +63,8 @@ def parse(lines):
                 raise ValueError(f"line {line_no}: repeated invocation {seq}")
             if data["mode"] == "replay" and data["selections"]:
                 raise ValueError(f"line {line_no}: replay cannot select nodes")
-            groups[seq] = dict(invocation=seq, **data, **UNKNOWN, nodes=[])
+            validate_context(data, line_no)
+            groups[seq] = dict(invocation=seq, **data, graph_id="unknown", nodes=[])
             continue
         if seq not in groups:
             raise ValueError(f"line {line_no}: node without header")
@@ -48,6 +72,8 @@ def parse(lines):
         nodes = group["nodes"]
         if len(nodes) >= group["selections"]:
             raise ValueError(f"line {line_no}: extra node for invocation {seq}")
+        if group["view"] != "unknown" and data["node"] >= group["end"] - group["begin"]:
+            raise ValueError(f"line {line_no}: node outside submitted view")
         if nodes and data["node"] <= nodes[-1]["node"]:
             raise ValueError(f"line {line_no}: duplicate or reordered node")
         nodes.append(data)
