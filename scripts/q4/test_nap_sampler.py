@@ -9,7 +9,7 @@ class Sampling(unittest.TestCase):
     def setUp(self):
         self.t = 0.
         self.delays = dict(host=.0019717, gpu=.2248835, compute=.0228611, delivery=.0002164)
-        self.values = dict(host=dict(ac=True, cpu=61., throttle=1),
+        self.values = dict(delivery=True, host=dict(ac=True, cpu=61., throttle=1),
                            gpu=dict(gpu=54.72, free_mb=7790, slow=False), compute=dict(other=False))
         self.calls = []
         self.abort = Mock()
@@ -109,3 +109,47 @@ class Sampling(unittest.TestCase):
             self.s.poll()
         self.assertEqual(self.s.failure["phase"], "compute")
         self.abort.assert_called_once()
+
+    def test_missing_negative_and_nonboolean_ack(self):
+        for value in (False, None, 0, 1, "ok", {"accepted": True}):
+            with self.subTest(value=value):
+                abort = Mock()
+                deliver = Mock(return_value=value)
+                sampler = Sampler(self.read, deliver, abort, self.t+5,
+                                  clock=lambda: self.t, run=lambda call, timeout: call())
+                origin = sampler.origin
+                with self.assertRaisesRegex(ValueError, "delivery not acknowledged"):
+                    sampler.poll()
+                self.assertIsNone(sampler.monitor.last)
+                self.assertEqual(sampler.origin, origin)
+                self.assertEqual(sampler.failure["phase"], "delivery")
+                with self.assertRaisesRegex(ValueError, "stopped"):
+                    sampler.poll()
+                abort.assert_called_once_with(sampler.failure)
+                deliver.assert_called_once()
+
+    def test_failed_delivery_retains_accepted_state(self):
+        for failure in (False, BrokenPipeError("write"), EOFError("no reply"), TimeoutError("late")):
+            with self.subTest(failure=failure):
+                abort = Mock()
+                deliver = Mock(side_effect=[True, failure])
+                sampler = Sampler(self.read, deliver, abort, self.t+5, clock=lambda: self.t,
+                                  sleep=self.advance, run=lambda call, timeout: call())
+                sampler.poll()
+                accepted = sampler.monitor
+                stamps = accepted.stamps.copy()
+                origin = sampler.origin
+                error = ValueError if failure is False else type(failure)
+                with self.assertRaises(error):
+                    sampler.poll()
+                self.assertIs(sampler.monitor, accepted)
+                self.assertEqual(sampler.monitor.stamps, stamps)
+                self.assertEqual(sampler.origin, origin)
+                self.assertEqual(sampler.failure["error"], error.__name__)
+                self.assertEqual(sampler.failure["phase"], "delivery")
+                self.assertEqual([e["event"] for e in sampler.events if e["phase"] == "delivery"],
+                                 ["start", "end", "start", "abort"])
+                with self.assertRaisesRegex(ValueError, "stopped"):
+                    sampler.poll()
+                abort.assert_called_once_with(sampler.failure)
+                self.assertEqual(deliver.call_count, 2)

@@ -157,3 +157,11 @@ The [CPU-only subprocess tests](../../../scripts/q4/test_nap_worker.py) accept o
 The prototype now validates a candidate poll separately. Only on-time delivery commits its sensor timestamps and coverage origin. On either fault the previous accepted state survived unchanged. The one-second coverage deadline still applies during delivery. Reproduce with `python3 -m unittest discover -s scripts/q4 -p 'test_nap_worker.py'`.
 
 The disposable worker has no descendants. This rehearsal cannot establish cleanup of an external query process tree, cancellation of an already committed side effect, or timely termination during an uninterruptible driver wait. The live supervisor still needs independent workload termination before waiting for sampler cleanup. A join timeout must retain the lease pending independent verification. No live adapter or model was exercised.
+
+### Delivery acknowledgement contract
+
+The [offline sampler](../../../scripts/q4/nap_sampler.py) passes a copy of the validated row and the remaining phase budget in seconds to `deliver(row, timeout_s)`. Return the Python boolean `True` only after the receiver confirms acceptance of that specific row. The adapter must match the acknowledgement to the current poll. Sending bytes, placing a record in a local queue or receiving a reply for an earlier poll is insufficient.
+
+A negative or missing acknowledgement, any other return type (including integer 1), a transport exception or a late reply terminates the sampler. The first failure records the delivery phase and exception class, invokes the abort callback once and propagates the error. No retry is allowed. Accepted sensor timestamps and the coverage origin remain unchanged. A lost acknowledgement can leave the receiver's state unknown even if it stored the row. Retain that ambiguity in the evidence and never use the unconfirmed row to renew coverage.
+
+The [injected cases](../../../scripts/q4/test_nap_sampler.py) cover first-poll rejection and failure after one accepted row, including broken pipe, EOF and timeout. The [subprocess double](../../../scripts/q4/test_nap_worker.py) forwards its acknowledgement to the sampler. Live receiver correlation and durable storage remain outside these tests.

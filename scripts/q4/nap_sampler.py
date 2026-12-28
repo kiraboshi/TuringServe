@@ -1,7 +1,9 @@
 """Offline telemetry prototype. An external supervisor still owns process termination.
 
 Inject read(phase, timeout_s) returning the named fields, deliver(row, timeout_s)
-and abort(event). No hardware access, launch command or automatic retry.
+and abort(event). Delivery must return the boolean True only after acceptance
+of this row. Any other return or transport exception permanently stops polling.
+No hardware access, launch command or automatic retry.
 """
 from concurrent.futures import Future
 from copy import copy, deepcopy
@@ -103,7 +105,12 @@ class Sampler:
             candidate = copy(self.monitor)
             row = candidate.poll()
             oldest = min(candidate.stamps.values())
-            self.phase("delivery", lambda budget: self.deliver(deepcopy(row), budget))
+
+            def deliver_checked(budget):
+                ack = self.deliver(deepcopy(row), budget)
+                require(ack is True, "delivery not acknowledged")
+
+            self.phase("delivery", deliver_checked)
             self.monitor = candidate
             self.origin = oldest
             return deepcopy(row)

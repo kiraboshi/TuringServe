@@ -17,6 +17,13 @@ def fixture(pipe, fault):
         phase = pipe.recv()
         if phase == "host":
             cycle += 1
+        if cycle == 2 and phase == "delivery":
+            if fault == "disconnect":
+                pipe.close()
+                return
+            if fault == "reject":
+                pipe.send(False)
+                continue
         if cycle == 2 and phase == fault:
             pipe.send("blocked")
             if phase == "delivery":
@@ -59,8 +66,7 @@ class WorkerTest(unittest.TestCase):
             return result
 
         def deliver(row, budget):
-            if exchange("delivery", budget) is not True:
-                raise ValueError("missing acknowledgement")
+            return exchange("delivery", budget)
 
         try:
             self.assertTrue(parent.poll(5))
@@ -70,17 +76,22 @@ class WorkerTest(unittest.TestCase):
             accepted = sampler.monitor
             stamps = accepted.stamps.copy()
             origin = sampler.origin
-            with self.assertRaises(TimeoutError):
+            error = {"disconnect": EOFError, "reject": ValueError}.get(fault, TimeoutError)
+            phase = fault if error is TimeoutError else "delivery"
+            with self.assertRaises(error):
                 sampler.poll()
-            self.assertEqual(events, [("blocked", fault), ("abort", fault), "reaped"])
-            reader, = blocked
-            reader.join(timeout=1)
-            self.assertFalse(reader.is_alive(), "reader remained blocked after worker exit")
+            expected = [("abort", phase), "reaped"]
+            if error is TimeoutError:
+                expected.insert(0, ("blocked", phase))
+                reader, = blocked
+                reader.join(timeout=1)
+                self.assertFalse(reader.is_alive(), "reader remained blocked after worker exit")
+            self.assertEqual(events, expected)
             self.assertIs(sampler.monitor, accepted)
             self.assertEqual(sampler.monitor.stamps, stamps)
             self.assertEqual(sampler.origin, origin)
             self.assertEqual(sampler.events[-1]["event"], "abort")
-            self.assertEqual(sampler.failure["phase"], fault)
+            self.assertEqual(sampler.failure["phase"], phase)
             self.assertNotIn(worker, mp.active_children())
             with self.assertRaisesRegex(ValueError, "stopped"):
                 sampler.poll()
@@ -96,3 +107,9 @@ class WorkerTest(unittest.TestCase):
 
     def test_delayed_delivery(self):
         self.exercise("delivery")
+
+    def test_negative_reply(self):
+        self.exercise("reject")
+
+    def test_disconnect_before_reply(self):
+        self.exercise("disconnect")
