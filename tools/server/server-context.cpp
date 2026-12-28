@@ -106,6 +106,7 @@ struct server_slot {
 
     int32_t n_prompt_tokens_cache     = 0;
     int32_t n_prompt_tokens_processed = 0;
+    bool opener_saved = false; // only a checkpoint written by this request can replace prompt-end
 
     size_t last_nl_pos = 0;
 
@@ -227,6 +228,7 @@ struct server_slot {
         SLT_DBG(*this, "%s", "\n");
 
         n_prompt_tokens_cache = 0;
+        opener_saved = false;
         kv_snapshot_prefix_pending = false;
         t_vision_encode = 0.0;
 
@@ -1247,7 +1249,7 @@ private:
             return;
         }
         // Fall back to the normal prompt-end checkpoint if the preferred save was skipped.
-        if (slot.task->params.shared_prefix_opener && !slot.prompt.checkpoints.empty() &&
+        if (slot.opener_saved && !slot.prompt.checkpoints.empty() &&
             slot.prompt.checkpoints.back().n_tokens == opener_boundary(slot)) {
             return;
         }
@@ -4945,6 +4947,7 @@ private:
 
                         slot.n_prompt_tokens_cache = n_past;
                         slot.n_prompt_tokens_processed = 0;
+                        slot.opener_saved = false;
 
                         slot.prompt.tokens.keep_first(n_past);
 
@@ -5340,6 +5343,7 @@ private:
                     //       yet processed and therefore it is not part of the checkpoint.
                     if (do_checkpoint) {
                         create_checkpoint(slot, n_tokens_cur, pos_min, pos_max);
+                        slot.opener_saved = opener > 0 && n_tokens_start == opener;
                     }
 
                     // save reusable [system + tools] prefix disk snapshot right at n_before_user

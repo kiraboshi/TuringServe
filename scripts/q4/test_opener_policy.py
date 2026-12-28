@@ -1,0 +1,109 @@
+"""Exercise the server's checkpoint predicates on synthetic token sequences, without a model."""
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+
+class OpenerPolicy(unittest.TestCase):
+    def test_placement_and_reuse(self):
+        source = (Path(__file__).resolve().parents[2]/"tools/server/server-context.cpp").read_text()
+        def section(start, end):
+            i = source.index(start)
+            return source[i:source.index(end, i)]
+
+        boundary = section("    int32_t opener_boundary(", "    void try_create_post_prefill_checkpoint")
+        usable = section("    bool is_checkpoint_usable(", "    // Compute the lossless")
+        skip = section("if (slot.opener_saved &&", "        // If we already placed")
+        saved = section("slot.opener_saved = opener > 0", ";")
+        self.assertIn("slot.opener_saved = false;", section("slot.n_prompt_tokens_cache = n_past;", "slot.prompt.tokens.keep_first(n_past)"))
+        fixture = r"""
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <vector>
+using llama_pos = int;
+enum {SERVER_TASK_TYPE_COMPLETION, COMMON_CONTEXT_SEQ_RM_TYPE_FULL, COMMON_CONTEXT_SEQ_RM_TYPE_RS};
+struct common_prompt_checkpoint { int pos_min, pos_max, n_tokens; };
+struct Tokens { bool media=false; bool has_media() const {return media;} };
+struct Task {
+    struct { bool shared_prefix_opener=false, cache_prompt=true; int n_before_user=13, n_before_gen_think=-1; } params;
+    int type=0, len=570;
+    int n_tokens() const { return len; }
+    Tokens tokens;
+};
+struct server_slot {
+    Task *task;
+    struct { Tokens tokens; std::vector<common_prompt_checkpoint> checkpoints; } prompt;
+    bool opener_saved=false;
+};
+struct Server {
+    struct { int n_ctx_checkpoints=2, checkpoint_min_step=256; } params_base;
+    int ctx_tgt=0, n_swa=0, n_swa_sink=0, ctx_tgt_seq_rm_type=COMMON_CONTEXT_SEQ_RM_TYPE_RS;
+    int llama_n_batch(int) const {return 128;}
+    int llama_n_ubatch(int) const {return 128;}
+    bool server_swa_sink_checkpoint_usable(int,int,int,int,int) const { std::abort(); }
+""" + boundary + usable + """
+    bool save_end(server_slot & slot) {
+        """ + skip.replace("return;", "return false;") + """
+        return true;
+    }
+    void mark(server_slot & slot, int opener, int n_tokens_start) {
+        """ + saved + """;
+    }
+};
+int main() {
+    Task t;
+    Server c;
+    server_slot s{&t,{}};
+    assert(c.opener_boundary(s)==-1);
+    t.params.shared_prefix_opener=true;
+    for (int len : {570,922}) {
+        t.len=len;
+        int target=c.opener_boundary(s);
+        assert(target==len-128);
+        s.prompt.checkpoints={{12,12,13},{target-1,target-1,target}};
+        s.opener_saved=false;
+        assert(c.save_end(s)); // matching preexisting checkpoint
+        c.mark(s,target,target);
+        assert(!c.save_end(s));
+        std::vector<int> opener(len,1);
+        auto restore=[&](std::vector<int> request) {
+            int lcp=std::mismatch(opener.begin(),opener.end(),request.begin(),request.end()).first-opener.begin();
+            for(auto it=s.prompt.checkpoints.rbegin();it!=s.prompt.checkpoints.rend();++it) {
+                if(c.is_checkpoint_usable(*it,lcp,std::max(0,lcp-1),lcp<int(request.size()))) {
+                    assert(it->n_tokens<=lcp);
+                    return it->n_tokens;
+                }
+            }
+            return 0;
+        };
+        assert(restore(opener)==target);
+        auto changed=opener;
+        changed.back()=2;
+        assert(restore(changed)==target);
+        changed[target]=2;
+        assert(restore(changed)==target);
+        changed[target-1]=2;
+        assert(restore(changed)==13);
+        auto appended=opener;
+        appended.push_back(2);
+        assert(restore(appended)==target);
+        assert(restore(std::vector<int>(len,3))==0);
+        c.mark(s,target,13);
+        assert(c.save_end(s));
+    }
+    t.len=397; assert(c.opener_boundary(s)==-1);
+    t.len=398; assert(c.opener_boundary(s)==270);
+    c.params_base.n_ctx_checkpoints=1; assert(c.opener_boundary(s)==-1);
+}
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp)/"policy"
+            subprocess.run(["c++", "-std=c++17", "-include", "cstdlib", "-x", "c++", "-", "-o", exe],
+                           text=True, input=fixture, check=True)
+            subprocess.run([exe], check=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
