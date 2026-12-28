@@ -187,3 +187,20 @@ ld.global.v2/v4 or st.global.v2/v4. Four loads share base %rd92 at byte
 offsets 0, 128, 256 and 384. This establishes scalar access in the PTX.
 Final machine instructions, runtime dispatch, memory transactions and
 kernel duration remain unverified. No speed estimate follows from these counts.
+
+For that cubin, match the ELF function symbol index from `readelf -Ws`
+to the little-endian records in `readelf -W -x .nv.info`. The width-128
+variants have the following static register counts (attribute 0x2f).
+
+| KDA | keep_rs_t | Symbol | Registers |
+|---:|---:|---:|---:|
+| 0 | 0 | 55 | 56 |
+| 0 | 1 | 59 | 51 |
+| 1 | 0 | 63 | 52 |
+| 1 | 1 | 67 | 48 |
+
+For symbol 55 the frame-size and minimum-stack records (0x11 and 0x12)
+both report zero. All three records are in the global .nv.info section
+at offsets 0x180, 0x18c and 0x1a4 respectively for register count,
+frame size and minimum stack. These values alone cannot establish spill
+traffic or achieved occupancy.
