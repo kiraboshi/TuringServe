@@ -458,3 +458,26 @@ the compilation database. The database describes build commands. No
 archived record binds the resulting device image inventory to that library
 digest. Treat SM75 as the configured target and leave actual kernel
 execution unverified.
+
+### 19:18 UTC · Stream-K and prefill tile scheduling
+
+A [curated GPU reading list](https://github.com/wafer-ai/gpu-perf-engineering-resources)
+led to [Osama et al., Stream-K](https://arxiv.org/pdf/2301.03598). The
+paper distributes inner-loop work across processors to reduce imbalance
+from partly filled waves of output tiles. Its A100 floating-point GEMM
+measurements cannot predict quantized SM75 performance.
+
+TuringServe already cites the paper in `ggml/src/ggml-cuda/mmq.cuh`.
+At `5245a99` the NVIDIA direct MMQ path enables Stream-K for compiled
+Volta or newer targets. The split wrapper also requires the full column
+range. For eligible launches, divide output tiles by SM count rounded up
+to get waves. At 90% or greater tile occupancy across these waves, the
+grid uses one block per tile. Below that threshold it uses one block per
+SM. A nonzero remainder of tiles divided by grid blocks triggers a
+temporary buffer and a separate reduction. Check actual tile geometry,
+split coverage and reduction dispatch before proposing a threshold change.
+
+The technical-reference and curated searches surfaced distinct checks.
+The first used a coordinator lookup plus local review, the second a
+separate agent. A source already in the code can still fill a gap in
+review notes. This single comparison provides no estimate of search yield.
