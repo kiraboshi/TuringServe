@@ -1,5 +1,7 @@
 # Mode 2 host sleep screen
 
+See the [benchmark review checklist](benchmark-review.md) for offline tests and live evidence requirements.
+
 ## Prior evidence
 
 The private nap archives include 150 versus 0 (a–d), 150 versus 100 (bd/be) and 100 versus 50 µs (bi/bj). The middle comparison already tested the proposed durations in mode 2. Its launcher selected blocking CUDA waits, a 3600 MiB cap, cache statistics and additional experimental switches including DOWN_DMA and CONV4. All four logs recorded 8730 slots. The measured visible hashes matched across arms at each position. Each arm generated 3 × 384 tokens after warmup.
