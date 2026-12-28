@@ -1,4 +1,5 @@
 """Compare ranked queue snapshots. Queue entry does not imply discovery."""
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -43,13 +44,27 @@ def compare(rows, previous, stamp):
                         for s in ("baseline", "continuing", "resurfaced", "entered")})
 
 
+def generation(stamp):
+    value = datetime.fromisoformat(stamp)
+    if value.utcoffset() is None:
+        raise ValueError("snapshot needs a timezone")
+    return value
+
+
 def update(source, target):
     text = source.read_text()
     rows = parse(text)
     stamp = text.splitlines()[2].strip()
     previous = json.loads(target.read_text()) if target.exists() else None
-    if previous and previous["generated_utc"] == stamp:
-        return
+    current = generation(stamp)
+    if previous is not None:
+        prior = generation(previous["generated_utc"])
+        if current < prior:
+            raise ValueError("snapshot generation regressed")
+        if current == prior:
+            if rows != [{k: row[k] for k in FIELDS} for row in previous["all"]]:
+                raise ValueError("conflicting snapshots at same time")
+            return
     report = compare(rows, previous, stamp)
     with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
         temp = Path(stream.name)
