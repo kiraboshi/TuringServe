@@ -116,3 +116,17 @@ Of 48 archived launch logs, 47 report 120 tensors and 12,656 MiB under a
 12,900 MiB budget. One lacks a summary. None contains the new startup
 records. The legacy summaries report whole MiB and cannot verify exact
 byte counts or individual tensor identities.
+
+### What the first-content range measures
+
+Across 12 measured requests the client first-content range was 594.808 to
+680.766 ms. Both extremes came from mode 2, with different prompts (B2
+position 1, 56 tokens and B1 position 3, 59 tokens). The 85.958 ms gap
+splits arithmetically into 81.799 ms of reported server prompt time and
+4.159 ms of residual. Across all 12 requests the residual, defined as
+client first-content time minus server prompt time, varied by 4.596 ms.
+
+These endpoints cannot estimate the effect of switching modes. The first
+server result may have no content, and client receipt can overlap later
+generation. The archive lacks a timestamp linking the first nonempty text
+to its sampled token and subsequent delivery. Leave the residual unattributed.
