@@ -42,7 +42,7 @@ It does not wake a model. Install from this directory after configuring the
 database. The local socket role must be able to switch to signal_ro.
 
 ```sh
-install -Dm644 refresh-review.sh upstream.py -t ~/.local/share/signal-review/ops
+install -Dm644 refresh-review.sh upstream.py social_review_diff.py -t ~/.local/share/signal-review/ops
 install -Dm644 freshness.sql -t ~/.local/share/signal-review/ops
 install -Dm644 ../queries/inference-leads.sql -t ~/.local/share/signal-review/queries
 install -Dm644 signal-review.service signal-review.timer -t ~/.config/systemd/user
@@ -85,3 +85,16 @@ current index. Neither establishes novelty. For example, PR 34719 appeared
 for the first time in this feed at 11:50 UTC on 28 December 2026, but the
 earlier research loop had already evaluated the dense MMQ proposal on
 27 December. Keep it off the Qwen4 MMVQ test queue absent new evidence.
+
+### Tracking queue changes
+
+Each refresh reads the same ranked table in latest.txt with Python 3.10+
+and atomically replaces social-queue.json in the private report directory.
+The first snapshot is a baseline. Later snapshots distinguish continuing
+links, resurfaced links and entries absent from recent history. Only the
+current queue retains URLs. History holds at most 400 distinct URL hashes.
+A link may enter because rankings changed or history was evicted. Check
+prior research before treating it as a discovery. Compare generated_utc
+with latest.txt to detect a failed refresh. Replaying the same snapshot
+preserves its change flags. Run the offline checks from this directory
+with `python3 -B -m unittest test_social_review_diff`.

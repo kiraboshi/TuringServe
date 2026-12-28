@@ -6,7 +6,7 @@ out="${XDG_STATE_HOME:-$HOME/.local/state}/signal-review"
 mkdir -p "$out"
 tmp=$(mktemp "$out/.review.XXXXXXXX")
 trap 'rm -f "$tmp"' EXIT
-export PGCONNECT_TIMEOUT=5
+export PGCONNECT_TIMEOUT=5 LC_MESSAGES=C
 "$HOME/.local/pg17/bin/psql" -X -w -q -P pager=off -v ON_ERROR_STOP=1 \
   -h "$HOME/.local/pg17/run" -p 55433 -d signal_crawler >"$tmp" <<'SQL'
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
@@ -20,3 +20,4 @@ SELECT now() AS generated_utc;
 COMMIT;
 SQL
 mv -f "$tmp" "$out/latest.txt"
+python3 -B social_review_diff.py "$out/latest.txt"
