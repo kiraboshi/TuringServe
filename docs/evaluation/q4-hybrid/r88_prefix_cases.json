@@ -1,0 +1,302 @@
+{
+  "version": 1,
+  "status": "design-only, revised against R94 5b2965f",
+  "mechanism": "R85 shared-prefix opener",
+  "branch": "perf/codex-shared-prefix",
+  "commits": ["0207c60", "1e963a1", "5b2965f"],
+  "constants": {
+    "framing_tokens": 13,
+    "checkpoint_min_step": 256,
+    "n_ctx_checkpoints": 2,
+    "n_batch": 128,
+    "n_ubatch": 128,
+    "tail": 128
+  },
+  "opener_targets": {
+    "570": 442,
+    "922": 794,
+    "398": 270,
+    "397": -1
+  },
+  "cases": [
+    {
+      "id": "C1_repeat_exact",
+      "kind": "repeat",
+      "opener_len": 570,
+      "lcp": 570,
+      "expected_restore": {"hint_on": 442, "hint_off": 13},
+      "note": "immediate exact repeat disables exact-tail; hint-off restores 13"
+    },
+    {
+      "id": "C2_changed_last",
+      "kind": "changed",
+      "opener_len": 570,
+      "lcp": 569,
+      "expected_restore": {"hint_on": 442, "hint_off": 13}
+    },
+    {
+      "id": "C3_changed_at_target",
+      "kind": "changed",
+      "opener_len": 570,
+      "lcp": 442,
+      "expected_restore": {"hint_on": 442, "hint_off": 13}
+    },
+    {
+      "id": "C4_changed_before_target",
+      "kind": "changed",
+      "opener_len": 570,
+      "lcp": 441,
+      "expected_restore": {"hint_on": 13, "hint_off": 13}
+    },
+    {
+      "id": "C5_changed_inside",
+      "kind": "changed",
+      "opener_len": 570,
+      "lcp": 432,
+      "expected_restore": {"hint_on": 13, "hint_off": 13}
+    },
+    {
+      "id": "C6_changed_framing",
+      "kind": "changed",
+      "opener_len": 570,
+      "lcp": 12,
+      "expected_restore": {"hint_on": 0, "hint_off": 0}
+    },
+    {
+      "id": "C7_immediate_append",
+      "kind": "appended",
+      "opener_len": 570,
+      "lcp": 570,
+      "expected_restore": {"hint_on": 442, "hint_off": 570}
+    },
+    {
+      "id": "C8_unrelated_framing",
+      "kind": "unrelated",
+      "opener_len": 570,
+      "lcp": 13,
+      "expected_restore": {"hint_on": 13, "hint_off": 13}
+    },
+    {
+      "id": "C9_unrelated_no_framing",
+      "kind": "unrelated",
+      "opener_len": 570,
+      "lcp": 0,
+      "expected_restore": {"hint_on": 0, "hint_off": 0}
+    },
+    {
+      "id": "C10_short_397",
+      "kind": "threshold",
+      "opener_len": 397,
+      "lcp": 397,
+      "target": -1,
+      "expected_restore": {"hint_on": 13, "hint_off": 13},
+      "note": "immediate repeat; opener inactive at 397"
+    },
+    {
+      "id": "C11_short_398",
+      "kind": "threshold",
+      "opener_len": 398,
+      "lcp": 398,
+      "target": 270,
+      "expected_restore": {"hint_on": 270, "hint_off": 13},
+      "note": "immediate repeat; opener active at 398"
+    },
+    {
+      "id": "C12_media",
+      "kind": "inactive",
+      "opener_len": 570,
+      "target": -1,
+      "expected_restore": null,
+      "restore_asserted": false,
+      "note": "R94 asserts opener_boundary=-1 only; no restore-length prediction"
+    },
+    {
+      "id": "C13_pre_think",
+      "kind": "inactive",
+      "opener_len": 570,
+      "target": -1,
+      "expected_restore": null,
+      "restore_asserted": false,
+      "note": "R94 asserts opener_boundary=-1 only; no restore-length prediction"
+    },
+    {
+      "id": "C14_swa",
+      "kind": "inactive",
+      "opener_len": 570,
+      "target": -1,
+      "expected_restore": null,
+      "restore_asserted": false,
+      "note": "R94 asserts opener_boundary=-1 only; no restore-length prediction"
+    },
+    {
+      "id": "C15_default_off",
+      "kind": "inactive",
+      "opener_len": 570,
+      "target": -1,
+      "expected_restore": null,
+      "restore_asserted": false,
+      "note": "R94 asserts opener_boundary=-1 only; no restore-length prediction"
+    },
+    {
+      "id": "C16_one_checkpoint",
+      "kind": "inactive",
+      "opener_len": 570,
+      "target": -1,
+      "expected_restore": null,
+      "restore_asserted": false,
+      "note": "R94 asserts opener_boundary=-1 only; no restore-length prediction"
+    },
+    {
+      "id": "C17_preexisting_target",
+      "kind": "predicate",
+      "opener_len": 570,
+      "target": 442,
+      "expected_prompt_end_save": true,
+      "note": "preexisting target checkpoint, request did not set opener_saved"
+    },
+    {
+      "id": "C18_cross_slot",
+      "kind": "isolation",
+      "opener_len": 570,
+      "lcp": 0,
+      "expected_restore": {"hint_on": 0, "hint_off": 0}
+    },
+    {
+      "id": "C19_slot_reuse_unrelated",
+      "kind": "unrelated",
+      "opener_len": 570,
+      "lcp": 13,
+      "expected_restore": {"hint_on": 13, "hint_off": 13}
+    },
+    {
+      "id": "C1_repeat_exact_922",
+      "kind": "repeat",
+      "opener_len": 922,
+      "lcp": 922,
+      "expected_restore": {"hint_on": 794, "hint_off": 13},
+      "note": "immediate exact repeat disables exact-tail; hint-off restores 13"
+    },
+    {
+      "id": "C2_changed_last_922",
+      "kind": "changed",
+      "opener_len": 922,
+      "lcp": 921,
+      "expected_restore": {"hint_on": 794, "hint_off": 13}
+    },
+    {
+      "id": "C3_changed_at_target_922",
+      "kind": "changed",
+      "opener_len": 922,
+      "lcp": 794,
+      "expected_restore": {"hint_on": 794, "hint_off": 13}
+    },
+    {
+      "id": "C4_changed_before_target_922",
+      "kind": "changed",
+      "opener_len": 922,
+      "lcp": 793,
+      "expected_restore": {"hint_on": 13, "hint_off": 13}
+    },
+    {
+      "id": "C5_changed_inside_922",
+      "kind": "changed",
+      "opener_len": 922,
+      "lcp": 784,
+      "expected_restore": {"hint_on": 13, "hint_off": 13}
+    },
+    {
+      "id": "C6_changed_framing_922",
+      "kind": "changed",
+      "opener_len": 922,
+      "lcp": 12,
+      "expected_restore": {"hint_on": 0, "hint_off": 0}
+    },
+    {
+      "id": "C7_immediate_append_922",
+      "kind": "appended",
+      "opener_len": 922,
+      "lcp": 922,
+      "expected_restore": {"hint_on": 794, "hint_off": 922}
+    },
+    {
+      "id": "C8_unrelated_framing_922",
+      "kind": "unrelated",
+      "opener_len": 922,
+      "lcp": 13,
+      "expected_restore": {"hint_on": 13, "hint_off": 13}
+    },
+    {
+      "id": "C9_unrelated_no_framing_922",
+      "kind": "unrelated",
+      "opener_len": 922,
+      "lcp": 0,
+      "expected_restore": {"hint_on": 0, "hint_off": 0}
+    },
+    {
+      "id": "C19_slot_reuse_unrelated_922",
+      "kind": "unrelated",
+      "opener_len": 922,
+      "lcp": 13,
+      "expected_restore": {"hint_on": 13, "hint_off": 13}
+    }
+  ],
+  "multi_turn": [
+    {
+      "id": "M1_changed_then_repeat",
+      "steps": ["opener", "changed_last", "repeat_changed"],
+      "expected_restore": {
+        "hint_on": [442, 442],
+        "hint_off": [13, 13]
+      }
+    },
+    {
+      "id": "M2_append_after_changed_repeat",
+      "steps": ["opener", "changed_last", "repeat_changed", "append"],
+      "expected_restore": {
+        "hint_on": [442, 442, 570],
+        "hint_off": [13, 13, 570]
+      }
+    },
+    {
+      "id": "M3_immediate_append",
+      "steps": ["opener", "append"],
+      "expected_restore": {
+        "hint_on": [442],
+        "hint_off": [570]
+      }
+    },
+    {
+      "id": "M4_unrelated_same_slot",
+      "steps": ["opener", "unrelated_framing"],
+      "expected_restore": {
+        "hint_on": [13],
+        "hint_off": [13]
+      }
+    }
+  ],
+  "parity_checks": [
+    "restore <= lcp",
+    "no cross-slot restore",
+    "no stale table token after unrelated request",
+    "opener_saved true only for request that saved opener",
+    "preexisting target does not suppress prompt-end unless opener_saved",
+    "opener_boundary inactive for media, SWA, pre-think, default-off, one checkpoint",
+    "inactive cases assert opener_boundary=-1 only; no restore length claim",
+    "opener_boundary 397 inactive, 398 active",
+    "same sequence yields same lcp/restore under reversed hint order",
+    "visible-text hash matches frozen reference",
+    "prompt sha matches",
+    "prompt_n/cache_n/predicted_n match; selected checkpoint/restore separate from cache_n",
+    "finish/done/stream/exit/identity match",
+    "answer matches hint-off arm",
+    "pressure memory<1% and io<2% on preflight, warmup, measured rows",
+    "guards_ok only on independently attested copies"
+  ],
+  "non_claims": [
+    "no execution or timing result",
+    "no live cache_n or output parity result",
+    "no live KV or output parity result",
+    "no general default change",
+    "no sustained-throughput claim"
+  ]
+}
