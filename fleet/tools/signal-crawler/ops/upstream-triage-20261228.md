@@ -331,3 +331,29 @@ context capacity does not determine the current query length. Neither
 query condition applies to these runs. Revisit for larger microbatches
 or concurrent sequences. This assessment covers local dispatch only.
 The upstream patch and runtime behavior were not tested.
+
+### 18:39 UTC · expert formats and CUDA graph replay
+
+Skip [#35548](https://github.com/ggml-org/llama.cpp/pull/35548) for the
+installed UD-Q2_K_XL pair. The proposal targets F8_E4M3. Reading both GGUF
+headers yielded the following expert tensors, all from shard 1.
+
+| Projection | Shape | Stored types and counts |
+|---|---|---|
+| Gate | 2048 × 512 × 256 | 40 IQ3_XXS, 1 Q4_K |
+| Up | 2048 × 512 × 256 | 40 IQ3_XXS, 1 Q4_K |
+| Down | 512 × 2048 × 256 | 24 IQ3_S, 16 IQ4_XS, 1 Q4_K |
+
+For fusion diagnostics such as [#36126](https://github.com/ggml-org/llama.cpp/pull/36126),
+keep local pairing separate from generic fusion. The
+[mode 2 pair check](https://github.com/kiraboshi/TuringServe/blob/754046f47b7df3a8559394ec685609f8ca84e745/ggml/src/ggml-cuda/moe_cache.cuh#L413-L439)
+requires both weights in host buffers. The
+[graph eligibility check](https://github.com/kiraboshi/TuringServe/blob/754046f47b7df3a8559394ec685609f8ca84e745/ggml/src/ggml-cuda/ggml-cuda.cu#L3364-L3379)
+excludes that subgraph from capture. The paired path also
+[precedes generic fusion](https://github.com/kiraboshi/TuringServe/blob/754046f47b7df3a8559394ec685609f8ca84e745/ggml/src/ggml-cuda/ggml-cuda.cu#L4510-L4518).
+
+In the archived diagnostic logs, mode 2 recorded 40 pairs on 398 rows
+and one pair on two rows. Mode 1 recorded zero pairs across all 400 rows.
+Both recorded 120 inline projections on 398 rows and three on two rows.
+These are host dispatch counts. They establish neither device completion
+nor a speedup. Other subgraphs need separate capture and replay evidence.
