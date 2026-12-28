@@ -4,6 +4,7 @@
 #include "mmvq-q4.cuh"
 #include "../ggml-q4-resident.h"
 #include "../ggml-q4-pools.h"
+#include "../ggml-q4-index.h"
 #include "../ggml-q4-overlap.h"
 #include "../ggml-moe-cache-config.h"
 
@@ -68,23 +69,6 @@ static bool q4_is_pinned(const void * ptr, size_t bytes) {
     auto it = q4_pins.find(ptr);
     return it != q4_pins.end() && it->second >= bytes;
 }
-
-struct turing_expert_key {
-    const void * base;
-    int32_t      expert;
-
-    bool operator==(const turing_expert_key & o) const {
-        return base == o.base && expert == o.expert;
-    }
-};
-
-struct turing_expert_key_hash {
-    size_t operator()(const turing_expert_key & k) const noexcept {
-        const size_t h1 = std::hash<const void *>{}(k.base);
-        const size_t h2 = std::hash<int32_t>{}(k.expert);
-        return h1 ^ (h2 * 0x9e3779b97f4a7c15ULL + (h1 << 6) + (h1 >> 2));
-    }
-};
 
 static inline int64_t turing_moe_cache_requested_mb() {
     return turing_moe_cache_config_cached().requested_mb;
@@ -386,7 +370,7 @@ public:
         CUDA_CHECK(cudaStreamSynchronize(stream));
         auto resident = [&](int e) {
             for (const auto base : matrices) {
-                if (!key_to_slot_.count({base, e})) {
+                if (key_to_slot_.lookup(key_to_slot_.bind(base), {base, e}) < 0) {
                     return false;
                 }
             }
@@ -614,18 +598,19 @@ private:
             const bool group = slabs_ && ne_ids <= 8;
             void * destinations[8];
             const void * sources[8];
+            auto * page = key_to_slot_.bind(src0->data);
             // Pass 1: touch all existing cache hits first so none of them can be evicted by misses in this same op
             for (int64_t k = 0; k < ne_ids; ++k) {
                 const int32_t e = ids_host[k];
-                auto it = key_to_slot_.find(turing_expert_key{ src0->data, e });
-                if (it != key_to_slot_.end()) {
-                    auto & slot = slots_[it->second];
+                const int32_t found = key_to_slot_.lookup(page, {src0->data, e});
+                if (found >= 0) {
+                    auto & slot = slots_[found];
                     if (slot.heat < 7) {
                         ++slot.heat;
                     }
-                    move_to_head(pool, it->second);
+                    move_to_head(pool, found);
                     if (hist) { hist->touch(e, window_); }
-                    remapped_host[k] = it->second - pool.first;
+                    remapped_host[k] = found - pool.first;
                     ++local_hits;
                 } else {
                     remapped_host[k] = -1;
@@ -642,7 +627,7 @@ private:
                 bool hit = false;
                 const bool cold = hist && !hist->touch(e, window_) && slots_[pool.tail].used;
                 const int32_t slot = cold ? pool.count - scratch_ + int(k) :
-                    touch_or_insert_locked(pool, src0->data, e, hit) - pool.first;
+                    touch_or_insert_locked(pool, src0->data, e, hit, page) - pool.first;
                 bypass += cold;
                 remapped_host[k] = slot;
                 if (!hit) {
@@ -940,7 +925,8 @@ private:
         }
 
         slots_.resize(n_slots);
-        key_to_slot_.reserve(n_slots * 2);
+        const char * direct = std::getenv("TURINGSERVE_Q4_DIRECT_INDEX");
+        key_to_slot_.init(n_slots * 2, direct && std::strcmp(direct, "1") == 0 && turing_q4_cache_layers() == 40);
         for (const auto & pool : pools_) {
             if (!pool.count) { continue; }
             for (int i = pool.head; i <= pool.tail; ++i) {
@@ -993,11 +979,11 @@ private:
         return ids_pinned_;
     }
 
-    int32_t touch_or_insert_locked(q4_pools::pool & pool, const void * base, int32_t expert, bool & hit) {
+    int32_t touch_or_insert_locked(q4_pools::pool & pool, const void * base, int32_t expert, bool & hit, int32_t * page) {
         const turing_expert_key key{ base, expert };
-        auto it = key_to_slot_.find(key);
-        if (it != key_to_slot_.end()) {
-            const int32_t s = it->second;
+        const int32_t found = key_to_slot_.lookup(page, key);
+        if (found >= 0) {
+            const int32_t s = found;
             move_to_head(pool, s);
             hit = true;
             return s;
@@ -1026,7 +1012,7 @@ private:
         }
         slots_[s].key  = key;
         slots_[s].used = true;
-        key_to_slot_.emplace(key, s);
+        key_to_slot_.insert(page, key, s);
         move_to_head(pool, s);
         hit = false;
         return s;
@@ -1069,7 +1055,7 @@ private:
     int    device_        = 0;
     void * cache_dev_     = nullptr;
     std::vector<slot_node> slots_;
-    std::unordered_map<turing_expert_key, int32_t, turing_expert_key_hash> key_to_slot_;
+    q4_slot_index key_to_slot_;
 
     void * staging_dev_   = nullptr;
     size_t staging_bytes_ = 0;
