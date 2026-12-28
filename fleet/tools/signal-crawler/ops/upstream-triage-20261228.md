@@ -134,3 +134,21 @@ from one linked post. Its repository description identifies a fork of
 pre-attention steering and activation capture. Defer for the local decode
 study. Steering changes model activations and would need its own quality
 evaluation. The queue entry establishes discovery in this feed only.
+
+## 14:20 UTC feed · recurrent kernels
+
+**Investigate vectorized Gated DeltaNet memory access offline.** Fireworks
+reviewed [#35124](https://github.com/ggml-org/llama.cpp/pull/35124) at
+f44825c. Its vector loads depend on a different kernel interface and data
+layout. The [local CUDA kernel](https://github.com/kiraboshi/TuringServe/blob/a199fb6/ggml/src/ggml-cuda/gated_delta_net.cu)
+uses per-lane state fragments and has a separate tree-verification path.
+Before porting anything, establish the actual decode shapes, alignment
+and lane strides. Check the output and next recurrent state against the
+scalar implementation, including fallback for unsupported layouts. The
+upstream microbenchmarks do not establish an SM75 server gain.
+
+**Skip the Inkling-2 prefill change.** [#33595](https://github.com/ggml-org/llama.cpp/pull/33595)
+at 7dc83b7 targets a different convolution implementation.
+[Qwen4 here](https://github.com/kiraboshi/TuringServe/blob/a199fb6/src/models/qwen4exp.cpp#L2487-L2507)
+uses SSM convolution. For future in-place optimizations, verify that every
+reader consumes the previous state before any overlapping write.
