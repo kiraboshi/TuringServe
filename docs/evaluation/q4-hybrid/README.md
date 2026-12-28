@@ -231,3 +231,22 @@ The client constructs each request from the ordered role/content messages and re
 The runner uses the two-checkpoint server and records each completed response before checking correctness. It exits on the first mismatch. The recorded launch used an external warmup and pressure monitor. To reproduce the warmup and pressure gate in the client use the following command on a private Linux server.
 
     python3 scripts/q4/coding_screen.py --port 1248 --warm-psi coding-attempt.jsonl
+
+### Repeated cold decode
+
+To check whether decode slows across requests, hold prompt content constant. Run the stock profile with verbosity 4, one slot, one checkpoint, speculation off and automatic expert capacity. The recorded launch had 11,100 slots. Use the five-second pressure gate before warmup. With an external hardware monitor active, run the following on Linux.
+
+    python3 scripts/q4/repeat_decode.py --port 1248 repeat.jsonl
+
+Position 0 is a separate 16-token warmup. Positions 1–4 use the same 56-token lighthouse prompt back to back, temperature zero, seed 42, no prompt reuse and 384 generated tokens per request. The client checks the fixed visible-text reference from cold_screen.py, explicit zero cached tokens, length finish and stream terminator. A cold prompt does not flush the expert cache.
+
+[First sequence](decode1.jsonl). The evidence joins per-request Linux PSI counter deltas with server task IDs, progress entries (decoded count and reported tokens/s) and hardware samples whose timestamps fell within each request. The elapsed times use a monotonic clock. The sample join uses wall time. Clock ranges describe samples and may miss brief excursions.
+
+| Position | ms/token | Decode tok/s | Memory / I/O some (%) | Sampled SM MHz | Pressure gate |
+|---|---:|---:|---:|---:|---|
+| 1 | 23.805 | 42.01 | 0.166 / 0.355 | 1710–1830 | Pass |
+| 2 | 22.986 | 43.50 | 8.382 / 8.437 | 1680–1815 | Exclude |
+| 3 | 23.113 | 43.27 | 0.102 / 0.450 | 1665–1815 | Pass |
+| 4 | 23.686 | 42.22 | 1.405 / 0.865 | 1650–1785 | Exclude |
+
+The warmup had 2.011% memory stalls and is excluded independently of its short length. All four measured hashes matched. CPU throttle counts were stable and there was no GPU thermal slowdown flag. No monotonic slowdown was established. Two qualified positions are insufficient to establish a trend.
