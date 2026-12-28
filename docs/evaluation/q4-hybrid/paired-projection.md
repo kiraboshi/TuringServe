@@ -21,6 +21,18 @@ Under a single mutex, the cache must exist on the selected device, pool 0 must h
 
 The first call fills slots 0–7 and defers output. The second fills 8–15 and supplies the second output pointer. The [projection kernel](../../../ggml/src/ggml-cuda/mmvq.cu#L800) quantizes the shared input once. Its [channel selection](../../../ggml/src/ggml-cuda/mmvq.cu#L528) maps channels 8–15 to rows of the second output and uses activation channel zero for IQ3_XXS. Both outputs remain materialized.
 
+## Gate residency through paired launch
+
+**The gate slots survive up preparation under the pair guards.** The [pair lock](../../../ggml/src/ggml-cuda/moe_cache.cuh#L442) spans both calls through launch submission. Admission and scratch are off. Both projections use pool 0 with distinct weight bases. The guard requires 32 slots. The [split allocator](../../../ggml/src/ggml-q4-pools.h#L19) requires at least 64 slots in each pool at a 10:3:2 ratio, so the smallest accepted split has 32 groups and 320 gate/up slots.
+
+[Pass one](../../../ggml/src/ggml-cuda/moe_cache.cuh#L617) promotes all hits before any insertions. Pass two rechecks each pending miss by (weight base, expert ID), so repeated cold IDs reuse the first insertion. Each touched key moves to the head. Before any new insertion at most 15 distinct pair keys have been touched and they occupy the most recent positions. The [victim scan](../../../ggml/src/ggml-cuda/moe_cache.cuh#L996) selects the unused tail or ages at most the oldest 16 entries. At capacity 32 these regions are disjoint for every heat pattern. Inductively every recorded slot still holds its key after both passes of both projections.
+
+The [gate ID read](../../../ggml/src/ggml-cuda/moe_cache.cuh#L518) forces a fresh copy and synchronizes the current stream. Up reuses those IDs on the same stream. Pair eligibility disables transfer overlap, so [pinned transfers and staged copies](../../../ggml/src/ggml-cuda/moe_cache.cuh#L700) enqueue on the compute stream. The [staging ring](../../../ggml/src/ggml-cuda/moe_cache.cuh#L160) waits for the prior slab event before host reuse. Gate defers computation. Up submits quantization and projection after both sets of copies. Subsequent writes on that stream follow the kernel.
+
+This reasoning assumes stable source storage, valid cache metadata and one ordered stream or equivalent external synchronization. The host lock ends after submission. It cannot by itself prevent another stream from overwriting slots during execution. The [graph dispatch guard](../../../ggml/src/ggml-cuda/ggml-cuda.cu#L4510) excludes concurrent-event launches here, but independent contexts sharing the global cache need separate verification.
+
+Run `python3 scripts/q4/test_pair_residency.py -v`. The [offline model](../../../scripts/q4/test_pair_residency.py) checks physical slot identities and load multiplicity at 32 and 320 slots for empty, full-miss, mixed and all-hit pools with unique and repeated IDs. At 30 slots outside eligibility, 15 hits and one miss can evict the oldest gate when the other candidates are hot. The model does not execute CUDA or test concurrency.
+
 ## Paired versus individual IQ3_XXS projections
 
 Compare two eligible single by-value calls with one pair, assuming identical resident weights, stable input and valid routing. The [host code](../../../ggml/src/ggml-cuda/moe_cache.cuh#L746) supplies pool-relative slots, distinct from logical expert IDs. Pool 0 has exactly one contiguous expert per slot here, so [channel conversion](../../../ggml/src/ggml-cuda/moe_cache.cuh#L496) is the identity. Each 2048-wide row has eight 256-value IQ3_XXS blocks. Each slot occupies 4096 blocks.
