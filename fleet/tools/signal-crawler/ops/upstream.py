@@ -4,6 +4,8 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import time
+from urllib.error import HTTPError
 from datetime import datetime, timezone
 from urllib.request import Request, urlopen
 
@@ -53,8 +55,26 @@ def main():
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = state/"upstream.json"
     old = json.loads(path.read_text()) if path.exists() else {}
-    with urlopen(Request(URL, headers={"User-Agent":"TuringServe-research"}), timeout=15) as response:
-        rows = json.loads(response.read(4_000_000))
+    pause = state/"upstream-retry-at"
+    now = time.time()
+    retry = float(pause.read_text()) if pause.exists() else 0
+    if retry <= now:
+        try:
+            with urlopen(Request(URL, headers={"User-Agent":"TuringServe-research"}), timeout=15) as response:
+                rows = json.loads(response.read(4_000_000))
+        except HTTPError as error:
+            if error.code not in (403, 429) or error.headers.get("X-RateLimit-Remaining") != "0":
+                raise
+            retry = int(error.headers.get("X-RateLimit-Reset", "0")) + 1
+            if retry <= time.time():
+                raise
+            with tempfile.NamedTemporaryFile(mode="w", dir=state, delete=False) as tmp:
+                tmp.write(str(retry))
+            os.replace(tmp.name, pause)
+    if retry > now:
+        print("GitHub quota exhausted. Next eligible check", datetime.fromtimestamp(retry, timezone.utc),
+              "Last upstream snapshot", old.get("checked_utc", "unavailable"))
+        return
     legacy_path = Path.home()/"Documents/deepseek-harness/default-workspace/fleet/research/state.json"
     legacy = None
     if legacy_path.exists():
@@ -67,6 +87,7 @@ def main():
     with tempfile.NamedTemporaryFile(mode="w", dir=state, delete=False) as tmp:
         json.dump(report, tmp, indent=2)
     os.replace(tmp.name, path)
+    pause.unlink(missing_ok=True)
     print(report["scanned"], "PRs scanned,", len(report["candidates"]), "topic matches")
 
 

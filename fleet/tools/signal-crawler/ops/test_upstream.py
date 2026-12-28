@@ -30,3 +30,38 @@ class Discovery(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Quota(unittest.TestCase):
+    def test_pause_preserves_snapshot_and_resumes(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from urllib.error import HTTPError
+        import upstream
+
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {"XDG_STATE_HOME": root}), \
+                patch("upstream.urlopen") as fetch, patch("upstream.time.time", return_value=100) as clock, \
+                patch("upstream.Path.home", return_value=Path(root)):
+            state = Path(root)/"signal-review"
+            state.mkdir()
+            snapshot = state/"upstream.json"
+            snapshot.write_text('{"checked_utc":"old"}')
+            fetch.side_effect = HTTPError("url", 403, "denied", {}, None)
+            with self.assertRaises(HTTPError):
+                upstream.main()
+            fetch.side_effect = HTTPError("url", 403, "quota",
+                                          {"X-RateLimit-Remaining":"0", "X-RateLimit-Reset":"200"}, None)
+            upstream.main()
+            upstream.main()
+            self.assertEqual(fetch.call_count, 2)
+            self.assertEqual(snapshot.read_text(), '{"checked_utc":"old"}')
+            clock.return_value = 201
+            fetch.side_effect = None
+            fetch.return_value.__enter__.return_value.read.return_value = (
+                b'[{"number":1,"state":"open","title":"CUDA","updated_at":"2026-12-28T18:00:00Z"}]')
+            upstream.main()
+            self.assertEqual(fetch.call_count, 3)
+            self.assertFalse((state/"upstream-retry-at").exists())
+            self.assertIn("first_seen", snapshot.read_text())

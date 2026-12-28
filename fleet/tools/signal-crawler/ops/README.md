@@ -98,3 +98,10 @@ prior research before treating it as a discovery. Compare generated_utc
 with latest.txt to detect a failed refresh. Replaying the same snapshot
 preserves its change flags. Run the offline checks from this directory
 with `python3 -B -m unittest test_social_review_diff`.
+
+When GitHub returns 403 or 429 with zero remaining quota and a future reset,
+the upstream reader saves the next eligible Unix time in `upstream-retry-at`.
+Scheduled runs continue refreshing social results and skip upstream requests
+until the reset passes. Check `upstream.json`'s `checked_utc` for the last
+successful upstream snapshot. A successful service exit during backoff
+does not imply new GitHub data. Other HTTP failures still surface as errors.
