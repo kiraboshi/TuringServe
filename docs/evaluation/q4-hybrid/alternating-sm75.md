@@ -1,0 +1,37 @@
+# Alternating table lookups on the isolated SM75 build
+
+**Proposal only. No launch.** Does opening item 17 with cache reuse disabled preserve a useful active-slot checkpoint through 34 → 17 → 34, and reduce first-visible latency on both returns? The [installed experiment](README.md) remains closed at zero generations after its 404. Keep all new records separate. The [renderer smoke](route-sm75.md) passed independent review of all six fixture pairs. It provides input pins only.
+
+## Fixed budget and order
+
+Use one exclusive session, six fresh processes, one slot chosen automatically and no explicit slot ID. Run serially in this order with no retries, substitutions or selective reruns.
+
+| Process | Requests in order | Reuse |
+| --- | --- | --- |
+| Cold 17 | 17 | off |
+| Cold 34 | 34 | off |
+| Off 1 | warmup, reset, 17, 34, 17, 34 | off, off, off, on, on, on |
+| On 1 | same | off, off, on, on, on, on |
+| On 2 | same | off, off, on, on, on, on |
+| Off 2 | same | off, off, off, on, on, on |
+
+Compare Off 1 with On 1 and Off 2 with On 2. Warmup and reset both use the unrelated minutes question. Warmup is an explicit client request, with automatic server warmup disabled. Each generation gets exactly one preceding template and one tokenizer check outside the timer. Maximum 26 generations and 52 input checks, 78 authenticated POSTs total. Stop the series at the first failed gate.
+
+## Process and input controls
+
+* Repeat the [private smoke controls](route-sm75.md) for every process. Verify the reviewed executable, seven private libraries and both shards by hash. Use absolute paths, a fresh empty owner-only working directory, a clean allowlisted environment, controlled loader resolution and a separate ephemeral key. Check actual library and shard mappings by path, device and inode, listener ownership on 127.0.0.1 port 1248, authentication enabled and lab, UI and automatic warmup disabled. Use logs and sockets for readiness. No proxy, redirects, public endpoint or lab calls.
+* Keep the smoke profile fixed with PROJECT=0, CPU expert offload, Jinja, reasoning off, 2048 context, batch and microbatch 128, two checkpoints, RAM cache zero, idle caching disabled, no snapshots or speculation. Record effective flags and allocation. Require equal expert slots, pool configuration, allocation size and pinned memory across processes. Reject unexpected tasks or truncation.
+* Use the [default matrix payloads](../../../scripts/q4/renderer_parity.py) with one user message, temperature zero, seed 42, streaming and a 16-token cap. Send identical serialized bodies to /apply-template and /v1/chat/completions. Between them, send the returned string to /tokenize with add_special and parse_special true. Require HTTP 200, exact UTF-8 and ordered int32 little-endian SHA-256 pins and lengths 33/570/570. Record user-text hashes separately. The existing unauthenticated client cannot be used unchanged.
+* Independently verify 1000 + 37 × item gives 1629 and 2258. Require fresh uncached references with zero cached tokens, 570 evaluated and five predicted, exact digits, visible hash, finish stop and complete stream terminator. Bind every table response to its own cold reference including counts and hashes. Require reset and warmup to return 120 with 33 evaluated, zero cached and four predicted. Reject wrong answers, incomplete streams, missing timing, invalid counts or hash drift. Cached plus evaluated must equal the pinned length.
+
+## Attribution and decision
+
+Retain ordered launch and release records keyed by process, slot and task. Match every comparison, creation, restore, capacity eviction, invalidation and clear to that timeline. Give each creation a distinct identity using its task and event ordinal plus position range and token count. Start each process empty. Remove entries when erased and invalidate lineage on any unaccounted reset. Verify the warmup snapshot is gone before attributing opener state. Require exactly one live matching creation for each restore, with logged n_past matching cache_n and evaluated tokens reconciling to the full input. A new creation at the same position starts a new lineage. Missing or ambiguous events preclude a survival claim.
+
+Measure monotonic time from chat dispatch to first nonempty visible content and to stream completion. Report the opener, first switch, both returns and sum of the four table request durations separately. Exclude rendering, warmup, reset and process startup from that sum. For each of the four paired return comparisons require the off arm to restore the original opener's 442-token checkpoint (position 441), evaluate 128 tokens and beat its paired on arm on both replay count and first-visible time. Record actual on-arm restores without assuming 13. Report each difference individually. Mixed directions, pressure exclusions or uncertain lineage leave the benefit inconclusive. This tests a shared table prefix, with no claim about unrelated branches, installed-server behavior or production defaults.
+
+## Guards and release
+
+Hold the GPU lock throughout. Require AC, no other compute process, free GPU memory above 7000 MiB, CPU below 79 °C and GPU below 65 °C at startup. Monitor continuously and stop at CPU ≥94 °C, GPU ≥83 °C, throttle counter increase, thermal slowdown, AC loss, another compute process or 260 seconds per process. Require a clean five-second pressure window before each start and after readiness, and again after the explicit warmup settles for eight seconds. Use unrounded Linux PSI some deltas over every generation including references and controls. Require memory below 1% and I/O below 2% in every window. Save raw counter differences and elapsed times. No rounding into eligibility.
+
+Always stop the owned process, verify clean exit, listener and compute PID release and remove its key before any next start. Release the lock on every series exit. Keep private logs local. Publish only reviewed aggregate outcomes and guard evidence.
