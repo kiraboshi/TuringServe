@@ -157,3 +157,23 @@ All 12 visible answers matched exactly. Both early edits caused full replay. Bot
 The evidence adds launch IDs, checkpoint events and the server's logged comparison threshold to the client rows. For plain contiguous text without sliding-window attention or other prefix adjustments, server-context.cpp computes the threshold as the common prefix length minus one, clamped at zero. The inferred rendered offsets are 91, 531, 883 and 91. These are inferred from that code path. The server did not expose rendered token sequences directly. The live guard initially included all template overhead in its upper bound. The published client and offline recheck use the stricter raw offset, assuming the template preserves internal token alignment. All four cases passed that recheck.
 
 Two 48-row uncached truth requests and the 80-row late-edit reuse request exceeded a pressure band. This is a correctness screen with no speed claim.
+
+### Editing at the checkpoint boundary
+
+The [boundary sweep](boundary1.jsonl) changes item 37 from 2369 to 8369 in a 48-row table. One additional space on each of zero, one or two later rows shifts the snapshot without moving the edit. For each padding level, the client gets uncached edited truth, loads the original uncached and requests the edit with reuse. All nine answers matched. The edited requests returned 8369 in every case.
+
+| Added spaces | Snapshot length C | Inferred first changed index | Cached / processed | Decision |
+|---:|---:|---|---:|---|
+| 2 | 444 | C−1 | 0 / 572 | Full replay |
+| 1 | 443 | C | 443 / 128 | Restored through the last unchanged token |
+| 0 | 442 | C+1 | 442 / 128 | Restored the snapshot |
+
+Indices start at zero. A snapshot of length C contains indices 0 through C−1. The stored user token arrays show one change at raw index 427. They exclude the chat template. The server compared every snapshot against threshold 442. Under the plain-text assumptions above, this implies a common prefix of 443 tokens. The rendered index is inferred. Raw index 427 alone cannot classify either nonzero restore as safe or stale. The independent answer and uncached truth checks do not rely on that inference.
+
+For a changed tail, the non-SWA allow_exact_tail path in server-context.cpp permits equality when the snapshot ends before the next position. An unchanged full-prompt repeat has different logits requirements. This single-slot example does not establish behavior on other templates or state types. All nine requests were within the pressure bands.
+
+Use the two-checkpoint server and the same single warmup as the earlier edit run. For the log join, record exactly the warmup and nine measured launches. The exported file includes task IDs, checkpoint comparisons and replay decisions. Without a log, the scorer reads the already enriched file.
+
+    python3 scripts/q4/boundary_screen.py --port 1248 raw.jsonl
+    python3 scripts/q4/score_boundary.py raw.jsonl --log "$BOUNDARY_LOG" --export joined.jsonl
+    python3 scripts/q4/score_boundary.py docs/evaluation/q4-hybrid/boundary1.jsonl
