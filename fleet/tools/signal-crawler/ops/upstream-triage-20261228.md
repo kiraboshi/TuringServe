@@ -1,6 +1,6 @@
 # CUDA review for Qwen4 on sm_75, 28 December 2026
 
-Both proposals were open at review time. The coordinator checked each PR
+The first two proposals were open at review time. The coordinator checked each PR
 description and source diff against the revisions below after Fireworks
 triaged the upstream feed. Neither warrants GPU time at this revision.
 
@@ -24,3 +24,15 @@ requires Blackwell or newer within the supported architecture range.
 The local sm_75 GPU cannot execute that kernel. Revisit only if a compatible
 implementation appears. Fireworks found no earlier match in the checked
 local indexes or reports. Coverage is incomplete.
+
+## 3. Watch Qwen4 conversion changes separately from runtime tests
+
+The 12:40 UTC feed surfaced [PR 36048](https://github.com/ggml-org/llama.cpp/pull/36048).
+At revision [316231f](https://github.com/ggml-org/llama.cpp/pull/36048/commits/316231f023893774f50ddc860c977648cf5f1b3e)
+the changes cover the Qwen converter and FP8 conversion tests. The proposal
+checks whether shared-input weight pairs can be merged individually when
+other tensors in a source checkpoint are already quantized. Running the
+same existing GGUF through the same server would leave its tensor layout
+unchanged. Skip a GPU comparison for this PR on the current artifact.
+Revisit when converting source weights, with before-and-after tensor names,
+types and output checks. The feed had no exact prior PR key at this check.
