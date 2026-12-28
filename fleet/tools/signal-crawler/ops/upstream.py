@@ -53,11 +53,32 @@ def summarize(rows, previous, legacy=None):
 def main():
     state = Path(os.environ.get("XDG_STATE_HOME", Path.home()/".local/state"))/"signal-review"
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
+    attempt = dict(attempted_utc=datetime.now(timezone.utc).isoformat(),
+                   checked_utc=None, retry_at=None, outcome="running")
+
+    def publish():
+        with tempfile.NamedTemporaryFile(mode="w", dir=state, delete=False) as tmp:
+            json.dump(attempt, tmp)
+        os.replace(tmp.name, state/"upstream-attempt.json")
+
+    publish()
+    try:
+        attempt["outcome"] = refresh(state, attempt)
+    except Exception:
+        attempt["outcome"] = "error"
+        raise
+    finally:
+        publish()
+
+
+def refresh(state, attempt):
     path = state/"upstream.json"
     old = json.loads(path.read_text()) if path.exists() else {}
+    attempt["checked_utc"] = old.get("checked_utc")
     pause = state/"upstream-retry-at"
     now = time.time()
     retry = float(pause.read_text()) if pause.exists() else 0
+    outcome = "backoff"
     if retry <= now:
         try:
             with urlopen(Request(URL, headers={"User-Agent":"TuringServe-research"}), timeout=15) as response:
@@ -71,10 +92,12 @@ def main():
             with tempfile.NamedTemporaryFile(mode="w", dir=state, delete=False) as tmp:
                 tmp.write(str(retry))
             os.replace(tmp.name, pause)
+            outcome = "rate_limited"
     if retry > now:
         print("GitHub quota exhausted. Next eligible check", datetime.fromtimestamp(retry, timezone.utc),
               "Last upstream snapshot", old.get("checked_utc", "unavailable"))
-        return
+        attempt["retry_at"] = retry
+        return outcome
     legacy_path = Path.home()/"Documents/deepseek-harness/default-workspace/fleet/research/state.json"
     legacy = None
     if legacy_path.exists():
@@ -87,8 +110,10 @@ def main():
     with tempfile.NamedTemporaryFile(mode="w", dir=state, delete=False) as tmp:
         json.dump(report, tmp, indent=2)
     os.replace(tmp.name, path)
+    attempt["checked_utc"] = report["checked_utc"]
     pause.unlink(missing_ok=True)
     print(report["scanned"], "PRs scanned,", len(report["candidates"]), "topic matches")
+    return "success"
 
 
 if __name__ == "__main__":

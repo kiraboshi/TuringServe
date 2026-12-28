@@ -1,3 +1,4 @@
+import json
 import unittest
 from upstream import summarize
 
@@ -28,8 +29,6 @@ class Discovery(unittest.TestCase):
             with self.assertRaises(ValueError):
                 summarize(rows, {})
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class Quota(unittest.TestCase):
@@ -47,21 +46,47 @@ class Quota(unittest.TestCase):
             state = Path(root)/"signal-review"
             state.mkdir()
             snapshot = state/"upstream.json"
-            snapshot.write_text('{"checked_utc":"old"}')
+            cached = dict(checked_utc="old", seen={"1":"2026-12-28T18:00:00Z"},
+                          candidates=[dict(change="unchanged")])
+            snapshot.write_text(json.dumps(cached))
+
+            def check(outcome, retry=None):
+                status = json.loads((state/"upstream-attempt.json").read_text())
+                self.assertTrue(status["attempted_utc"])
+                self.assertEqual(status["outcome"], outcome)
+                self.assertEqual(status["retry_at"], retry)
+                self.assertEqual(status["checked_utc"], json.loads(snapshot.read_text())["checked_utc"])
+                if outcome != "success":
+                    self.assertEqual(json.loads(snapshot.read_text()), cached)
+
             fetch.side_effect = HTTPError("url", 403, "denied", {}, None)
             with self.assertRaises(HTTPError):
                 upstream.main()
+            check("error")
             fetch.side_effect = HTTPError("url", 403, "quota",
                                           {"X-RateLimit-Remaining":"0", "X-RateLimit-Reset":"200"}, None)
             upstream.main()
+            check("rate_limited", 201)
+            clock.return_value = 150
             upstream.main()
+            check("backoff", 201)
             self.assertEqual(fetch.call_count, 2)
-            self.assertEqual(snapshot.read_text(), '{"checked_utc":"old"}')
             clock.return_value = 201
+            fetch.side_effect = TimeoutError()
+            with self.assertRaises(TimeoutError):
+                upstream.main()
+            check("error")
             fetch.side_effect = None
             fetch.return_value.__enter__.return_value.read.return_value = (
                 b'[{"number":1,"state":"open","title":"CUDA","updated_at":"2026-12-28T18:00:00Z"}]')
             upstream.main()
-            self.assertEqual(fetch.call_count, 3)
+            self.assertEqual(fetch.call_count, 4)
             self.assertFalse((state/"upstream-retry-at").exists())
-            self.assertIn("first_seen", snapshot.read_text())
+            check("success")
+            report = json.loads(snapshot.read_text())
+            self.assertNotEqual(report["checked_utc"], "old")
+            self.assertEqual(report["candidates"][0]["change"], "unchanged")
+
+
+if __name__ == "__main__":
+    unittest.main()

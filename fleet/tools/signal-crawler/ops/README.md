@@ -111,3 +111,12 @@ For consumers of both social files, call `read_pair(directory)` from
 different timestamps or ranked rows. A persistent mismatch raises
 `SnapshotUnavailable`. The refresh job runs the same check after publication.
 Check scan health and the separate GitHub timestamp for freshness.
+
+Each upstream invocation atomically publishes `upstream-attempt.json` with
+`attempted_utc`, `outcome`, the snapshot's `checked_utc` when available and
+`retry_at` (Unix seconds when quota blocks the request, otherwise null).
+Count an unchanged result for the current poll only if the attempt belongs
+to that poll, its outcome is `success` and both files have the same nonempty
+`checked_utc`. Read the attempt before and after the snapshot and retry if it
+changes. Missing status, `running`, `rate_limited`, `backoff` and `error` leave
+freshness unconfirmed, even after the retry time passes.
