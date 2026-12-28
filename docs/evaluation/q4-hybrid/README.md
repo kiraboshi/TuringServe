@@ -114,3 +114,12 @@ The [30-request replication](opener1.jsonl) puts the same unrelated, uncached qu
 All 30 responses passed the answer, visible hash, count and stream checks. Each uncached opener saved a snapshot 128 tokens before the end. Each cached opener saved the 13-token boundary and the prompt end. Restores matched the server's cached counts. The unrelated question restored zero after the uncached-opener sequence and 13 after the always-on sequence. The latter was faster on that unrelated question, so benefits depend on continuity of the workload.
 
 The 16-row always-on changed-item request had memory/I/O stalls of 1.17% and 10.05%. Treat its timing as contended. The other changed-item and exact-repeat requests were within the preflight bands. With only one pair per size these are observations for a single-slot, repeated-table workload. For this workload, try two checkpoints and set cache_prompt false on the first table request, then true on the follow-ups. Keep production defaults unchanged pending a wider conversation test.
+
+### Checking the length sweep against a local server log
+
+Use the server log from the same run as the enriched evidence file. The raw server log stays local. For the published length sweep, the verifier expects one warmup launch with task ID 0 followed by the 24 measured launches in order. It compares both checkpoint lists for every measured task, including empty lists. The 30-request opener experiment uses a different sequence.
+
+    python3 scripts/q4/verify_task_log.py --selftest
+    python3 scripts/q4/verify_task_log.py --log "$LENGTHS1_LOG" --evidence docs/evaluation/q4-hybrid/lengths1.jsonl
+
+Exit 0 means the records agree. Exit 1 reports discrepancies. Exit 2 indicates missing or invalid input. Run score_lengths.py separately to check the answers and request flags.
