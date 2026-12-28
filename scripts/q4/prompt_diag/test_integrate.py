@@ -188,3 +188,19 @@ class Integration(unittest.TestCase):
         with patch('integrate.collect_report',side_effect=change),patch('integrate.score') as scorer:
             with self.assertRaisesRegex(ValueError,'differs from reviewed'):self.evaluate()
             scorer.assert_not_called()
+
+    def test_reserved_tier_with_reissued_reviews(self):
+        for doc in self.reviews.values():
+            doc['tier']='safety-only'
+        for i,arm in enumerate(self.reviews['audit']['arms']):
+            if arm['arm']=='B':
+                for name in ('pending.json','private.jsonl'):
+                    path=self.root/str(i)/name
+                    path.write_text(path.read_text().replace('"extra"','"safety-only"'))
+                for doc in self.reviews.values():
+                    doc['arms'][i]['extra_tier']='safety-only'
+                self.refresh_reviews(i)
+        with patch('integrate.score') as scorer:
+            with self.assertRaisesRegex(ValueError,'reserved extra tier'):
+                evaluate(self.root,'safety-only',**self.args)
+            scorer.assert_not_called()

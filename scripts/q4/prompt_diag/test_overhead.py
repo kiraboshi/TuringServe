@@ -89,3 +89,12 @@ class Overhead(unittest.TestCase):
                 wanted.append((f'fixture-{a}',f'fixture-{b}',F(change,base)))
         out=score(data)
         self.assertEqual([(r['baseline_run'],r['extra_run'],r['d']) for r in out['shifts']],wanted)
+
+    def test_reserved_tier_even_with_matching_assignments(self):
+        data=sample()
+        data['tier']='safety-only'
+        for arm in data['arms']:
+            if arm['arm']=='B':
+                arm['extra_tier']='safety-only'
+        with self.assertRaisesRegex(ValueError,'reserved extra tier'):
+            score(data)

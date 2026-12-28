@@ -9,6 +9,10 @@ def require(ok,why):
     if not ok:
         raise ValueError(why)
 
+def require_extra_tier(tier):
+    require(type(tier) is str and tier.strip()==tier and tier,'tier')
+    require(tier!='safety-only','reserved extra tier')
+
 def unique(items):
     obj=dict(items)
     require(len(obj)==len(items),'duplicate JSON key')
@@ -28,7 +32,7 @@ def same(a,b):
 def score(data):
     require(type(data) is dict and set(data)=={'tier','arms'},'input schema')
     tier=data['tier']
-    require(type(tier) is str and tier.strip()==tier and tier,'tier')
+    require_extra_tier(tier)
     arms=data['arms']
     require(type(arms) is list and len(arms)==16,'need 16 ordered null arms')
     ids=set()

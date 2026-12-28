@@ -4,7 +4,7 @@ from fractions import Fraction as F
 from decimal import Decimal
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
-from overhead import same,require,unique,PIN
+from overhead import same,require,unique,PIN,require_extra_tier
 from log_contract import timeline,task_windows,evidence
 
 def parse(s):
@@ -123,6 +123,8 @@ def verify_row(record,row,ref,i):
 def validate(folder,design,tier,primed_extra=None):
     require(design in ('null','primed') and type(tier) is str and tier.strip()==tier and tier,'design')
     require(primed_extra is None or (design=='primed' and primed_extra==tier),'fixed tier')
+    if design=='null' or primed_extra is not None:
+        require_extra_tier(tier)
     root=Path(folder)
     require({p.name for p in root.iterdir()}=={str(i) for i in range(16)},'arm count')
     seen=set(); results=[]; last=0; previous_ticks=0

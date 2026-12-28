@@ -27,3 +27,5 @@ exceed 0.02 or both fall below −0.02. The flags array retains every
 individual excursion beyond ±0.02, including those contributing to a veto.
 CLI output uses exact rational strings. Read overhead_pass for the gate.
 Invalid inputs raise an error without a partial result. No R123 scoring.
+
+The exact label safety-only is reserved for uninstrumented primed analysis. Neither null validation nor standalone overhead scoring accepts it as an extra tier, even with matching assignments and reviews.
