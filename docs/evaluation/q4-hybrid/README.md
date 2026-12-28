@@ -213,3 +213,11 @@ The comparator consumes the published packets, which combine the client rows wit
     python3 scripts/q4/compare_microbatch.py docs/evaluation/q4-hybrid/mbA4.json docs/evaluation/q4-hybrid/mbB3.json
 
 Across the two fixed-budget launch orders, four of eight pairs qualified. All four favored 128. Only one qualifying pair covered 80 rows. Retain the 128-token physical batch for these cold prompts. The [separate single-slot trace](trace1/README.md) was excluded from all performance comparisons.
+
+### Offline multi-turn coding fixture
+
+Generate one JSON line per request with `python3 scripts/q4/coding_fixture.py cold-opener`. The other policies are `cold` and `always`. Only send the messages and cache_prompt fields to the server with the standard deterministic settings. Keep turn and expected in the evaluator. This fixture has only been tested offline.
+
+The first four turns select a Python range check. Each user change flips exactly one boundary, invalidating the previous answer. A reference set of accepted integers identifies the unique correct option. Prior assistant turns contain the canonical answer to keep inputs identical across arms. Stop on a wrong, missing or extra character before continuing history. The final request replaces the conversation with a list-reversal task on the same slot. Its oracle checks order and mutation across 27 lists. No model output is executed.
+
+For a live comparison, start each policy from the same uncached reset. Compare each turn with its matching cold request, including exact visible text, prompt hash, finish reason, token counts and cached versus processed prompt tokens. Check actual checkpoint restores against logs. Keep the unrelated question separate. This tests following changing constraints in a fixed conversation, with no claim about free-form code generation or timing.
