@@ -73,7 +73,7 @@ int main() {
     t.params.cache_prompt=false; assert(c.opener_boundary(s)==-1); t.params.cache_prompt=true;
     c.params_base.n_ctx_checkpoints=1; assert(c.opener_boundary(s)==-1); c.params_base.n_ctx_checkpoints=2;
     assert(c.opener_boundary(s)==442);
-    for (int len : {397,398,570,922}) {
+    for (int len : {397,398,570,571,572,922}) {
         t.len=len;
         std::vector<int> opener(len,1);
         auto restore=[&](std::vector<int> request) {
@@ -103,6 +103,19 @@ int main() {
             if (c.save_end(s)) s.prompt.checkpoints.push_back({len-1,len-1,len});
             assert(s.prompt.checkpoints.size()==2);
             assert(restore(opener)==(expected>0 ? expected : 13));
+            if (len>=570) {
+                const int boundary=len-128;
+                for (int delta : {-1,0,1}) {
+                    auto edit=opener;
+                    edit[boundary+delta]=2;
+                    assert(restore(edit)==(hint && delta>=0 ? boundary : 13));
+                }
+                // Divergence at the first generated token forces rollback.
+                // This lookup does not model a matching live generated tail.
+                auto rollback=opener;
+                rollback.push_back(3);
+                assert(restore(rollback)==(hint ? boundary : len));
+            }
         }
         if (len<=398) continue;
         int target=c.opener_boundary(s);
