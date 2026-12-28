@@ -82,8 +82,8 @@ def requests(policy):
         reuse = policy == "always" or (policy == "cold-opener" and i > 0)
         yield dict(turn=i, messages=list(history), cache_prompt=reuse, expected=answer)
         history.append(dict(role="assistant", content=answer))
-    # Keep the slot but drop all prior messages to measure unrelated carryover.
-    yield dict(turn=4, messages=[dict(role="user", content=CONTROL)],
+    # Keep the slot but drop prior conversation turns to measure unrelated carryover.
+    yield dict(turn=4, messages=[history[0], dict(role="user", content=CONTROL)],
                cache_prompt=policy != "cold", expected=control_oracle())
 
 

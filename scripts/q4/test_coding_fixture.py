@@ -28,8 +28,9 @@ class CodingFixtureTest(unittest.TestCase):
                              dict(role="assistant", content=rows[i-1]["expected"]))
             with self.assertRaises(ValueError):
                 score(i, rows[i-1]["expected"])
-        self.assertEqual(len(rows[-1]["messages"]), 1)
-        self.assertNotIn("limit", rows[-1]["messages"][0]["content"])
+        self.assertEqual(len(rows[-1]["messages"]), 2)
+        self.assertEqual(rows[-1]["messages"][0], rows[0]["messages"][0])
+        self.assertNotIn("limit", rows[-1]["messages"][1]["content"])
 
     def test_policies(self):
         cold = list(requests("cold"))
