@@ -47,9 +47,10 @@ clocks in MHz, GPU utilization in integer percent, power in mW and
 temperature in degrees Celsius. Clocks must be positive. Gauge values are
 snapshots and may reflect device averaging intervals.
 
-The report retains raw endpoints and cumulative deltas. Check its evidence
-hashes against the reviewed comparison before use. This contract is a
-separate diagnostic check. The overhead scorer does not enforce it.
+The report retains raw endpoints and cumulative deltas. Use integrate.evaluate
+for tier decisions. It checks the counter report against both independent
+reviews before scoring. The standalone overhead arithmetic and counter
+report alone cannot qualify a monitoring tier.
 Unit labels cannot establish sensor calibration or detect all mislabeled
 magnitudes. Instrumentation provenance and independent safety review
 remain external requirements.

@@ -9,6 +9,9 @@ from pathlib import Path
 from integrate import evaluate
 from overhead import PIN
 from test_validate import build
+from test_counters import populate
+from unittest.mock import patch
+from counters import collect_report
 
 
 class Integration(unittest.TestCase):
@@ -19,6 +22,7 @@ class Integration(unittest.TestCase):
         self.root = self.base / 'null'
         self.root.mkdir()
         build(self.root, 'null')
+        populate(self.root)
         self.args = {}
         self.reviews = {}
         # Independent fixture oracle from the raw files, without using validate().
@@ -126,3 +130,57 @@ class Integration(unittest.TestCase):
         result=self.evaluate()
         self.assertEqual(result['median'],Fraction(8000,812153))
         self.assertFalse(result['overhead_pass'])
+
+    def refresh_reviews(self, index, roles=('audit','safety')):
+        for role in roles:
+            arm=self.reviews[role]['arms'][index]
+            for name in arm['hashes']:
+                arm['hashes'][name]=sha256((self.root/str(index)/name).read_bytes()).hexdigest()
+            self.write(role)
+
+    def test_counter_coverage(self):
+        out=self.evaluate()
+        self.assertEqual(len(out['counter_coverage']),16)
+        for record,arm in zip(out['counter_coverage'],self.reviews['audit']['arms'],strict=True):
+            self.assertEqual(record,dict(run_id=arm['run_id'],hashes=arm['hashes'],
+                                         sample_pairs=3 if arm['arm']=='B' else 0))
+
+    def test_approved_invalid_counters(self):
+        for variant in ('absent','missing','tier','tid','assignment','baseline'):
+            i=0 if variant=='baseline' else 1
+            path=self.root/str(i)/'private.jsonl'
+            original=path.read_bytes()
+            data=list(map(json.loads,original.splitlines()))
+            j=next((j for j,x in enumerate(data) if x[1]=='counter'),None)
+            if variant=='absent':data=[x for x in data if x[1]!='counter']
+            if variant=='missing':data.pop(j)
+            if variant=='tier':data[j][2]['tier']='different'
+            if variant=='tid':data[j][2]['tid']+=1
+            if variant=='assignment':data=[x for x in data if x[1]!='counter_assignment']
+            if variant=='baseline':data.insert(1,[data[0][0],'counter',{}])
+            path.write_text(''.join(json.dumps(x)+'\n' for x in data))
+            self.refresh_reviews(i)
+            with self.subTest(variant=variant),patch('integrate.score') as scorer:
+                with self.assertRaises(ValueError):self.evaluate()
+                scorer.assert_not_called()
+            path.write_bytes(original)
+            self.refresh_reviews(i)
+
+    def test_one_stale_review_after_valid_counter_change(self):
+        path=self.root/'1'/'private.jsonl'
+        original=path.read_bytes()
+        for role in ('audit','safety'):
+            path.write_bytes(original.replace(b'"gpu_power": 10',b'"gpu_power": 11'))
+            self.refresh_reviews(1,(role,))
+            with self.assertRaisesRegex(ValueError,'review mismatch'):self.evaluate()
+            path.write_bytes(original)
+            self.refresh_reviews(1)
+
+    def test_valid_change_between_validation_passes(self):
+        def change(*args):
+            path=self.root/'1'/'private.jsonl'
+            path.write_bytes(path.read_bytes().replace(b'"gpu_power": 10',b'"gpu_power": 11'))
+            return collect_report(*args)
+        with patch('integrate.collect_report',side_effect=change),patch('integrate.score') as scorer:
+            with self.assertRaisesRegex(ValueError,'differs from reviewed'):self.evaluate()
+            scorer.assert_not_called()

@@ -88,3 +88,15 @@ those results. It scores only validated timings and returns the two pins
 for traceability. Rejected inputs produce no score. Reviewed evidence can
 still fail the overhead limit. Check overhead_pass. The synthetic review
 builder in test_integrate.py is solely a test fixture.
+
+The integrated gate also runs the [counter checks](COUNTERS.md) on
+the full null comparison before scoring. Each B arm requires three
+pre/post pairs including warmup, with the predeclared assignment. Each
+A arm must contain neither optional samples nor a counter assignment.
+A valid change to a counter still invalidates a prior review. The adapter
+requires identical ordered run IDs and matching hashes of all four files
+between passes. The counter_coverage output retains those hashes and the
+number of pairs per run for both passing and failing overhead results.
+Missing evidence produces no score. Independent safety and audit reviews
+remain mandatory. The standalone arithmetic in overhead.py cannot establish
+that monitoring actually occurred.
