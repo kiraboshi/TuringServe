@@ -40,6 +40,10 @@ Copy this into the run directory. Keep it with the raw artifacts.
 | Field | Value |
 |---|---|
 | GPU lock owner | |
+| Process identity and start time | |
+| Watchdog deadline and maximum observed sensor gap | |
+| Exit, listener, GPU and credential cleanup evidence | |
+| Resource release confirmed or reservation retained | |
 | Preflight floor | |
 | Services off | |
 | Stop conditions | |

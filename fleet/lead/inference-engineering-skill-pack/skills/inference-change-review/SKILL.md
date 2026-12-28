@@ -54,12 +54,26 @@ The reviewer's job is to separate **measured**, **projected**, **self-reported**
 - Bytes/token, hit/miss, read amplification, non-executing ticks.
 - Is the speed claim compared at matched pressure?
 
+### Timing and CPU cost
+
+- Bind each request to its launch with paired monotonic and wall-clock readings. Reject replayed rows, overlapping launches and server decode durations longer than the enclosing client interval beyond documented clock precision.
+- Record the actual send time after connection and guard checks. For CPU cost, bracket the measured requests with readings from the same process and start time. State whether the bracket includes prefill, streaming and gaps. Reject missing, decreasing or unexpectedly unchanged counters.
+- For Linux process ticks, divide the sum of user and system tick deltas by the measured clock rate and generated token count. At 100 Hz over 1152 tokens, one tick is 0.00868 ms/token. With truncated endpoints, two fields and equal token counts, a paired difference below four ticks can be rounding alone. Scheduling and sampling add separate uncertainty.
+- Keep the original launch pairs. State how mixed directions, ties and failed warmups affect the verdict before collecting results. Report a stricter retrospective filter separately.
+
 ### Safety and operations
 
 - No unapproved host tuning, swap/readahead changes, cache drops, reboots, or service changes.
 - GPU lock, window, services off, and stop conditions.
 - No secrets in logs or chat.
 - Rollback command and post-rollback health check.
+
+### Rehearse shutdown before a live comparison
+
+- Use a disposable local process to test a blocked response, stalled sensor, rejected guard and delayed dispatch. Check actual sends at the receiving end. A rejected guard must prevent the request.
+- Arm an independent watchdog before warmup. Record each sensor’s acquisition time through cleanup. A later successful poll cannot restore missing coverage.
+- Signal the owned process before waiting for workers. Verify exit, listener closure, GPU release and removal of temporary credentials even when telemetry has expired. Keep the resource reserved if release is uncertain. Confirmed release can free the resource while missing telemetry still invalidates the run.
+- Record what the rehearsal could establish. A CPU fixture cannot demonstrate loaded GPU polling cadence or actual VRAM recovery.
 
 ### Claims
 
