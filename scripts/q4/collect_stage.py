@@ -12,10 +12,9 @@ import re
 import time
 
 from cold_screen import EXPECTED, MODEL, PROMPTS, digest, parse_stream
-from cross_project import check_fixture
 from review_decode_screen import number
 from review_io import require
-from validate_capture import intervals, psi
+from validate_capture import check_client, intervals, psi
 from validate_stage import validate
 
 
@@ -83,9 +82,7 @@ def collect(*, mode, port, credential, expected, observe, log, pressure, preflig
                 row[key] = after[key] - before[key]
         row.update(position=i, prompt_sha256=digest(PROMPTS[0]), wall=wall, start_s=start, end_s=end,
                    match=(row["text_sha256"] == EXPECTED[0]) if i else None)
-        check_fixture(row, i, rows[-1]["end_s"] if rows else 0)
-        require(all(type(row["timings"][k]) is int for k in ("prompt_n", "predicted_n", "cache_n")),
-                "invalid counts")
+        check_client(row, i, rows[-1]["end_s"] if rows else 0)
         require(psi(row, end-start)["ok"], "request pressure")
         spans = checkpoint(i+1)
         diagnostics.append(validate(spans[i], project2=True, warmup=i == 0, trace=mode == "ON"))

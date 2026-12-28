@@ -7,6 +7,7 @@ from pathlib import Path
 from cross_project import check_fixture
 from review_decode_screen import load_jsonl, number
 from review_io import require
+from rotated_project import check_timing
 from validate_stage import SLOT, validate
 
 GAP = re.compile(
@@ -63,14 +64,20 @@ def psi(row, seconds, *, preflight=False):
     return result
 
 
+def check_client(row, i, previous):
+    """Timing is a consistency gate only. Staging traces are excluded from speed comparisons."""
+    check_timing(row, previous)
+    check_fixture(row, i, previous)
+    require(all(type(x) is int for x in (row["position"], row["timings"]["cache_n"],
+            row["timings"]["prompt_n"], row["timings"]["predicted_n"])), "invalid counts")
+
+
 def review(lines, rows, preflight):
     require(len(rows) == 2, "expected exactly two client records")
     reports = {}
     previous = 0
     for i, (name, row) in enumerate(zip(("warmup", "measured"), rows)):
-        check_fixture(row, i, previous)
-        require(all(type(x) is int for x in (row["position"], row["timings"]["cache_n"],
-                row["timings"]["prompt_n"], row["timings"]["predicted_n"])), "invalid counts")
+        check_client(row, i, previous)
         previous = row["end_s"]
         reports[name] = psi(row, previous - row["start_s"])
     seconds = preflight.get("seconds")

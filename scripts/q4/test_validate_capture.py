@@ -39,7 +39,7 @@ class Capture(unittest.TestCase):
         self.log = START + self.w + self.m
         self.rows = [dict(position=i, prompt_sha256=digest(PROMPTS[0]), done=True,
                           finish="length", text_sha256=EXPECTED[0] if i else WARM,
-                          match=True if i else None, start_s=i*3, end_s=i*3+2, wall=100+i*3,
+                          match=True if i else None, start_s=i*3, end_s=i*3+2, ttft_ms=250, wall=100+i*3,
                           timings=dict(predicted_n=n, prompt_n=56, cache_n=0, predicted_ms=500),
                           memory_some_us=0, memory_full_us=0, io_some_us=0, io_full_us=0)
                      for i, n in enumerate((16, 384))]
@@ -95,3 +95,12 @@ class Capture(unittest.TestCase):
                      [self.rows[0], dict(self.rows[1], start_s=1)]):
             with self.assertRaises(ValueError):
                 review(self.log, rows, PRE)
+
+    def test_offline_timing(self):
+        for index in (0, 1):
+            for update in (dict(ttft_ms=0), dict(ttft_ms=2001), dict(ttft_ms=float("nan")),
+                           dict(wall=0), dict(timings=dict(self.rows[index]["timings"], predicted_ms=2000.002))):
+                rows = self.rows.copy()
+                rows[index] = dict(rows[index], **update)
+                with self.assertRaisesRegex(ValueError, "invalid timing"):
+                    review(self.log, rows, PRE)

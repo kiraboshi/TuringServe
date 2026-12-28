@@ -21,6 +21,8 @@ class Collector(unittest.TestCase):
         if mode == "OFF":
             self.warm = self.without_stage(self.warm)
             self.measured = self.without_stage(self.measured)
+        self.ticks = [10, 10.25, 11, 12, 12.5, 14]
+        self.decode = [100, 1000]
         self.sent = []
         self.events = []
         self.opts = dict(mode=mode, port=1234, credential="synthetic", expected=self.identity,
@@ -44,18 +46,20 @@ class Collector(unittest.TestCase):
         dispatched()
         n = payload["max_tokens"]
         body = dict(choices=[dict(index=0, delta=dict(content=str(n)), finish_reason="length")],
-                    timings=dict(cache_n=0, prompt_n=56, predicted_n=n, predicted_ms=100))
+                    timings=dict(cache_n=0, prompt_n=56, predicted_n=n, predicted_ms=self.decode[len(self.sent)-1]))
         yield [b"data: "+json.dumps(body).encode(), b"data: [DONE]"]
 
     def run_arm(self):
         # Synthetic SSE content stands in for the archived text only.
-        with patch("cold_screen.digest", side_effect=lambda text: {"16": WARM, "384": EXPECTED[0]}[text]):
+        with patch("time.monotonic", side_effect=self.ticks), patch("time.time", side_effect=[100, 102]), patch(
+                "cold_screen.digest", side_effect=lambda text: {"16": WARM, "384": EXPECTED[0]}[text]):
             return collect(**self.opts)
 
     def test_both_modes(self):
         for mode in ("OFF", "ON"):
             self.setup_arm(mode)
             result = self.run_arm()
+            self.assertEqual([r["ttft_ms"] for r in result["rows"]], [250, 500])
             self.assertEqual(self.events, [0, "POST", 1, 1, "POST", 2])
             self.assertEqual([r["max_tokens"] for r in self.sent], [16, 384])
             for r in self.sent:
@@ -108,7 +112,8 @@ class Collector(unittest.TestCase):
 
     def test_wrong_answer(self):
         self.setup_arm()
-        with patch("cold_screen.digest", return_value="wrong"), self.assertRaisesRegex(ValueError, "fixture"):
+        with patch("time.monotonic", side_effect=self.ticks), patch("time.time", return_value=100), patch(
+                "cold_screen.digest", return_value="wrong"), self.assertRaisesRegex(ValueError, "fixture"):
             collect(**self.opts)
         self.assertEqual(len(self.sent), 1)
 
@@ -135,3 +140,28 @@ class Collector(unittest.TestCase):
                 with request(1234, "synthetic", {}, Mock(side_effect=ValueError), Mock()):
                     self.fail()
             conn.request.assert_not_called()
+
+    def test_impossible_intervals(self):
+        for mode in ("OFF", "ON"):
+            for index in (0, 1):
+                for fault in ("short", "early", "late", "decode"):
+                    self.setup_arm(mode)
+                    start = self.ticks[index*3]
+                    if fault == "short":
+                        self.ticks[index*3+1:index*3+3] = [start+0.00004, start+0.000086]
+                    elif fault == "early":
+                        self.ticks[index*3+1] = start
+                    elif fault == "late":
+                        self.ticks[index*3+1] = self.ticks[index*3+2]+0.01
+                    else:
+                        self.decode[index] = (index+1)*1000 + 0.002
+                    with self.subTest(mode=mode, index=index, fault=fault):
+                        with self.assertRaisesRegex(ValueError, "invalid timing"):
+                            self.run_arm()
+                        self.assertEqual(len(self.sent), index+1)
+
+    def test_timing_boundaries(self):
+        self.setup_arm()
+        self.ticks = [10, 11, 11, 12, 14, 14]
+        self.decode = [1000.001, 2000.001]
+        self.assertEqual(len(self.run_arm()["rows"]), 2)

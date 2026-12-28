@@ -28,6 +28,16 @@ def pressure(row, seconds):
     return values
 
 
+def check_timing(row, previous_end):
+    start, end = row["start_s"], row["end_s"]
+    ms = row["timings"]["predicted_ms"]
+    require(all(number(x) for x in (start, end, row["wall"], ms, row.get("ttft_ms")))
+            and previous_end <= start < end and row["wall"] > 0
+            and 0 < ms <= 1000*(end-start) + 0.001
+            and 0 < row.get("ttft_ms") <= 1000*(end-start), "invalid timing")
+    return ms
+
+
 def validate(row, position, fixture, previous_end):
     t = row["timings"]
     start, end = row["start_s"], row["end_s"]
@@ -39,11 +49,7 @@ def validate(row, position, fixture, previous_end):
     require(all(type(t[k]) is int for k in ("cache_n", "prompt_n", "predicted_n"))
             and t["cache_n"] == 0 and t["prompt_n"] == COUNTS[fixture]
             and t["predicted_n"] == (384 if position else 16), "token count mismatch")
-    ms = t["predicted_ms"]
-    require(all(number(x) for x in (start, end, row["wall"], ms, row["ttft_ms"]))
-            and previous_end <= start < end and row["wall"] > 0
-            and 0 < ms <= 1000*(end-start) + 0.001
-            and 0 < row["ttft_ms"] <= 1000*(end-start), "invalid timing")
+    ms = check_timing(row, previous_end)
     return dict(fixture=NAMES[fixture], position=position, ms_per_token=ms/t["predicted_n"],
                 ttft_ms=row["ttft_ms"], wall_ms=1000*(end-start), **pressure(row, end-start))
 
