@@ -97,3 +97,20 @@ Run `python3 scripts/q4/length_screen.py --port 1248 lengths.jsonl` against the 
 Always-on reuse showed no benefit beyond the shared chat framing in token counts. At 48 rows, cold and always-on changed-item TTFT were 3,752 and 3,679 ms. Exact repeats took 3,734 and 3,805 ms. Some 16- and 80-row requests exceeded the pressure bands. Avoid drawing a speed conclusion from this fixed order.
 
 The earlier 442-token restoration depended on the opener being uncached. A two-checkpoint setting by itself does not reproduce that result. A useful next experiment is to preserve a snapshot before the last prompt chunk on a cache-enabled opener while checking the cost to normal multi-turn conversations.
+
+### Matched opener policy
+
+The [30-request replication](opener1.jsonl) puts the same unrelated, uncached question before each sequence (index −1). This matches the immediately preceding request without restarting the process. Only the table opener's cache flag varies within a size. Both policies enable caching for the next three requests. The 48-row test reverses the order of policies. Use the same warmup and server as the length sweep.
+
+    python3 scripts/q4/opener_screen.py --port 1248 opener.jsonl
+    python3 scripts/q4/score_openers.py opener.jsonl
+
+| Rows | Cached tokens on both lookups, opener off / on | Changed item TTFT off / on (ms) | Exact repeat TTFT off / on (ms) |
+|---|---:|---:|---:|
+| 16 | 90 / 13 | 810 / 1521 | 806 / 1507 |
+| 48 | 442 / 13 | 842 / 3608 | 842 / 3523 |
+| 80 | 794 / 13 | 868 / 5624 | 871 / 5572 |
+
+All 30 responses passed the answer, visible hash, count and stream checks. Each uncached opener saved a snapshot 128 tokens before the end. Each cached opener saved the 13-token boundary and the prompt end. Restores matched the server's cached counts. The unrelated question restored zero after the uncached-opener sequence and 13 after the always-on sequence. The latter was faster on that unrelated question, so benefits depend on continuity of the workload.
+
+The 16-row always-on changed-item request had memory/I/O stalls of 1.17% and 10.05%. Treat its timing as contended. The other changed-item and exact-repeat requests were within the preflight bands. With only one pair per size these are observations for a single-slot, repeated-table workload. For this workload, try two checkpoints and set cache_prompt false on the first table request, then true on the follow-ups. Keep production defaults unchanged pending a wider conversation test.
