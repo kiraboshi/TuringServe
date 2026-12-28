@@ -16,10 +16,11 @@ and model cards. This broader review covers more artifact types than the
 32-link automated GitHub and arXiv queue. The counts measure coverage,
 not the number of new discoveries.
 
-## Refresh at 18:22 UTC
+## Live snapshot at 18:22:50 UTC
 
-The [second snapshot](aggregate-1822.json) added 432 live posts and
-366 clean posts. Primary links appeared in 179 of 2,487 clean posts
+The [second snapshot](aggregate-1822.json) counted 2,990 live posts across
+Bluesky (1,612) and Mastodon (1,378), excluding 135 fixtures. Compared
+with 12:06:17 UTC, the live count rose by 432 and the clean count by 366. Primary links appeared in 179 of 2,487 clean posts
 (7.2%, down from 7.9%). Eight artifact URLs entered the snapshot and
 none dropped out. The 154 distinct links include previously known projects.
 

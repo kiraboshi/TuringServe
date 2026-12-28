@@ -6,5 +6,9 @@
     "clean_posts": 2487,
     "primary_pointer_posts": 179,
     "primary_artifacts": 154
+  },
+  "live_current_posts_by_arm": {
+    "live-bsky-search-20261228": 1612,
+    "live-mastodon-tag-20261228": 1378
   }
 }
