@@ -19,7 +19,10 @@ is selected before looking for a head, regardless of input order. If that
 snapshot has no head, or if the latest observations disagree, `current_head`
 becomes `unknown` and the review is `reviewed_head_unknown` with history
 preserved. Candidate `updated` (upstream artifact update time) is not used as
-observation time. `earliest_known` includes `triage_digest`/`idea_index`
+observation time. A candidate with no observation time cannot be ordered
+against timed ones, so it is treated as potentially latest; a missing or
+conflicting head there makes `current_head` unknown instead of being hidden
+behind an earlier timed snapshot. Matching heads retain the latest documented observation time in either order. `earliest_known` includes `triage_digest`/`idea_index`
 section dates only when that key is actually mentioned; and
 `validate_record()` recomputes `head_match` from `current_head` and the review
 revision/kind instead of trusting the stored flag.
@@ -32,7 +35,7 @@ revision/kind instead of trusting the stored flag.
   record validator. No network and no live-state reads.
 - [`r37_fixture.json`](r37_fixture.json): synthetic legacy bundle covering the
   separation cases and R73 regressions.
-- [`test_r37_provenance.py`](test_r37_provenance.py): 53 offline tests.
+- [`test_r37_provenance.py`](test_r37_provenance.py): 55 offline tests.
 
 Run:
 
@@ -151,7 +154,7 @@ the current head.
 ## Validation
 
 `validate_record()` checks the record shape and status/date consistency. The
-53 tests cover:
+55 tests cover:
 
 - unknown first observation not inferred from `seen`/`updated`;
 - explicit first observation;
@@ -179,6 +182,8 @@ the current head.
   `unknown`;
 - a latest snapshot without a head becoming `reviewed_head_unknown` in either
   input order while preserving history;
+- an untimed latest snapshot without a head not being hidden behind an earlier
+  timed head, in either input order;
 - candidate `updated` not being treated as observation time;
 - unrelated digest/index dates not leaking into another key's
   `earliest_known`;
@@ -203,7 +208,7 @@ the current head.
 
 ## Verified vs inferred
 
-- **Verified:** schema parses; 53 tests pass; migration output has separate
+- **Verified:** schema parses; 55 tests pass; migration output has separate
   `earliest_known`, `first_observed`, `current_head`, `prior_mention`, and
   `reviewed_revision` objects; unknown dates are `null`; `seen`/`updated` are
   not copied into first observed; digest publication time is not copied into
@@ -211,7 +216,8 @@ the current head.
   `reviewed_revision` unknown; H1 review survives H2 current head; duplicate
   snapshots merge; latest candidate snapshot is selected before head lookup in
   either input order; a latest snapshot without a head or a conflicting latest
-  tie becomes unknown and preserves review history; `updated` is not used as
+  tie becomes unknown and preserves review history; an untimed no-head snapshot
+  is treated as potentially latest; `updated` is not used as
   observation time; unrelated digest/index dates do not leak into
   `earliest_known`; mutating `current_head` alone on a `reviewed` record is
   rejected; fixed `migrated_utc` yields byte-identical output.

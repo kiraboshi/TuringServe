@@ -670,6 +670,11 @@ def _latest_candidate_head(candidates, upstream):
         for index, observation in observations
         if observation["observed_utc"] is not None
     ]
+    untimed = [
+        (index, observation)
+        for index, observation in observations
+        if observation["observed_utc"] is None
+    ]
     if timed:
         latest_instant = max(
             _parse_utc(observation["observed_utc"], "candidate head observed_utc")
@@ -683,6 +688,10 @@ def _latest_candidate_head(candidates, upstream):
             )
             == latest_instant
         ]
+        # An untimed snapshot cannot be ordered against timed ones. Treat it as
+        # potentially latest so a missing or conflicting head is never hidden
+        # behind an earlier timed snapshot.
+        latest.extend(untimed)
     else:
         latest = observations
 
@@ -710,7 +719,9 @@ def _latest_candidate_head(candidates, upstream):
             "evidence": "conflicting candidate heads at the latest observation time",
         }
 
-    _, chosen = max(latest, key=lambda pair: pair[0])
+    # Equal heads agree. Preserve the latest documented observation even
+    # when the final input row lacks a timestamp.
+    chosen = max((obs for _, obs in latest), key=lambda obs: obs["observed_utc"] or "")
     return {
         "status": "known",
         "revision": chosen["revision"],

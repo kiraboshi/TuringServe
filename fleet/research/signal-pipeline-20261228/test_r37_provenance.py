@@ -515,6 +515,58 @@ class R37MigrationTests(unittest.TestCase):
             )
             self.assertEqual(validate_record(record), [])
 
+    def test_untimed_head_agreement_and_conflict_in_both_orders(self):
+        when = "2026-12-28T18:10:00Z"
+        for head in ("H1", "H2"):
+            snapshots = [candidate(102, head_sha="H1", observed_utc=when),
+                         candidate(102, head_sha=head)]
+            for order in (snapshots, snapshots[::-1]):
+                bundle = minimal_bundle(order)
+                bundle["upstream"].pop("checked_utc", None)
+                record = migrate_bundle(bundle, migrated_utc=MIGRATED_UTC)[0]
+                current = record["current_head"]
+                self.assertEqual(current["status"], "known" if head == "H1" else "unknown")
+                self.assertEqual(current["observed_utc"], when if head == "H1" else None)
+                self.assertEqual(validate_record(record), [])
+
+    def test_untimed_latest_snapshot_without_head_is_not_hidden_by_timed_head(self):
+        snapshots = [
+            candidate(
+                102,
+                head_sha="H1",
+                observed_utc="2026-12-28T18:10:00Z",
+            ),
+            candidate(
+                102,
+                updated="2026-12-28T18:15:00Z",
+                change="updated",
+            ),
+        ]
+        review = {
+            "key": f"pr:{REPO}#102",
+            "status": "reviewed",
+            "revision": "H1",
+            "revision_kind": "pr_head_sha",
+            "reviewed_utc": "2026-12-28T18:10:00Z",
+            "review_ref": "synthetic#L5",
+            "evidence": "review of H1 before the untimed changed snapshot",
+        }
+        for order in (snapshots, list(reversed(snapshots))):
+            bundle = minimal_bundle(order)
+            bundle["upstream"].pop("checked_utc", None)
+            bundle["review_records"] = [copy.deepcopy(review)]
+            record = migrate_bundle(bundle, migrated_utc=MIGRATED_UTC)[0]
+            self.assertEqual(record["current_head"]["status"], "unknown")
+            self.assertEqual(
+                record["reviewed_revision"]["status"], "reviewed_head_unknown"
+            )
+            self.assertEqual(record["reviewed_revision"]["revision"], "H1")
+            self.assertEqual(len(record["reviewed_revision"]["history"]), 1)
+            self.assertEqual(
+                record["reviewed_revision"]["history"][0]["revision"], "H1"
+            )
+            self.assertEqual(validate_record(record), [])
+
     def test_updated_is_not_observation_time_for_current_head(self):
         bundle = minimal_bundle(
             [
