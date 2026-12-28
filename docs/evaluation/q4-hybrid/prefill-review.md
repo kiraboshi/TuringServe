@@ -32,3 +32,22 @@ python3 scripts/q4/compare_microbatch.py "$d/mbA4.json" "$d/mbB3.json"
 python3 scripts/q4/validate_q4trace.py --trace "$d/trace1/trace.txt" \
   --warmup "$d/trace1/warmup.jsonl" --results "$d/trace1/results.jsonl"
 ```
+
+## Synthetic staging controls
+
+The archived [route replay](../../../scripts/q4/replay_routes.py) covers eight-ID cached operations, including a final-layer group at prefill. The Q4_IO totals lack the per-projection ID sets for packed multi-token chunks. The following [estimator](../../../scripts/q4/prefill_runs.py) therefore uses **synthetic** controls. Each row compares two layouts of 25 tokens × eight IDs for one IQ3_XXS projection. Repeated IDs fill the remaining positions.
+
+| Unique experts | Packed weight bytes | Clustered runs | Scattered runs | Current policy |
+|---:|---:|---:|---:|---|
+| 191 | 76,668,928 | 1 | 66 | Packed |
+| 192 | 77,070,336 | 1 | 65 | Full |
+| 193 | 77,471,744 | 1 | 64 | Full |
+
+Full staging uses one logical run of 102,760,448 weight bytes. At 192 experts, packing would avoid 25,690,112 weight bytes in either layout and upload a separate 800-byte remapped ID array. The [source scan](../../../ggml/src/ggml-cuda/moe_cache.cuh#L838) visits experts in ascending storage order. Each selected expert without a selected predecessor starts a run. The scattered controls isolate every omitted expert between selected neighbors. Their run counts reach the maximum for these set sizes. Actual transfer counts can differ because the pageable staging ring can subdivide a run. The estimates exclude allocation padding, device compute and timing.
+
+```sh
+python3 scripts/q4/prefill_runs.py --synthetic
+python3 -m unittest discover -s scripts/q4 -p 'test_prefill_runs.py'
+```
+
+For private replay use `--input FILE.jsonl` instead of `--synthetic`. Supply one object per staged projection per chunk with a source label in `source`, a unique projection and chunk label in `chunk`, `format` (IQ3_XXS, IQ3_S or IQ4_XS) and flattened integer `ids` in groups of eight. Keep layers and projections separate. The estimator assumes the staging path has already been selected. It does not model cache admission or predict throughput.
