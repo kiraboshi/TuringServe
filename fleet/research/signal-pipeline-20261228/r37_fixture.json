@@ -1,0 +1,244 @@
+{
+  "repo": "example/repo",
+  "migrated_utc": "2026-12-28T19:20:00Z",
+  "coverage_complete": false,
+  "upstream": {
+    "repo": "example/repo",
+    "checked_utc": "2026-12-28T19:10:27Z",
+    "scanned": 9,
+    "seen": {
+      "101": "2026-12-28T17:18:09Z",
+      "102": "2026-12-28T18:05:00Z",
+      "103": "2026-12-28T18:20:00Z",
+      "104": "2026-12-28T18:30:00Z",
+      "105": "2026-12-28T18:40:00Z",
+      "106": "2026-12-28T18:25:00Z",
+      "107": "2026-12-28T18:20:00Z",
+      "108": "2026-12-28T18:20:00Z",
+      "109": "2026-12-28T18:20:00Z"
+    },
+    "candidates": [
+      {
+        "url": "https://github.com/example/repo/pull/101",
+        "title": "Synthetic legacy candidate with digest mention",
+        "priority": 3,
+        "updated": "2026-12-28T17:18:09Z",
+        "state": "closed",
+        "prior_discovery": false,
+        "change": "unchanged"
+      },
+      {
+        "url": "https://github.com/example/repo/pull/102",
+        "title": "Synthetic explicitly reviewed candidate",
+        "priority": 2,
+        "updated": "2026-12-28T18:05:00Z",
+        "state": "open",
+        "prior_discovery": false,
+        "change": "first_seen"
+      },
+      {
+        "url": "https://github.com/example/repo/pull/103",
+        "title": "Synthetic digest candidate with explicit review",
+        "priority": 1,
+        "updated": "2026-12-28T18:20:00Z",
+        "state": "open",
+        "prior_discovery": false,
+        "change": "updated"
+      },
+      {
+        "url": "https://github.com/example/repo/pull/104",
+        "title": "Synthetic candidate with no mention or review",
+        "priority": 1,
+        "updated": "2026-12-28T18:30:00Z",
+        "state": "open",
+        "prior_discovery": false,
+        "change": "unchanged"
+      },
+      {
+        "url": "https://github.com/example/repo/pull/105",
+        "title": "Synthetic explicitly not-reviewed candidate",
+        "priority": 1,
+        "updated": "2026-12-28T18:40:00Z",
+        "state": "open",
+        "prior_discovery": false,
+        "change": "unchanged"
+      },
+      {
+        "url": "https://github.com/example/repo/pull/106",
+        "title": "Synthetic digest mention with artifact revision but no explicit review",
+        "priority": 2,
+        "updated": "2026-12-28T18:25:00Z",
+        "state": "open",
+        "prior_discovery": false,
+        "change": "unknown"
+      },
+      {
+        "url": "https://github.com/example/repo/pull/107",
+        "title": "Synthetic H1 review while H2 is current head",
+        "priority": 2,
+        "updated": "2026-12-28T18:20:00Z",
+        "state": "open",
+        "prior_discovery": false,
+        "change": "updated"
+      },
+      {
+        "url": "https://github.com/example/repo/pull/108",
+        "title": "Synthetic review with unknown current head",
+        "priority": 2,
+        "updated": "2026-12-28T18:20:00Z",
+        "state": "open",
+        "prior_discovery": false,
+        "change": "unchanged"
+      },
+      {
+        "url": "https://github.com/example/repo/pull/109",
+        "title": "Synthetic explicit review without artifact revision",
+        "priority": 2,
+        "updated": "2026-12-28T18:20:00Z",
+        "state": "open",
+        "prior_discovery": false,
+        "change": "unchanged"
+      }
+    ]
+  },
+  "legacy_state": {
+    "last_run_iso": "2026-12-28T01:26:01Z",
+    "seen_keys": [
+      "pr:example/repo#101"
+    ]
+  },
+  "triage_digest": {
+    "path": "fleet/research/signal-pipeline-20261228/REPORT.md",
+    "revision": "12fa3eb",
+    "published_utc": "2026-12-28T18:52:46Z",
+    "entries": [
+      {
+        "key": "pr:example/repo#101",
+        "line": 20,
+        "evidence": "synthetic digest mention without artifact revision"
+      },
+      {
+        "key": "pr:example/repo#103",
+        "line": 30,
+        "artifact_revision": "abc123",
+        "artifact_revision_kind": "pr_head_sha",
+        "evidence": "synthetic digest mention with artifact revision"
+      },
+      {
+        "key": "pr:example/repo#106",
+        "line": 36,
+        "artifact_revision": "def789",
+        "artifact_revision_kind": "pr_head_sha",
+        "reviewed_utc": "2026-12-28T18:00:00Z",
+        "evidence": "synthetic digest mention with artifact revision but no explicit review record"
+      }
+    ]
+  },
+  "idea_index": {
+    "path": "fleet/research/IDEA-INDEX.md",
+    "revision": "index-20261228",
+    "entries": [
+      {
+        "key": "pr:example/repo#101",
+        "line": 92,
+        "evidence": "synthetic index mention"
+      }
+    ]
+  },
+  "social_queue": {
+    "entries": []
+  },
+  "first_observed": {
+    "pr:example/repo#102": {
+      "utc": "2026-12-28T18:05:00Z",
+      "source": "crawler_poll",
+      "evidence": "synthetic first poll that recorded the key"
+    }
+  },
+  "first_mentioned_utc": {
+    "pr:example/repo#101": "2026-12-28T18:20:00Z"
+  },
+  "current_head": {
+    "pr:example/repo#102": {
+      "revision": "def456",
+      "revision_kind": "pr_head_sha",
+      "observed_utc": "2026-12-28T18:10:00Z",
+      "source": "explicit_record",
+      "evidence": "synthetic head at review time"
+    },
+    "pr:example/repo#103": {
+      "revision": "abc123",
+      "revision_kind": "pr_head_sha",
+      "observed_utc": "2026-12-28T18:25:00Z",
+      "source": "explicit_record",
+      "evidence": "synthetic head at review time"
+    },
+    "pr:example/repo#107": {
+      "revision": "head2",
+      "revision_kind": "pr_head_sha",
+      "observed_utc": "2026-12-28T18:25:00Z",
+      "source": "explicit_record",
+      "evidence": "synthetic H2 current head; H1 review remains in history"
+    },
+    "pr:example/repo#109": {
+      "revision": "head2",
+      "revision_kind": "pr_head_sha",
+      "observed_utc": "2026-12-28T18:25:00Z",
+      "source": "explicit_record",
+      "evidence": "synthetic current head; explicit review has no revision"
+    }
+  },
+  "review_records": [
+    {
+      "key": "pr:example/repo#102",
+      "status": "reviewed",
+      "revision": "def456",
+      "revision_kind": "pr_head_sha",
+      "reviewed_utc": "2026-12-28T18:10:00Z",
+      "review_ref": "fleet/research/signal-pipeline-20261228/REPORT.md#L10",
+      "reviewer": "reviewer-a",
+      "evidence": "synthetic explicit review record"
+    },
+    {
+      "key": "pr:example/repo#103",
+      "status": "reviewed",
+      "revision": "abc123",
+      "revision_kind": "pr_head_sha",
+      "reviewed_utc": "2026-12-28T18:25:00Z",
+      "review_ref": "fleet/research/signal-pipeline-20261228/REPORT.md#L30",
+      "reviewer": "reviewer-a",
+      "evidence": "synthetic explicit review record matching current head"
+    },
+    {
+      "key": "pr:example/repo#107",
+      "status": "reviewed",
+      "revision": "head1",
+      "revision_kind": "pr_head_sha",
+      "reviewed_utc": "2026-12-28T18:15:00Z",
+      "review_ref": "fleet/research/signal-pipeline-20261228/REPORT.md#L40",
+      "reviewer": "reviewer-a",
+      "evidence": "synthetic H1 review; H2 is now current head"
+    },
+    {
+      "key": "pr:example/repo#108",
+      "status": "reviewed",
+      "revision": "head3",
+      "revision_kind": "pr_head_sha",
+      "reviewed_utc": "2026-12-28T18:15:00Z",
+      "review_ref": "fleet/research/signal-pipeline-20261228/REPORT.md#L50",
+      "reviewer": "reviewer-a",
+      "evidence": "synthetic review with no supplied current head"
+    },
+    {
+      "key": "pr:example/repo#109",
+      "status": "reviewed",
+      "reviewed_utc": "2026-12-28T18:20:00Z",
+      "review_ref": "fleet/research/signal-pipeline-20261228/REPORT.md#L60",
+      "reviewer": "reviewer-a",
+      "evidence": "synthetic explicit review record without artifact revision"
+    }
+  ],
+  "not_reviewed": [
+    "pr:example/repo#105"
+  ]
+}

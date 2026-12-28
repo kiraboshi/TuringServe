@@ -1,0 +1,465 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/queue-provenance-v1.schema.json",
+  "title": "Queue provenance record v1",
+  "description": "Offline provenance record separating earliest known timestamp, true first observation, current head, prior mention, and reviewed revision. Unknown historical values are null, never inferred from snapshot deltas or publication times. A mention with an artifact revision is not review evidence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "key",
+    "repo",
+    "kind",
+    "number",
+    "queue",
+    "coverage",
+    "earliest_known",
+    "first_observed",
+    "current_head",
+    "prior_mention",
+    "reviewed_revision",
+    "crawler_snapshot",
+    "migration"
+  ],
+  "properties": {
+    "schema_version": { "const": "queue-provenance-v1" },
+    "key": {
+      "type": "string",
+      "pattern": "^(pr|issue):[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[1-9][0-9]*$"
+    },
+    "repo": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["pull", "issue"] },
+    "number": { "type": "integer", "minimum": 1 },
+    "queue": { "$ref": "#/$defs/queue" },
+    "coverage": { "$ref": "#/$defs/coverage" },
+    "earliest_known": { "$ref": "#/$defs/earliest_known" },
+    "first_observed": { "$ref": "#/$defs/first_observed" },
+    "current_head": { "$ref": "#/$defs/current_head" },
+    "prior_mention": { "$ref": "#/$defs/prior_mention" },
+    "reviewed_revision": { "$ref": "#/$defs/reviewed_revision" },
+    "crawler_snapshot": { "$ref": "#/$defs/crawler_snapshot" },
+    "migration": { "$ref": "#/$defs/migration" }
+  },
+  "$defs": {
+    "queue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "priority", "url"],
+      "properties": {
+        "title": { "type": ["string", "null"] },
+        "priority": { "type": ["integer", "null"], "minimum": 0 },
+        "url": { "type": ["string", "null"] }
+      }
+    },
+    "coverage_source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "ref", "revision", "checked_utc", "scope"],
+      "properties": {
+        "source": {
+          "enum": [
+            "legacy_state",
+            "triage_digest",
+            "idea_index",
+            "social_queue",
+            "explicit_record",
+            "other"
+          ]
+        },
+        "ref": { "type": ["string", "null"] },
+        "revision": { "type": ["string", "null"] },
+        "checked_utc": { "type": ["string", "null"], "format": "date-time" },
+        "scope": { "type": ["string", "null"] }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sources", "complete", "note"],
+      "properties": {
+        "sources": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/coverage_source" }
+        },
+        "complete": { "type": "boolean" },
+        "note": { "type": ["string", "null"] }
+      }
+    },
+    "earliest_known": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "utc", "source", "evidence"],
+      "properties": {
+        "status": { "enum": ["known", "unknown"] },
+        "utc": { "type": ["string", "null"], "format": "date-time" },
+        "source": {
+          "enum": [
+            "first_observed",
+            "crawler_snapshot",
+            "legacy_seen",
+            "triage_digest",
+            "idea_index",
+            "review",
+            "prior_mention",
+            "explicit_record",
+            "unknown"
+          ]
+        },
+        "evidence": { "type": ["string", "null"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "known" } } },
+          "then": { "properties": { "utc": { "type": "string" } } }
+        },
+        {
+          "if": { "properties": { "status": { "const": "unknown" } } },
+          "then": { "properties": { "utc": { "type": "null" } } }
+        }
+      ]
+    },
+    "first_observed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "utc", "source", "evidence"],
+      "properties": {
+        "status": { "enum": ["known", "unknown"] },
+        "utc": { "type": ["string", "null"], "format": "date-time" },
+        "source": {
+          "enum": ["crawler_poll", "explicit_record", "legacy_migration", "unknown"]
+        },
+        "evidence": { "type": ["string", "null"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "known" } } },
+          "then": { "properties": { "utc": { "type": "string" } } }
+        },
+        {
+          "if": { "properties": { "status": { "const": "unknown" } } },
+          "then": { "properties": { "utc": { "type": "null" } } }
+        }
+      ]
+    },
+    "current_head": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "revision", "revision_kind", "observed_utc", "source", "evidence"],
+      "properties": {
+        "status": { "enum": ["known", "unknown"] },
+        "revision": { "type": ["string", "null"] },
+        "revision_kind": {
+          "enum": ["pr_head_sha", "pr_updated_at", "unknown"]
+        },
+        "observed_utc": { "type": ["string", "null"], "format": "date-time" },
+        "source": { "enum": ["crawler_snapshot", "explicit_record", "unknown"] },
+        "evidence": { "type": ["string", "null"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "known" } } },
+          "then": {
+            "properties": {
+              "revision": { "type": "string", "minLength": 1 },
+              "revision_kind": { "enum": ["pr_head_sha", "pr_updated_at"] }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "status": { "const": "unknown" } } },
+          "then": {
+            "properties": {
+              "revision": { "type": "null" },
+              "revision_kind": { "const": "unknown" }
+            }
+          }
+        }
+      ]
+    },
+    "mention_source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "ref", "revision", "observed_utc", "evidence"],
+      "properties": {
+        "source": {
+          "enum": [
+            "legacy_state",
+            "triage_digest",
+            "idea_index",
+            "social_queue",
+            "explicit_record",
+            "other"
+          ]
+        },
+        "ref": { "type": ["string", "null"] },
+        "revision": { "type": ["string", "null"] },
+        "observed_utc": { "type": ["string", "null"], "format": "date-time" },
+        "evidence": { "type": ["string", "null"] }
+      }
+    },
+    "prior_mention": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "present",
+        "sources",
+        "checked_sources",
+        "first_mentioned_utc",
+        "evidence"
+      ],
+      "properties": {
+        "status": { "enum": ["present", "absent", "unknown"] },
+        "present": { "type": ["boolean", "null"] },
+        "sources": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/mention_source" }
+        },
+        "checked_sources": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        },
+        "first_mentioned_utc": { "type": ["string", "null"], "format": "date-time" },
+        "evidence": { "type": ["string", "null"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "present" } } },
+          "then": {
+            "properties": {
+              "present": { "const": true },
+              "sources": { "minItems": 1 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "status": { "const": "absent" } } },
+          "then": {
+            "properties": {
+              "present": { "const": false },
+              "sources": { "maxItems": 0 },
+              "checked_sources": { "minItems": 1 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "status": { "const": "unknown" } } },
+          "then": { "properties": { "present": { "type": "null" } } }
+        }
+      ]
+    },
+    "review_history_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "revision_kind",
+        "reviewed_utc",
+        "review_ref",
+        "reviewer",
+        "evidence",
+        "head_match"
+      ],
+      "properties": {
+        "revision": { "type": ["string", "null"] },
+        "revision_kind": {
+          "enum": [
+            "pr_head_sha",
+            "pr_updated_at",
+            "digest_commit",
+            "index_revision",
+            "unknown"
+          ]
+        },
+        "reviewed_utc": { "type": ["string", "null"], "format": "date-time" },
+        "review_ref": { "type": ["string", "null"] },
+        "reviewer": { "type": ["string", "null"] },
+        "evidence": { "type": ["string", "null"] },
+        "head_match": { "type": ["boolean", "null"] }
+      }
+    },
+    "reviewed_revision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "revision",
+        "revision_kind",
+        "reviewed_utc",
+        "review_ref",
+        "reviewer",
+        "evidence",
+        "head_match",
+        "history"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "reviewed",
+            "reviewed_stale",
+            "reviewed_head_unknown",
+            "reviewed_revision_unknown",
+            "not_reviewed",
+            "unknown"
+          ]
+        },
+        "revision": { "type": ["string", "null"] },
+        "revision_kind": {
+          "enum": [
+            "pr_head_sha",
+            "pr_updated_at",
+            "digest_commit",
+            "index_revision",
+            "unknown"
+          ]
+        },
+        "reviewed_utc": { "type": ["string", "null"], "format": "date-time" },
+        "review_ref": { "type": ["string", "null"] },
+        "reviewer": { "type": ["string", "null"] },
+        "evidence": { "type": ["string", "null"] },
+        "head_match": { "type": ["boolean", "null"] },
+        "history": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/review_history_entry" }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "reviewed" } } },
+          "then": {
+            "properties": {
+              "revision": { "type": "string", "minLength": 1 },
+              "revision_kind": {
+                "enum": ["pr_head_sha", "pr_updated_at", "digest_commit", "index_revision"]
+              },
+              "review_ref": { "type": "string", "minLength": 1 },
+              "evidence": { "type": "string", "minLength": 1 },
+              "head_match": { "const": true }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "status": { "const": "reviewed_stale" } } },
+          "then": {
+            "properties": {
+              "revision": { "type": "string", "minLength": 1 },
+              "revision_kind": {
+                "enum": ["pr_head_sha", "pr_updated_at", "digest_commit", "index_revision"]
+              },
+              "review_ref": { "type": "string", "minLength": 1 },
+              "evidence": { "type": "string", "minLength": 1 },
+              "head_match": { "const": false }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "status": { "const": "reviewed_head_unknown" } } },
+          "then": {
+            "properties": {
+              "revision": { "type": "string", "minLength": 1 },
+              "revision_kind": {
+                "enum": ["pr_head_sha", "pr_updated_at", "digest_commit", "index_revision"]
+              },
+              "review_ref": { "type": "string", "minLength": 1 },
+              "evidence": { "type": "string", "minLength": 1 },
+              "head_match": { "type": "null" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "status": { "const": "reviewed_revision_unknown" } } },
+          "then": {
+            "properties": {
+              "revision": { "type": "null" },
+              "revision_kind": { "const": "unknown" },
+              "review_ref": { "type": "string", "minLength": 1 },
+              "evidence": { "type": "string", "minLength": 1 },
+              "head_match": { "type": "null" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "status": { "const": "not_reviewed" } } },
+          "then": {
+            "properties": {
+              "revision": { "type": "null" },
+              "revision_kind": { "const": "unknown" },
+              "evidence": { "type": "string", "minLength": 1 },
+              "head_match": { "type": "null" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "status": { "const": "unknown" } } },
+          "then": {
+            "properties": {
+              "revision": { "type": "null" },
+              "revision_kind": { "const": "unknown" },
+              "head_match": { "type": "null" }
+            }
+          }
+        }
+      ]
+    },
+    "snapshot_history_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observed_utc", "latest_updated_utc", "change", "state"],
+      "properties": {
+        "observed_utc": { "type": ["string", "null"], "format": "date-time" },
+        "latest_updated_utc": { "type": ["string", "null"], "format": "date-time" },
+        "change": { "enum": ["first_seen", "updated", "unchanged", "unknown", null] },
+        "state": { "enum": ["open", "closed", null] }
+      }
+    },
+    "crawler_snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["latest_updated_utc", "change", "state", "note", "history"],
+      "properties": {
+        "latest_updated_utc": { "type": ["string", "null"], "format": "date-time" },
+        "change": { "enum": ["first_seen", "updated", "unchanged", "unknown", null] },
+        "state": { "enum": ["open", "closed", null] },
+        "note": { "type": ["string", "null"] },
+        "history": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/snapshot_history_entry" }
+        }
+      }
+    },
+    "migration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "migrated_utc",
+        "from_schema",
+        "source_snapshot",
+        "unknown_fields",
+        "notes"
+      ],
+      "properties": {
+        "migrated_utc": { "type": "string", "format": "date-time" },
+        "from_schema": { "type": "string" },
+        "source_snapshot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["checked_utc", "scanned"],
+          "properties": {
+            "checked_utc": { "type": ["string", "null"], "format": "date-time" },
+            "scanned": { "type": ["integer", "null"], "minimum": 0 }
+          }
+        },
+        "unknown_fields": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        },
+        "notes": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}
