@@ -600,3 +600,17 @@ Values are server decode ms/token, with differences calculated before rounding. 
 Evaluate inline slot passing directly in a separate trace-off series. Never subtract estimates from the earlier series. Use four fresh private launches in chronological order A1=0, B1=1, B2=1, A2=0. Confirm mode from the process environment and launch order from nonoverlapping sample windows. Only PROJECT varies. Keep the b054ca0 cross-prompt protocol, 4500 MiB split allocation, 10920 slots, guarded preflight, exclusive GPU lock and private loopback 1248. Stop at the first guard or validation failure and preserve partial evidence. No retries.
 
 Run the same independent 16-token warmup followed by lighthouse, cloud guide and library code at 384 generated tokens each. Verify all warmup and measured hashes, prompt counts, zero reuse, length stop, stream completion, identity, samples and clean shutdown before continuing. Keep warmups separate. Compare B1−A1 and B2−A2 in predicted ms/token for each fixture, always mode 1 minus mode 0. Negative favors inline slots. Use unrounded request memory ≤1% and I/O ≤2% for both sides. Require all 12 measured matches and six qualifying differences with one strict sign for a set-wide direction. Otherwise report inconclusive and retain each qualified contrast separately. Mode 1 occupies both inner launches. Nonlinear drift, fixed prompt order and shared expert-cache history limit interpretation.
+
+### Inline-only result
+
+**Inconclusive across the three prompts.** Five qualifying comparisons favored PROJECT=1. The first baseline cloud-guide request had 2.7482% I/O pressure, above the 2% limit, leaving only one qualifying order for that fixture. All 12 visible outputs matched their fixed references. The lighthouse and library-code prompts each favored inline slots in both orders.
+
+[Recorded settings and pressure](slot-abba.json) confirm the A1, B1, B2, A2 mode mapping. Server environments and nonoverlapping sample windows were checked against the planned sequence. Each launch allocated 10920 slots with 5415.2 MiB free before allocation. A1 and B1 each waited through one high preflight window before passing. Separate warmups matched the reference. A1 warmup exceeded the memory limit and B1 warmup exceeded both limits. Sampled CPU and GPU peaks were 83 °C and 77.38 °C. No guard failed and no arm was retried.
+
+| Fixture | A1 (0) | B1 (1) | B2 (1) | A2 (0) | B1 − A1 | B2 − A2 |
+|---|---:|---:|---:|---:|---:|---:|
+| Lighthouse | 23.2312 | 22.5224 | 22.3606 | 23.0071 | −0.7088 | −0.6465 |
+| Cloud guide | 24.4827 | 23.6853 | 23.5235 | 24.1977 | Excluded | −0.6743 |
+| Library code | 25.6482 | 25.1356 | 24.9897 | 25.4351 | −0.5127 | −0.4454 |
+
+Times and signed differences are server decode ms/token, computed before rounding. Mode 1 occupied both inner launches. The fixed sequence cannot distinguish a mode effect from nonlinear drift or separate prompt identity from cache history. Dispatch was checked separately. No effects were estimated by subtraction across studies. Defaults remain unchanged.
