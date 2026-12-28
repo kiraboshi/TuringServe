@@ -476,3 +476,24 @@ One separate diagnostic changed only TURINGSERVE_Q4_PROJECT from 0 to 2 relative
 | 384-token fixture 0 | 383/383 | 13421 | 5771984896 | 0.011% / 0.122% |
 
 The warmup exceeded the memory pressure limit and is excluded from measurement. Its output hash matched the earlier warmup. The measured response matched the fixed fixture hash with 56 prompt tokens, zero cached tokens, length finish and stream completion. Each measured decode step reported 40 pairs versus zero on the corresponding PROJECT=0 step at split position 1. Misses and payload agreed step by step. Both comparisons exclude prefill. This verifies paired projection dispatch for this request only. No throughput comparison was performed.
+
+### Trace-off projection timing
+
+PROJECT=2 had lower decode time per token than PROJECT=0 at positions 2, 3 and 4 in both orders. For these six individual comparisons, throughput increased by 2.57% to 3.80%, calculated as 100 × (A ms/token ÷ B ms/token − 1). This is one repeated synthetic prompt in one ABBA series. It does not establish the effect for other prompts, longer sessions or concurrent clients. No defaults changed.
+
+A was PROJECT=0 and B was PROJECT=2. Four fresh single-slot servers ran A1, B1, B2, A2 in that order with one separate 16-token warmup and four back-to-back uncached 384-token responses each. The executable, seven mapped libraries and flags matched the split reference. Only PROJECT changed between arms. Tracing and the blocking-wait override were unset. Pair dispatch was observed in the separate diagnostic above and was unobserved during timing.
+
+All arms passed the saved five-second preflight and allocated 10920 slots (4498.8 MiB under the 4500 MiB cap) with 5415.2 MiB free before allocation. AC, exclusive GPU use, clock samples, throttle counts, temperature and cleanup were checked before advancing. Sampled CPU and GPU peaks were 84 °C and 78.06 °C. All four warmup hashes and all 16 measured hashes matched. No arm was repeated or replaced.
+
+[Aggregate and pressure evidence](project-abba.json) includes every measured position. Each arm column is server predicted milliseconds divided by 384. Both differences are B minus A in ms/token, calculated before rounding. Only positions passing in all four arms count toward the direction check. No common position, a tie or inconsistent signs would be inconclusive.
+
+| Position | A1 | B1 | B2 | A2 | B1 − A1 | B2 − A2 |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 23.2517 | 22.1284 | 22.9575 | 22.8138 | Excluded | Excluded |
+| 2 | 22.7622 | 22.0197 | 22.1938 | 22.7644 | −0.7425 | −0.5706 |
+| 3 | 22.7117 | 21.9811 | 22.1202 | 22.9600 | −0.7306 | −0.8398 |
+| 4 | 22.7420 | 21.9756 | 22.1494 | 22.9854 | −0.7664 | −0.8360 |
+
+Position 1 exceeded the unrounded request pressure limits in A1 (1.3268% memory) and B2 (2.2445% I/O). The independent A1 warmup also exceeded the memory threshold. Warmups never enter comparisons. Use the [comparison script](../../../scripts/q4/compare_project.py) with four local raw run directories or portable packets in launch order. It checks the response evidence and pressure limits. Verify server configuration, warmup hashes and guard logs separately.
+
+    python3 scripts/q4/compare_project.py timedA1 timedB1 timedB2 timedA2

@@ -1,0 +1,218 @@
+{
+  "arms": {
+    "A1": [
+      {
+        "position": 1,
+        "ms_per_token": 23.25170572916667,
+        "psi_memory_pct": 1.3267657680646732,
+        "psi_io_pct": 1.7005994836918503,
+        "pressure_excluded": true
+      },
+      {
+        "position": 2,
+        "ms_per_token": 22.7621953125,
+        "psi_memory_pct": 0.15895247413269842,
+        "psi_io_pct": 0.3842392771532682,
+        "pressure_excluded": false
+      },
+      {
+        "position": 3,
+        "ms_per_token": 22.711682291666666,
+        "psi_memory_pct": 0.06692415904991013,
+        "psi_io_pct": 0.226250019417929,
+        "pressure_excluded": false
+      },
+      {
+        "position": 4,
+        "ms_per_token": 22.74203125,
+        "psi_memory_pct": 0.040926652546483304,
+        "psi_io_pct": 0.2004699604728501,
+        "pressure_excluded": false
+      }
+    ],
+    "B1": [
+      {
+        "position": 1,
+        "ms_per_token": 22.1284140625,
+        "psi_memory_pct": 0.29120676190595773,
+        "psi_io_pct": 0.6972706531915247,
+        "pressure_excluded": false
+      },
+      {
+        "position": 2,
+        "ms_per_token": 22.01973177083333,
+        "psi_memory_pct": 0.12010044840215521,
+        "psi_io_pct": 0.30948198191563636,
+        "pressure_excluded": false
+      },
+      {
+        "position": 3,
+        "ms_per_token": 21.981062499999997,
+        "psi_memory_pct": 0.4112173598292214,
+        "psi_io_pct": 0.5592339349196891,
+        "pressure_excluded": false
+      },
+      {
+        "position": 4,
+        "ms_per_token": 21.975643229166668,
+        "psi_memory_pct": 0.17481362596621616,
+        "psi_io_pct": 0.35044537793303315,
+        "pressure_excluded": false
+      }
+    ],
+    "B2": [
+      {
+        "position": 1,
+        "ms_per_token": 22.957481770833336,
+        "psi_memory_pct": 0.15679191402740197,
+        "psi_io_pct": 2.2444765147812875,
+        "pressure_excluded": true
+      },
+      {
+        "position": 2,
+        "ms_per_token": 22.193791666666666,
+        "psi_memory_pct": 0.20469684414325173,
+        "psi_io_pct": 1.925924966537542,
+        "pressure_excluded": false
+      },
+      {
+        "position": 3,
+        "ms_per_token": 22.120156249999997,
+        "psi_memory_pct": 0.006740136443124032,
+        "psi_io_pct": 0.17234078076594792,
+        "pressure_excluded": false
+      },
+      {
+        "position": 4,
+        "ms_per_token": 22.149393229166666,
+        "psi_memory_pct": 0.005959590028499324,
+        "psi_io_pct": 0.3395759032813427,
+        "pressure_excluded": false
+      }
+    ],
+    "A2": [
+      {
+        "position": 1,
+        "ms_per_token": 22.8137578125,
+        "psi_memory_pct": 0.02285349922447385,
+        "psi_io_pct": 0.17131573062237718,
+        "pressure_excluded": false
+      },
+      {
+        "position": 2,
+        "ms_per_token": 22.764372395833334,
+        "psi_memory_pct": 0.15870140620759027,
+        "psi_io_pct": 0.3052254676465042,
+        "pressure_excluded": false
+      },
+      {
+        "position": 3,
+        "ms_per_token": 22.959966145833334,
+        "psi_memory_pct": 0.011246691729876968,
+        "psi_io_pct": 0.4008983627111668,
+        "pressure_excluded": false
+      },
+      {
+        "position": 4,
+        "ms_per_token": 22.98539583333333,
+        "psi_memory_pct": 0.0377577654022233,
+        "psi_io_pct": 0.3313880280877717,
+        "pressure_excluded": false
+      }
+    ]
+  },
+  "b_minus_a_ms_per_token": [
+    {
+      "position": 1,
+      "AB": null,
+      "BA": null
+    },
+    {
+      "position": 2,
+      "AB": -0.7424635416666696,
+      "BA": -0.570580729166668
+    },
+    {
+      "position": 3,
+      "AB": -0.730619791666669,
+      "BA": -0.8398098958333371
+    },
+    {
+      "position": 4,
+      "AB": -0.7663880208333325,
+      "BA": -0.8360026041666657
+    }
+  ],
+  "common_positions": [
+    2,
+    3,
+    4
+  ],
+  "direction": "lower B ms/token at all common positions",
+  "guards": {
+    "A1": {
+      "project": 0,
+      "preflight": [
+        {
+          "memory_pct": 0.9773653834629312,
+          "io_pct": 1.4430610722465391
+        }
+      ],
+      "peak_cpu_c": 76.0,
+      "peak_gpu_c": 72.53,
+      "free_before_mib": 5415.2,
+      "warmup_pct": {
+        "memory": 1.246833680906897,
+        "io": 1.3264404451078733
+      }
+    },
+    "B1": {
+      "project": 2,
+      "preflight": [
+        {
+          "memory_pct": 0.5306591278903172,
+          "io_pct": 1.479705416347101
+        }
+      ],
+      "peak_cpu_c": 79.0,
+      "peak_gpu_c": 76.53,
+      "free_before_mib": 5415.2,
+      "warmup_pct": {
+        "memory": 0.19461988528510632,
+        "io": 1.3814359879287237
+      }
+    },
+    "B2": {
+      "project": 2,
+      "preflight": [
+        {
+          "memory_pct": 0.01751600585673498,
+          "io_pct": 0.3302442512156961
+        }
+      ],
+      "peak_cpu_c": 84.0,
+      "peak_gpu_c": 78.06,
+      "free_before_mib": 5415.2,
+      "warmup_pct": {
+        "memory": 0.024821832640715014,
+        "io": 0.2840453081474702
+      }
+    },
+    "A2": {
+      "project": 0,
+      "preflight": [
+        {
+          "memory_pct": 0.0810878547746564,
+          "io_pct": 0.8915852686270213
+        }
+      ],
+      "peak_cpu_c": 84.0,
+      "peak_gpu_c": 78.06,
+      "free_before_mib": 5415.2,
+      "warmup_pct": {
+        "memory": 0.0768782969253546,
+        "io": 0.9714828749092086
+      }
+    }
+  }
+}
