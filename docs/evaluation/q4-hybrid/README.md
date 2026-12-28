@@ -567,3 +567,16 @@ A separate guarded launch changed PROJECT to 1 using the paired diagnostic's set
 | 384-token fixture 0 | 383/383 | 13421 | 5771984896 | 0.495% / 1.765% |
 
 Both visible hashes matched the archived references. Every decode step matched the corresponding PROJECT=0 split diagnostic on misses and payload. This confirms inline-only dispatch on the tested request. The trace does not measure its speed benefit.
+
+### Frozen incremental pairing plan
+
+Use four fresh trace-off servers in this order. A1 and A2 select PROJECT=1 (inline only). B1 and B2 select PROJECT=2 (pairing eligible). Verify each effective environment and sample chronology independently of the folder names.
+
+| Launch | Label | PROJECT | Contrast contribution |
+|---|---|---:|---|
+| 1 | A1 | 1 | Subtract from B1 |
+| 2 | B1 | 2 | B1 − A1 |
+| 3 | B2 | 2 | B2 − A2 |
+| 4 | A2 | 1 | Subtract from B2 |
+
+Use the cross-prompt protocol above with its existing settings, checks, preflight, stop rules and no retries. Each launch runs the separate fixed warmup followed by lighthouse, clouds and library code. Both signed comparisons use PROJECT=2 minus PROJECT=1 in predicted milliseconds per token. Negative favors mode 2. Require all twelve measured hashes to match and all six contrasts to pass pressure limits and have one strict sign for a set-wide direction. Otherwise report the set result as inconclusive. Show each order separately. This design balances linear drift but mode 2 always occupies the inner launches. A nonlinear time effect can mimic a mode difference. Mode 0 is outside this comparison.
