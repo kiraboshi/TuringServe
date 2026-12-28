@@ -84,6 +84,18 @@ class TriageMatching(unittest.TestCase):
                 ref, = extract_refs(good, "triage", "test")
                 self.assertEqual((ref.repo, ref.kind, ref.number), ("ggml-org/llama.cpp", "pull", 34310))
 
+    def test_ambiguous_destinations(self):
+        base = "https://github.com/ggml-org/llama.cpp/pull/34310"
+        for url in (base + "/../34311", base + "/files/../../34311", base + "/%2e%2e/34311",
+                    base + ";suffix", base + ",suffix", "https://example.org/search?q=" + base,
+                    "https://example.org/?ref=ggml-org/llama.cpp#34310"):
+            with self.subTest(url=url):
+                self.assertEqual(extract_refs(f"[entry]({url})", "triage", "test"), [])
+        for suffix in ("/", "/files#diff-a", "/commits/abcdef1234", "?w=1", ", see above", "; next"):
+            with self.subTest(suffix=suffix):
+                ref, = extract_refs(base + suffix, "triage", "test")
+                self.assertEqual(ref.number, 34310)
+
     def test_detects_three_published_examples(self):
         text = "\n".join(
             [

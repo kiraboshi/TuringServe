@@ -16,20 +16,24 @@ from pathlib import Path
 from typing import Sequence
 
 
+# Recognize standalone references and common Markdown link destinations.
+# A URL or key embedded in another URL's query is not a separate citation.
+START = r"(?<![^\s(\[<*`])"
+END = r"(?=$|[\s)\]>*`]|[.,;](?=$|\s))"
 GITHUB_URL_RE = re.compile(
-    r"(?<![\w./@:-])(?:https?://)?github\.com/"
+    START + r"(?:https?://)?github\.com/"
     r"(?P<repo>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/"
-    r"(?P<kind>pull|issues)/(?P<number>[0-9]+)(?=$|[/?#\s)\]>,;*`]|\.(?!\w))"
-    r"(?:[/?#][^\s)\]>,;]*)?",
+    r"(?P<kind>pull|issues)/(?P<number>[0-9]+)"
+    r"(?:/(?:files|checks|commits(?:/[a-f0-9]{7,64})?))?/?"
+    r"(?:[?#][^\s)\]>,;]*)?" + END,
     re.IGNORECASE,
 )
 
-# Explicit keys such as pr:owner/repo#123 or issue:owner/repo#123, plus bare
-# owner/repo#123 references used by Markdown indexes. Bare "#123" is ignored.
+# Bare "#123" is ignored. Unprefixed repo references default to pull requests.
 KEY_OR_REPO_RE = re.compile(
-    r"(?<![\w./@:-])(?:(?P<prefix>pr|issue):)?"
+    START + r"(?:(?P<prefix>pr|issue):)?"
     r"(?P<repo>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)"
-    r"#(?P<number>[0-9]+)(?=$|[\s)\]>,;*`]|\.(?!\w))",
+    r"#(?P<number>[0-9]+)" + END,
     re.IGNORECASE,
 )
 
