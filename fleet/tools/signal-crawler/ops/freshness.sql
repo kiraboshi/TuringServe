@@ -18,3 +18,15 @@ LEFT JOIN LATERAL (
   WHERE f.arm_id = e.arm_id AND f.finished_at IS NOT NULL
   ORDER BY f.finished_at DESC, f.run_id DESC LIMIT 1
 ) r ON true ORDER BY e.arm_id;
+
+-- Cursor writes track ingested items. A successful empty page does not
+-- necessarily advance a cursor. Historical partitions may still be present.
+SELECT arm_id, count(*) AS known_partitions,
+       count(*) FILTER (WHERE incomplete) AS incomplete,
+       count(*) FILTER (WHERE updated_at > now() - interval '15 minutes') AS recently_written
+FROM signal.cursors WHERE arm_id IN ('live-bsky-search-20261228','live-mastodon-tag-20261228')
+GROUP BY arm_id ORDER BY arm_id;
+
+SELECT count(*) AS duplicate_current_post_uids
+FROM (SELECT post_uid FROM signal.observations
+      WHERE current GROUP BY post_uid HAVING count(*) > 1) AS duplicates;
