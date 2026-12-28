@@ -51,3 +51,40 @@ The before snapshot must be read and logged between the saved warmup
 and next request start. The after snapshot read follows the last response
 and may precede saving the last row. Its record follows the row and
 precedes supervisor cleanup.
+
+## Connecting independent reviews to the null overhead scorer
+
+Use the Python entry point below from the package directory. The two
+pins must arrive through independently authenticated channels outside the
+evidence folder. Each pin is a tuple of the canonical reviewer ID and
+the lowercase SHA-256 digest of the exact bytes of that review file.
+The caller must verify reviewer identity, independence and role. A digest
+computed from an untrusted file itself cannot establish those facts.
+
+```python
+from integrate import evaluate
+
+result = evaluate(null_folder, tier, safety=safety_file, audit=audit_file,
+                  safety_pin=trusted_safety_pin, audit_pin=trusted_audit_pin)
+```
+
+Each reviewer supplies a separate JSON object with exactly these fields.
+
+- `role` is `safety` or `audit`. The two `reviewer` IDs must be distinct
+  lowercase identifiers using letters, digits, dots, underscores, @ or
+  hyphens and beginning with a letter or digit.
+- `design` is `null`, `tier` names the single extra monitoring tier and
+  `schedule_sha256` pins the complete predicted.json file.
+- `arms` contains all 16 records in schedule order. For each record include
+  run_id, design, block, position, arm, extra_tier, hint, pid, start_ticks,
+  prompt_us, hashes and approved. Include all three integer microsecond
+  values in row order. The hashes object maps the four evidence filenames
+  to their SHA-256 hex digests. Each reviewer must explicitly approve each
+  arm with a JSON boolean true. The safety reviewer checks the operating
+  safeguards. The auditor verifies provenance, assignment and evidence.
+
+The adapter revalidates the raw null folder and compares both reviews to
+those results. It scores only validated timings and returns the two pins
+for traceability. Rejected inputs produce no score. Reviewed evidence can
+still fail the overhead limit. Check overhead_pass. The synthetic review
+builder in test_integrate.py is solely a test fixture.

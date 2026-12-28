@@ -1,0 +1,128 @@
+"""Synthetic review records only. No live evidence or reviewer credentials."""
+import json
+import tempfile
+import unittest
+from fractions import Fraction
+from hashlib import sha256
+from pathlib import Path
+
+from integrate import evaluate
+from overhead import PIN
+from test_validate import build
+
+
+class Integration(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.base = Path(temp.name)
+        self.root = self.base / 'null'
+        self.root.mkdir()
+        build(self.root, 'null')
+        self.args = {}
+        self.reviews = {}
+        # Independent fixture oracle from the raw files, without using validate().
+        arms = []
+        for i in range(16):
+            folder = self.root / str(i)
+            pending = json.loads((folder / 'pending.json').read_bytes())
+            arm = {k: pending[k] for k in ('run_id','design','block','position','arm','extra_tier','hint')}
+            arm.update(pid=300+i, start_ticks=10110+4000*i, approved=True,
+                       prompt_us=[812153]*3, hashes={p.name:sha256(p.read_bytes()).hexdigest()
+                                                    for p in folder.iterdir()})
+            arms.append(arm)
+        for role in ('audit', 'safety'):
+            self.reviews[role] = dict(role=role, reviewer='synthetic-'+role, tier='extra',
+                                      design='null', schedule_sha256=PIN,
+                                      arms=json.loads(json.dumps(arms)))
+            self.write(role)
+
+    def write(self, role):
+        doc = self.reviews[role]
+        path = self.base / role
+        raw = json.dumps(doc).encode()
+        path.write_bytes(raw)
+        self.args[role] = path
+        self.args[role+'_pin'] = ('synthetic-'+role, sha256(raw).hexdigest())
+
+    def evaluate(self):
+        return evaluate(self.root, 'extra', **self.args)
+
+    def test_actual_denominators_and_directions(self):
+        # B is second in 01 and first in 23. A one-microsecond change
+        # survives even though the server's printed hundredths are identical.
+        for index, pos, changed in ((1,1,812154),(2,2,812152)):
+            d = self.root / str(index)
+            for name in ('pending.json','private.jsonl'):
+                path = d / name
+                pieces = path.read_text().split('812.153')
+                path.write_text('812.153'.join(pieces[:pos+1])+'812.'+str(changed%1000)
+                                +'812.153'.join(pieces[pos+1:]))
+                for role, doc in self.reviews.items():
+                    arm = doc['arms'][index]
+                    arm['hashes'][name] = sha256(path.read_bytes()).hexdigest()
+                    arm['prompt_us'][pos] = changed
+                    self.write(role)
+        result = self.evaluate()
+        self.assertTrue(result['overhead_pass'])
+        self.assertEqual(len(result['shifts']),16)
+        self.assertEqual([s['d'] for s in result['shifts']],
+                         [Fraction(1,812153),0,0,Fraction(-1,812153)]+[0]*12)
+
+    def test_untrusted_and_reused(self):
+        for key, val in [('audit_pin',None), ('safety_pin',('synthetic-audit','0'*64)),
+                         ('audit',self.args['safety']), ('safety_pin',('synthetic-safety','0'*64))]:
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                evaluate(self.root,'extra',**{**self.args,key:val})
+        self.args['audit'].write_bytes(self.args['audit'].read_bytes()+b' ')
+        with self.assertRaises(ValueError):self.evaluate()
+
+    def test_even_pinned_mismatches(self):
+        for role in self.reviews:
+            raw = json.dumps(self.reviews[role])
+            for key,value in [('approved',False),('approved',1),('tier','other'),('role','other'),
+                              ('reviewer','other'),('schedule_sha256','wrong'),('design','primed'),
+                              ('run_id','run0'),('pid',999),('start_ticks',1),('hashes',{}),
+                              ('prompt_us',[812153,812154,812153]),('extra_tier','mixed'),('block',False)]:
+                doc = self.reviews[role] = json.loads(raw)
+                (doc if key in doc else doc['arms'][1])[key] = value
+                self.write(role)
+                with self.subTest(role=role,key=key),self.assertRaises(ValueError):self.evaluate()
+            doc = self.reviews[role] = json.loads(raw)
+            doc['arms'].pop()
+            self.write(role)
+            with self.assertRaises(ValueError):self.evaluate()
+            self.reviews[role] = json.loads(raw)
+            self.write(role)
+
+    def test_evidence_byte_drift(self):
+        f = self.root/'5'/'events.json'
+        f.write_bytes(f.read_bytes()+b' ')
+        with self.assertRaisesRegex(ValueError,'review mismatch'):self.evaluate()
+
+    def test_mixed_tiers_and_primed(self):
+        for name in ('pending.json','private.jsonl'):
+            p=self.root/'1'/name
+            p.write_text(p.read_text().replace('"extra"','"other"'))
+        with self.assertRaisesRegex(ValueError,'assignment'):self.evaluate()
+        self.root=self.base/'primed'
+        self.root.mkdir()
+        build(self.root,'primed')
+        with self.assertRaisesRegex(ValueError,'assignment'):self.evaluate()
+
+    def test_reviewed_evidence_can_fail_gate(self):
+        for i,arm in enumerate(self.reviews['audit']['arms']):
+            if arm['arm'] != 'B':
+                continue
+            for name in ('pending.json','private.jsonl','server.log'):
+                p = self.root/str(i)/name
+                old,new = ('812.15','820.15') if name=='server.log' else ('812.153','820.153')
+                p.write_text(p.read_text().replace(old,new))
+                for doc in self.reviews.values():
+                    doc['arms'][i]['hashes'][name]=sha256(p.read_bytes()).hexdigest()
+                    doc['arms'][i]['prompt_us']=[820153]*3
+        for role in self.reviews:
+            self.write(role)
+        result=self.evaluate()
+        self.assertEqual(result['median'],Fraction(8000,812153))
+        self.assertFalse(result['overhead_pass'])
