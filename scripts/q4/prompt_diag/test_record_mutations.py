@@ -98,3 +98,24 @@ class Mutations(unittest.TestCase):
         mutate(lambda row:row['timings'].update(prompt_ms='812.153'))
         mutate(lambda row:row['evidence'].update(cache=0))
         for value in (None,float('nan'),0):mutate(lambda row:row.update(end_s=value))
+
+    def test_second_prime_supervisor_and_stream(self):
+        def drop_post(a,s,e):
+            e.pop([i for i,(k,_) in enumerate(e) if k=='post'][3])
+        self.reject(drop_post)
+        for offset in (0,1,2):
+            def drop_event(a,s,e):
+                idx=next(i for i,(_,k,v) in enumerate(s) if k=='row' and v['position']==3)
+                s.pop(idx-offset)
+            with self.subTest(offset=offset):self.reject(drop_event)
+
+    def test_second_prime_marker_deletions(self):
+        path=self.root/'0'/'server.log'
+        lines=path.read_text().splitlines(True)
+        for marker in ('forcing full prompt','erased invalidated','cached n_tokens = 0,',
+                       'created context checkpoint 1','created context checkpoint 2'):
+            remaining=[x for x in lines if 'task 4 | '+marker not in x]
+            self.assertEqual(len(remaining),len(lines)-1)
+            path.write_text(''.join(remaining))
+            with self.subTest(marker=marker),self.assertRaisesRegex(ValueError,'ordered reset'):
+                validate(self.root,'primed','extra')

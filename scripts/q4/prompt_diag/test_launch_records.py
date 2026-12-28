@@ -113,3 +113,15 @@ class LaunchRecords(unittest.TestCase):
                                             for f in (self.root/str(i)).iterdir()})
         for tier,extra in [('extra',None),('extra','other'),('safety-only','safety-only')]:
             with self.assertRaisesRegex(ValueError,'primed tier mismatch'):self.check(tier,extra)
+
+    def test_reserved_null_extra_tier(self):
+        self.doc['tier']='safety-only'
+        for i,arm in enumerate(self.doc['launches']):
+            if arm['arm']=='B':
+                arm['extra_tier']='safety-only'
+                for name in ('pending.json','private.jsonl'):
+                    p=self.root/str(i)/name
+                    p.write_text(p.read_text().replace('"extra"','"safety-only"'))
+        self.pin=self.write()
+        with self.assertRaisesRegex(ValueError,'reserved extra tier'):
+            self.check('safety-only')

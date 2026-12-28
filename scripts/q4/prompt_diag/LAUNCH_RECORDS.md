@@ -36,3 +36,5 @@ function produces no approval or timing score. The existing scoring
 functions do not call it automatically. Authentication of the supervisor,
 boot continuity, collection freshness and independence of the launch
 record remain external responsibilities.
+
+The name safety-only is reserved and cannot identify an extra tier in either comparison.
