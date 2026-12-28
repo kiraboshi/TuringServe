@@ -12,6 +12,17 @@ batch, tier, completion status, ordered manifest and live object identities.
 The test simulates delivery of the expected receipt digest separately.
 This does not authenticate a producer or establish pre-seal history.
 
+Pass the same keyword argument `tier` to `completion` and `SyntheticReader`.
+Both default to `extra`. Only primed comparisons accept `safety-only`.
+Admission rejects a receipt for a different tier. Validation also checks
+the actual arm assignments against that tier.
+
+`details()` returns validated arms and per-arm counter samples. The tests
+compare all four hashes per arm, exact prompt timings and counter values
+against the path reader. `rehearse()` returns per-arm sample counts.
+The synthetic fixtures yield 24 samples for null with extras, 80 for
+primed with extras and zero for safety-only primed.
+
 The reader duplicates the producer handles at admission. It checks each
 live device/inode pair, all four required seals, size and digest before
 using the bytes. Validation and counter passes use those same retained

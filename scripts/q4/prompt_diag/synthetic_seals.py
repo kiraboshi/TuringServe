@@ -26,20 +26,28 @@ def identity(fd):
     return (st.st_dev,st.st_ino)
 
 
-def completion(design, batch, manifest, identities):
+def _scope(design,tier):
+    require(design in ('null','primed') and type(tier) is str
+            and tier in ('extra','safety-only'),'synthetic tier')
+    require(design!='null' or tier=='extra','reserved null tier')
+
+
+def completion(design, batch, manifest, identities, *, tier='extra'):
     """Simulated supervisor receipt. Its digest must be supplied separately."""
-    return json.dumps(dict(version=1,design=design,batch=batch,tier='extra',
+    _scope(design,tier)
+    return json.dumps(dict(version=1,design=design,batch=batch,tier=tier,
                            schedule=PIN,complete=True,manifest=manifest,objects=identities),
                       separators=(',',':'),sort_keys=True).encode()
 
 
 class SyntheticReader:
     """Retain private duplicate handles from one completed synthetic handoff."""
-    def __init__(self,design,batch,manifest,handles,receipt,trusted_digest):
+    def __init__(self,design,batch,manifest,handles,receipt,trusted_digest,*,tier='extra'):
+        _scope(design,tier)
         require(design in ('null','primed') and type(batch) is str and batch,'scope')
         require(type(receipt) is bytes and sha256(receipt).hexdigest()==trusted_digest,
                 'untrusted completion')
-        self.design=design
+        self._scope=(design,tier)
         self.records={}
         self.stack=ExitStack()
         with ExitStack() as cleanup:
@@ -54,7 +62,7 @@ class SyntheticReader:
                 require(obj not in objects,'duplicate object')
                 objects.append(obj)
                 self.records[key]=(fd,obj,length,digest)
-            require(receipt==completion(design,batch,manifest,objects),'incomplete or mismatched handoff')
+            require(receipt==completion(design,batch,manifest,objects,tier=tier),'incomplete or mismatched handoff')
             self._verify_all()
             self.stack=cleanup.pop_all()
 
@@ -87,17 +95,21 @@ class SyntheticReader:
         return {name:self._read((index,name)) for name in NAMES}
 
     def rehearse(self):
-        extra='extra' if self.design=='primed' else None
-        arms=_validate_records(self._arm,self.design,'extra',extra)
-        return self._counters(arms)
+        return [len(samples) for samples in self.details()['samples']]
+
+    def details(self):
+        design,tier=self._scope
+        extra=tier if design=='primed' and tier!='safety-only' else None
+        arms=_validate_records(self._arm,design,tier,extra)
+        return dict(arms=arms,samples=self._counters(arms))
 
     def _counters(self,arms):
-        counts=[]
+        samples=[]
         for index,arm in enumerate(arms):
             raw=self._arm(index)
             require(arm['hashes']=={k:sha256(v).hexdigest() for k,v in raw.items()},'pass drift')
             pending=parse(raw['pending.json'])
             stream=[parse(line) for line in raw['private.jsonl'].splitlines()]
-            counts.append(len(check_arm(arm,pending,stream)))
+            samples.append(check_arm(arm,pending,stream))
         self._verify_all()
-        return counts
+        return samples

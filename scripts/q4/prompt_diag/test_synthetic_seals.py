@@ -29,11 +29,12 @@ class Sealed(unittest.TestCase):
         fcntl.fcntl(fd,fcntl.F_ADD_SEALS,seal_mask() if mask is None else mask)
         return fd
 
-    def prepare(self,design='null'):
+    def prepare(self,design='null',tier='extra'):
+        self.tier=tier
         self.design=design
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)/'synthetic'
-            fixture(root,design,extra=True)
+            fixture(root,design,extra=tier=='extra')
             self.payload=[(root/str(i)/name).read_bytes() for i,name in ORDER]
         # Freeze independent expectations before constructing any memfd.
         self.manifest=[(i,name,len(b),sha256(b).hexdigest())
@@ -42,11 +43,11 @@ class Sealed(unittest.TestCase):
         self.issue()
 
     def issue(self):
-        self.receipt=completion(self.design,'synthetic-batch',self.manifest,list(map(identity,self.fds)))
+        self.receipt=completion(self.design,'synthetic-batch',self.manifest,list(map(identity,self.fds)),tier=self.tier)
         self.pin=sha256(self.receipt).hexdigest()
 
     def reader(self):
-        return SyntheticReader(self.design,'synthetic-batch',self.manifest,self.fds,self.receipt,self.pin)
+        return SyntheticReader(self.design,'synthetic-batch',self.manifest,self.fds,self.receipt,self.pin,tier=self.tier)
 
     def test_complete(self):
         for design in ('null','primed'):
@@ -142,3 +143,56 @@ class Sealed(unittest.TestCase):
         self.issue()
         with self.reader() as reader:
             self.assertEqual(sum(reader.rehearse()),24)
+
+    def test_three_mode_path_parity(self):
+        from validate import validate
+        from counters import collect_report
+        from overhead import same
+        for design,tier,expected in (('null','extra',24),('primed','extra',80),
+                                     ('primed','safety-only',0)):
+            with self.subTest(design=design,tier=tier):
+                self.prepare(design,tier)
+                extra=tier if design=='primed' and tier=='extra' else None
+                with tempfile.TemporaryDirectory() as tmp:
+                    root=Path(tmp)
+                    for (i,name),raw in zip(ORDER,self.payload,strict=True):
+                        d=root/str(i)
+                        d.mkdir(exist_ok=True)
+                        (d/name).write_bytes(raw)
+                    baseline=validate(root,design,tier,extra)
+                    reports=collect_report(root,design,tier,extra)
+                with self.reader() as reader:
+                    details=reader.details()
+                    self.assertEqual(sum(reader.rehearse()),expected)
+                self.assertTrue(same(details['arms'],baseline))
+                self.assertEqual(len(details['samples']),16)
+                for i,(arm,report,samples) in enumerate(zip(details['arms'],reports,
+                                                           details['samples'],strict=True)):
+                    self.assertEqual(arm['hashes'],report['hashes'])
+                    self.assertEqual(len(arm['hashes']),4)
+                    self.assertEqual(arm['prompt_us'],baseline[i]['prompt_us'])
+                    self.assertTrue(same(samples,report['samples']))
+                    if tier=='safety-only':
+                        self.assertEqual(samples,[])
+
+    def test_wrong_tier_or_payload(self):
+        for actual,other in (('extra','safety-only'),('safety-only','extra')):
+            self.prepare('primed',actual)
+            self.tier=other
+            with self.assertRaisesRegex(ValueError,'handoff'):
+                self.reader()
+            self.issue()
+            with self.reader() as reader,self.assertRaisesRegex(ValueError,'assignment'):
+                reader.rehearse()
+
+    def test_reserved_null_receipt(self):
+        self.prepare()
+        self.tier='safety-only'
+        with self.assertRaisesRegex(ValueError,'reserved null tier'):
+            self.issue()
+        doc=json.loads(self.receipt)
+        doc['tier']=self.tier
+        self.receipt=json.dumps(doc,sort_keys=True,separators=(',',':')).encode()
+        self.pin=sha256(self.receipt).hexdigest()
+        with self.assertRaisesRegex(ValueError,'reserved null tier'):
+            self.reader()
