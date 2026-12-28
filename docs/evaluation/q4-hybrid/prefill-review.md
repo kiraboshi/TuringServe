@@ -88,6 +88,7 @@ python3 -m unittest discover -s scripts/q4 -p 'test_prefill*.py'
 The [host test](../../../scripts/q4/test_stage_trace.cpp) checks disabled and invalid inputs, output fields, independent projections, 191 selected experts in one and 66 runs, and full staging at 192. With the build switch absent, preprocessing the cache header body after omitting includes and pragma lines matched cd40d0e with CUDART_VERSION unset and set to 12000. With the switch defined, the body contained one counter hook and one emission site. Runtime-off diagnostic builds still check the switch and have conditional accounting code. This source comparison cannot establish binary equality. The SM75 translation unit compiled as described below. Runtime attribution and device behavior remain untested.
 
 ## Isolated request validation
+See the [capture and rejection criteria](staging-capture.md) for the two-request sequence and independent provenance checks.
 
 The [offline validator](../../../scripts/q4/validate_stage.py) targets the pinned, single-slot, 56-token reference above with Q4_IO and staging diagnostics enabled. Use a private consecutive server log excerpt starting at the measured slot-zero processing launch and ending at its untruncated release, both included. Preserve every intervening line. Do not concatenate runs or include warmup. The supported verbose log format includes prompt length, zero cached prompt tokens, sampler initialization, graph summaries and final timing lines.
 
