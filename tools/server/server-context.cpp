@@ -6769,7 +6769,20 @@ std::unique_ptr<server_res_generator> server_routes::handle_completions_impl(
             tasks.push_back(std::move(task));
         }
 
+#ifdef TURING_RENDERER_TEST
+        // Test executable only. Capture the actual task before any enqueue.
+        if (tasks.size() != 1 || res_type != TASK_RESPONSE_TYPE_OAI_CHAT) {
+            throw std::invalid_argument("expected one chat task");
+        }
+        const auto & captured = tasks.front();
+        res->ok({{"prompt", prompt}, {"ids", captured.tokens.get_text_tokens()},
+                 {"before_user", captured.params.n_before_user},
+                 {"before_think", captured.params.n_before_gen_think},
+                 {"cache", captured.params.cache_prompt}});
+        return res;
+#else
         rd.post_tasks(std::move(tasks));
+#endif
     } catch (const std::exception & e) {
         res->error(format_error_response(e.what(), ERROR_TYPE_INVALID_REQUEST));
         return res;
@@ -6943,6 +6956,14 @@ server_routes::server_routes(const common_params & params, server_context & ctx_
           ctx_server(*ctx_server.impl),
           queue_tasks(ctx_server.impl->queue_tasks),
           queue_results(ctx_server.impl->queue_results) {
+#ifdef TURING_RENDERER_TEST
+    extern void renderer_test_setup(const llama_vocab * &, server_chat_params &, const common_params &);
+    renderer_test_setup(ctx_server.impl->vocab, ctx_server.impl->chat_params, params);
+    meta.reset(new server_context_meta{
+        {}, "Qwen4-35B-A3B", {}, {}, {}, false, false, false, {}, {}, 2048,
+        LLAMA_POOLING_TYPE_NONE, ctx_server.impl->chat_params
+    });
+#endif
     init_routes();
 }
 

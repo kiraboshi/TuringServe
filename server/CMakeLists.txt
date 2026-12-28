@@ -19,3 +19,13 @@ add_executable(turing-serve main.cpp)
 target_compile_features(turing-serve PRIVATE cxx_std_17)
 target_compile_definitions(turing-serve PRIVATE LLAMA_HTTP_NO_UI)
 target_link_libraries(turing-serve PRIVATE server-core)
+
+# Compile a separate copy of the handlers. No listener, worker or production route.
+if (NOT GGML_CUDA)
+    get_target_property(renderer_sources server-core SOURCES)
+    add_executable(renderer-parity EXCLUDE_FROM_ALL renderer-parity.cpp ${renderer_sources})
+    target_include_directories(renderer-parity PRIVATE ${http} ${PROJECT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
+    target_compile_features(renderer-parity PRIVATE cxx_std_17)
+    target_compile_definitions(renderer-parity PRIVATE LLAMA_HTTP_NO_UI TURING_RENDERER_TEST)
+    target_link_libraries(renderer-parity PRIVATE llama llama-common mtmd cpp-httplib Threads::Threads ${CMAKE_DL_LIBS})
+endif()
