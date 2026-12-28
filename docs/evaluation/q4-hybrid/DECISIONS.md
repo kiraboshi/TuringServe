@@ -102,3 +102,11 @@ Reproduce the [aggregate and per-arm classifications](projection-pressure.json) 
 * The archive contains process `io` and `statm`, with no process `stat` minor or major fault counts. System disk counters and PSI cannot fill that gap.
 
 The largest observed read volumes occurred during startup. The evidence cannot establish that file-backed stalls limit decode or justify adding a host cache. A future diagnostic would need synchronized process byte and fault counters bracketing prefill and decode separately, plus file-level and miss-time evidence. Keep logical pinned transfers separate from storage reads.
+
+### Optional Linux process counters for a separate diagnostic
+
+Use `python3 scripts/q4/process_counters.py PID --seconds 1` only for an identified local diagnostic process. This reads two samples without signaling the target. The interval controls the sleep between samples. Keep the output private because it contains process identifiers and monotonic timestamps.
+
+The collector holds one process directory open, checks PID and start time in clock ticks, and brackets every stat, io and stat read with monotonic nanoseconds. It uses process minor and major faults (fields 10 and 12) and start time (field 22), excluding child counters. Missing records, an exited process, identity changes, decreasing counters and overlapping or ambiguous read intervals fail the check.
+
+The byte delta spans the two io observations. For each fault type the lower bound uses the second sample's first stat minus the first sample's last stat. The upper bound uses the outer stat reads. These bounds reflect asynchronous sampling. A zero value cannot exclude cache hits or prior reads. A positive delta cannot identify a particular file, operation or stall. For future attribution, record workload boundaries on the same monotonic clock and keep unrelated requests outside the observation interval. Do not mix this diagnostic with timed runs.
