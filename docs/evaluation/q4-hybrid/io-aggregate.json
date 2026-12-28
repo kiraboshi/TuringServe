@@ -1,0 +1,175 @@
+{
+  "matched_positions": [
+    1,
+    4
+  ],
+  "split": {
+    "allocated_mib": 4498.8,
+    "slots": 10920,
+    "free_before_mib": 5415.2,
+    "excluded_positions": [
+      2,
+      3
+    ],
+    "requests": [
+      {
+        "position": 0,
+        "kind": "warmup",
+        "memory_some_pct": 0.95034,
+        "io_some_pct": 1.67984,
+        "within_pressure": true,
+        "direct_bytes": 2144608256,
+        "task": 1,
+        "predicted": 16,
+        "steps": 15,
+        "lookups": 14400,
+        "misses": 4980,
+        "bypass": 0,
+        "payload_bytes": 2144608256
+      },
+      {
+        "position": 1,
+        "kind": "decode",
+        "memory_some_pct": 0.12255,
+        "io_some_pct": 0.47385,
+        "within_pressure": true,
+        "direct_bytes": 5771984896,
+        "task": 18,
+        "predicted": 384,
+        "steps": 383,
+        "lookups": 367680,
+        "misses": 13421,
+        "bypass": 0,
+        "payload_bytes": 5771984896
+      },
+      {
+        "position": 2,
+        "kind": "decode",
+        "memory_some_pct": 4.21273,
+        "io_some_pct": 2.82164,
+        "within_pressure": false,
+        "direct_bytes": 4901191680,
+        "task": 403,
+        "predicted": 384,
+        "steps": 383,
+        "lookups": 367680,
+        "misses": 11428,
+        "bypass": 0,
+        "payload_bytes": 4901191680
+      },
+      {
+        "position": 3,
+        "kind": "decode",
+        "memory_some_pct": 1.39586,
+        "io_some_pct": 1.48101,
+        "within_pressure": false,
+        "direct_bytes": 4901191680,
+        "task": 788,
+        "predicted": 384,
+        "steps": 383,
+        "lookups": 367680,
+        "misses": 11428,
+        "bypass": 0,
+        "payload_bytes": 4901191680
+      },
+      {
+        "position": 4,
+        "kind": "decode",
+        "memory_some_pct": 0.01686,
+        "io_some_pct": 0.18876,
+        "within_pressure": true,
+        "direct_bytes": 4901191680,
+        "task": 1173,
+        "predicted": 384,
+        "steps": 383,
+        "lookups": 367680,
+        "misses": 11428,
+        "bypass": 0,
+        "payload_bytes": 4901191680
+      }
+    ]
+  },
+  "unsplit": {
+    "allocated_mib": 4499.7,
+    "slots": 8417,
+    "free_before_mib": 5415.2,
+    "excluded_positions": [],
+    "requests": [
+      {
+        "position": 0,
+        "kind": "warmup",
+        "memory_some_pct": 0.22078,
+        "io_some_pct": 1.64212,
+        "within_pressure": true,
+        "direct_bytes": 2144608256,
+        "task": 1,
+        "predicted": 16,
+        "steps": 15,
+        "lookups": 14400,
+        "misses": 4980,
+        "bypass": 0,
+        "payload_bytes": 2144608256
+      },
+      {
+        "position": 1,
+        "kind": "decode",
+        "memory_some_pct": 0.77945,
+        "io_some_pct": 1.26135,
+        "within_pressure": true,
+        "direct_bytes": 9311780864,
+        "task": 18,
+        "predicted": 384,
+        "steps": 383,
+        "lookups": 367680,
+        "misses": 21615,
+        "bypass": 0,
+        "payload_bytes": 9311780864
+      },
+      {
+        "position": 2,
+        "kind": "decode",
+        "memory_some_pct": 0.03349,
+        "io_some_pct": 1.13218,
+        "within_pressure": true,
+        "direct_bytes": 9386393600,
+        "task": 403,
+        "predicted": 384,
+        "steps": 383,
+        "lookups": 367680,
+        "misses": 21793,
+        "bypass": 0,
+        "payload_bytes": 9386393600
+      },
+      {
+        "position": 3,
+        "kind": "decode",
+        "memory_some_pct": 0.03408,
+        "io_some_pct": 0.48973,
+        "within_pressure": true,
+        "direct_bytes": 9386393600,
+        "task": 788,
+        "predicted": 384,
+        "steps": 383,
+        "lookups": 367680,
+        "misses": 21793,
+        "bypass": 0,
+        "payload_bytes": 9386393600
+      },
+      {
+        "position": 4,
+        "kind": "decode",
+        "memory_some_pct": 0.03255,
+        "io_some_pct": 1.60179,
+        "within_pressure": true,
+        "direct_bytes": 9386393600,
+        "task": 1173,
+        "predicted": 384,
+        "steps": 383,
+        "lookups": 367680,
+        "misses": 21793,
+        "bypass": 0,
+        "payload_bytes": 9386393600
+      }
+    ]
+  }
+}

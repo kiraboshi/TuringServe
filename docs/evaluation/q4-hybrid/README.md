@@ -343,3 +343,20 @@ No matching 10920 or 8417 slot q4-io capture was found in the checked benchmark 
 * Check binary and library identities, single slot, 128/128, 40 layers, slabs enabled, DMA, project, admission and speculation off. Require free-before above 5340.1 MiB, correct pool flag, allocation and slot counts. Stop on clipping, output mismatch or guard failure.
 * Retain exclusive GPU use, AC power, cooling, CPU below 94 °C, GPU below 83 °C, no throttle rise or GPU thermal slowdown. Apply the same five-second pressure preflight and 1% memory / 2% I/O request gates. Keep excluded counts labeled separately.
 * Verify the fixed fixture hash, 56 prompt tokens, zero reuse, length finish and stream completion with review_decode_screen.py. Require review_io.py to recover one prefill row per request, 15 warmup steps and 383 steps per measured task. Check matched positions and actual flags before comparing misses and payload. Fail closed on missing, mixed or unassigned records.
+
+### Paired counter results
+
+The subsequent [aggregate capture](io-aggregate.json) used the protocol above, split first. All eight measured responses matched the fixed reference. The only setting changed between runs was pool layout. The operator console showed one above-limit five-second window before the unsplit preflight passed. These preflight deltas were not retained in the aggregate. No thermal guard fired. Both runs had 5415.2 MiB free before allocation and matched the required slots and allocations.
+
+The separate warmups each recorded 4980 misses and 2144608256 payload bytes over 15 decode steps. Each measured row below covers 383 decode steps and 367680 matrix lookups per layout. All prefill rows were excluded. Split positions 2 and 3 exceeded the pressure bands, so only positions 1 and 4 qualify for paired comparison.
+
+| Position | Split misses | Unsplit misses | Split bytes | Unsplit bytes | Paired payload reduction |
+|---|---:|---:|---:|---:|---:|
+| 1 | 13421 | 21615 | 5771984896 | 9311780864 | 38.0% |
+| 2 | 11428 | 21793 | 4901191680 | 9386393600 | Excluded |
+| 3 | 11428 | 21793 | 4901191680 | 9386393600 | Excluded |
+| 4 | 11428 | 21793 | 4901191680 | 9386393600 | 47.8% |
+
+Across the two qualifying positions, split pools reduced reported decode matrix payload by **42.9%** (10673176576 versus 18698174464 bytes). Misses fell **42.8%** (24849 versus 43408 per 735360 lookups). Bytes per miss were similar at 429521 versus 430754. Direct pinned-source bytes accounted for all reported decode payload. Neither layout recorded admission bypasses.
+
+These are logical copy counts for one repeated prompt and one launch order. They do not measure physical bus traffic or establish a speedup. The equal-cap timing screen above was separate. Defaults remain unchanged.
