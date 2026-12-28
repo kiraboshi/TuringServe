@@ -190,3 +190,20 @@ class Audit(unittest.TestCase):
             msgs[k],msgs[k+1]=msgs[k+1],msgs[k]
             with self.assertRaisesRegex(ValueError,'ordered reset'):
                 transitions(msgs,ref)
+
+    def test_optional_policy_fields(self):
+        build(self.root,'primed')
+        for index in (0,1):
+            d=self.root/str(index)
+            rows=parse((d/'pending.json').read_bytes())['rows']
+            records=list(scoped((d/'server.log').read_text()))
+            refs=schedule()['primed'][index]['rows']
+            for i,(rec,row,ref) in enumerate(zip(records,rows,refs,strict=True)):
+                for flag in ('hint','cache'):
+                    bit=ref[flag]
+                    for good in (bit,int(bit)):
+                        verify_row(rec,dict(row,**{flag:good}),ref,i)
+                    for bad in (not bit,int(not bit),None,float(bit),str(int(bit)),2,-1):
+                        with self.subTest(i=i,flag=flag,value=bad),self.assertRaisesRegex(
+                                ValueError,'contradictory row '+flag):
+                            verify_row(rec,dict(row,**{flag:bad}),ref,i)

@@ -3,9 +3,11 @@
 Use primed.analyze with the complete 16-arm primed folder and separate
 safety and audit review files and trusted pins as in VALIDATION.md.
 The two reviewers must independently verify identity and instrumentation.
-Run IDs and PIDs are opaque. A consistent relabeling changes the reviewed
-file hashes. Only the task-scoped evidence and server log establish hint
-and cache policy. Extra top-level row annotations are ignored.
+Run IDs and PIDs are opaque. Consistent relabeling changes the reviewed
+file hashes and invalidates prior approvals. To detect relabeling before
+review, compare against independent launch records. Optional top-level
+row hint and cache fields must match the scheduled policy and the
+task-scoped evidence in the server log.
 
 For safety-only collection, set design to primed and tier to safety-only
 in both review files. Leave extra_tier, null_folder and null_reviews unset.

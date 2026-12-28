@@ -104,6 +104,10 @@ def verify_row(record,row,ref,i):
     want=dict(task=task,cache=int(ref['cache']),hint=int(ref['hint']),total=ref['prompt_n'],lcp=ref['lcp'],disk=0,
               created=[n for op,n,x in ref['events'] if op=='save'],restored=[],events=ref['events'])
     require(same(ev,want) and same(row['evidence'],dict(want,tail=None)),'checkpoint history')
+    for flag in ('hint','cache'):
+        if flag in row:
+            require(type(row[flag]) in (bool,int) and row[flag]==ev[flag],
+                    'contradictory row '+flag)
     for k,v in dict(position=i,kind=ref['kind'],request_sha256=ref['request'],prompt_sha256=ref['messages'],
                     text=ref['answer'],text_sha256=hashlib.sha256(ref['answer'].encode()).hexdigest(),
                     match=True,done=True,finish='stop').items():

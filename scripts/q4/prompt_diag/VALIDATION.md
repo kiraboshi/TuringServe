@@ -100,3 +100,16 @@ number of pairs per run for both passing and failing overhead results.
 Missing evidence produces no score. Independent safety and audit reviews
 remain mandatory. The standalone arithmetic in overhead.py cannot establish
 that monitoring actually occurred.
+
+
+## Record identity and policy
+
+Compare each run ID, PID, start tick, block and position to independently
+retained launch records before approving evidence. The validator checks
+internal consistency, uniqueness and non-overlap. Consistent relabeling
+before review cannot be detected from the relabeled records alone.
+
+The frozen schedule, task-scoped server marker and row.evidence fields
+must agree on hint and cache. If a row also contains hint or cache at
+top level, accept only matching booleans or integer bits (0 or 1).
+A cached opener may have cache enabled and still reuse zero tokens.
