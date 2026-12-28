@@ -1,0 +1,20 @@
+[Unit]
+Description=Local signal crawler PostgreSQL cluster
+Before=signal-social-live.service
+ConditionPathExists=%h/Documents/deepseek-harness/default-workspace/fleet/research/signal-crawler/state/pg17-55433/PG_VERSION
+
+[Service]
+Type=exec
+UMask=0077
+Environment=PGDATA=%h/Documents/deepseek-harness/default-workspace/fleet/research/signal-crawler/state/pg17-55433
+ExecStart=%h/.local/pg17/bin/postgres -D ${PGDATA}
+ExecStartPost=/bin/sh -c 'until "$HOME/.local/pg17/bin/pg_isready" -q -h 127.0.0.1 -p 55433 -d signal_crawler; do sleep 1; done'
+TimeoutStartSec=45
+KillSignal=SIGINT
+KillMode=mixed
+TimeoutStopSec=120
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

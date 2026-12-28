@@ -1,0 +1,20 @@
+-- Run with psql -X -v ON_ERROR_STOP=1. A healthy process can hide failed writes.
+-- A successful scan may find zero new records. Report that separately.
+WITH expected(arm_id) AS (
+  VALUES ('live-bsky-search-20261228'), ('live-mastodon-tag-20261228')
+)
+SELECT e.arm_id, a.state, r.run_id, r.finished_at AT TIME ZONE 'UTC' AS finished_utc,
+       r.status, r.pages_ok, r.pages_failed, r.records_seen, r.records_new,
+       CASE WHEN a.state IS DISTINCT FROM 'active' THEN 'inactive or missing'
+            WHEN r.finished_at IS NULL THEN 'no completed scan'
+            WHEN r.finished_at < now() - interval '15 minutes' THEN 'stale'
+            WHEN r.status IS DISTINCT FROM 'ok' OR coalesce(r.pages_ok, 0) < 1
+                 OR r.pages_failed > 0 THEN 'degraded'
+            ELSE 'fresh' END AS health
+FROM expected e
+LEFT JOIN signal.arms a USING (arm_id)
+LEFT JOIN LATERAL (
+  SELECT * FROM signal.fetch_runs f
+  WHERE f.arm_id = e.arm_id AND f.finished_at IS NOT NULL
+  ORDER BY f.finished_at DESC, f.run_id DESC LIMIT 1
+) r ON true ORDER BY e.arm_id;
