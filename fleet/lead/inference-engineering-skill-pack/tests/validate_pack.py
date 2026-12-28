@@ -263,6 +263,8 @@ def check_static(c: Checker) -> None:
             "cached_prompt_count", "reset_policy", "Visible text alone is not token parity",
         ],
         "skills/inference-change-review/SKILL.md": [
+            "delta.content", "including whitespace", "unattributed residual",
+            "once per stream event", "Expect 5 ms", "test_parse_stream_first_content.py",
             "Completeness and trace", "missing exit status",
             "hash_input_kind", "raw_bytes", "normalized_text", "token_ids",
             "stop_reason", "generated_count", "cached_prompt_count",

@@ -61,6 +61,12 @@ The reviewer's job is to separate **measured**, **projected**, **self-reported**
 - For Linux process ticks, divide the sum of user and system tick deltas by the measured clock rate and generated token count. At 100 Hz over 1152 tokens, one tick is 0.00868 ms/token. With truncated endpoints, two fields and equal token counts, a paired difference below four ticks can be rounding alone. Scheduling and sampling add separate uncertainty.
 - Keep the original launch pairs. State how mixed directions, ties and failed warmups affect the verdict before collecting results. Report a stricter retrospective filter separately.
 
+### First content in streamed chat
+
+- Define the event before benchmarking. For the Qwen4 chat reader, start a monotonic clock immediately before the POST and stop on the first nonempty `delta.content` string, including whitespace. Record reasoning separately. A role, progress update or empty string alone leaves the clock running. Reject a response with no content.
+- Separate handler entry, task enqueue and dequeue, slot start, first sample, first content enqueue, HTTP write and client parsing. Queue wait needs timestamps at both ends of the queue. Client time to first content minus server `prompt_ms` is an unattributed residual. Neither the HTTP write nor client parsing measures when a glyph appeared.
+- In the [offline regression](https://github.com/kiraboshi/TuringServe/blob/921e59d66576c6342a3ad4906bb2c5724596bc8b/scripts/q4/test_parse_stream_first_content.py), advance the clock once per stream event. Send role, progress, reasoning, empty content, a space and the letter a at 1 through 6 ms. Expect 5 ms and a hash of `" a"` including the leading space. Verify that timing the first event or the last content fails the test.
+
 ### Safety and operations
 
 - No unapproved host tuning, swap/readahead changes, cache drops, reboots, or service changes.
