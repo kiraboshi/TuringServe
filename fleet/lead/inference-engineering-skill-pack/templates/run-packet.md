@@ -1,0 +1,130 @@
+# Run Packet Template
+
+Copy this into the run directory. Keep it with the raw artifacts.
+
+## 1. Identity
+
+| Field | Value |
+|---|---|
+| Run ID | |
+| Purpose | |
+| Operator | |
+| Start / end (UTC) | |
+| Model / quantization | |
+| Model path / shards / SHA-256 | |
+| Tokenizer | |
+| Runtime binary / SHA-256 | |
+| Shared libraries / SHA-256 | |
+| Commit / build flags | |
+| Hardware | |
+| Driver / CUDA | |
+| Clocks / temperatures | |
+
+## 2. Config and workload
+
+| Field | Value |
+|---|---|
+| Env | |
+| Flags | |
+| Context length | |
+| Batch / concurrency | |
+| Cache settings | |
+| Precision / rounding | |
+| Prompt / seed | |
+| Max tokens | |
+| Warmup / repeats | |
+| Quality cases | |
+
+## 3. Window and safety
+
+| Field | Value |
+|---|---|
+| GPU lock owner | |
+| Preflight floor | |
+| Services off | |
+| Stop conditions | |
+| Rollback required? | |
+| Rollback command | |
+| Post-rollback health check | |
+
+## 4. Preflight
+
+| Field | Value |
+|---|---|
+| Free VRAM (MiB) | |
+| Compute apps | |
+| PSI CPU / memory / IO | |
+| `MemFree` / `MemAvailable` / `Cached` | |
+| Swap used | |
+| Disk free | |
+| GPU temperature | |
+| Load | |
+| Lock present? | |
+
+## 5. In-run telemetry
+
+| Field | Min | Median | Max | Notes |
+|---|---:|---:|---:|---|
+| PSI CPU full | | | | |
+| PSI memory full | | | | |
+| PSI IO full | | | | |
+| `MemFree` (GiB) | | | | |
+| `Cached` (GiB) | | | | |
+| Swap used (GiB) | | | | |
+| `RssAnon` (GiB) | | | | |
+| `RssFile` (GiB) | | | | |
+| `RssShmem` (GiB) | | | | |
+| `VmSwap` (GiB) | | | | |
+| GPU utilization | | | | |
+| GPU memory | | | | |
+| GPU temperature | | | | |
+| Disk read (MB/s) | | | | |
+
+## 6. Exactness and quality
+
+| Field | Reference | Candidate | Delta |
+|---|---|---|---|
+| Token IDs | | | |
+| First divergence | | | |
+| Teacher-forced NLL | | | |
+| Task metric | | | |
+| Tolerance | | | |
+| Approximate replacement? | | | |
+
+## 7. Performance
+
+| Field | Value |
+|---|---|
+| Wall time (s) | |
+| First token (s) | |
+| Decode tokens/s | |
+| MB/token | |
+| Throughput tokens/s | |
+| Repeats / variance | |
+
+## 8. Claims
+
+List each claim and label it **measured**, **projected**, **self-reported**,
+**vendor-reported**, or **independent**.
+
+| Claim | Label | Evidence |
+|---|---|---|
+| | | |
+
+## 9. Artifacts
+
+| Artifact | Path | SHA-256 |
+|---|---|---|
+| Raw stdout | | |
+| Raw stderr | | |
+| Token IDs | | |
+| NLL | | |
+| Telemetry | | |
+| GPU samples | | |
+| Service logs | | |
+
+## 10. Blockers and next step
+
+- Blockers:
+- Next skill/lane:
+- Reviewer:

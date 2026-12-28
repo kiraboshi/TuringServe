@@ -1,0 +1,102 @@
+---
+name: inference-baseline
+description: "Establish an exact, reproducible baseline for local LLM inference: freeze model/runtime identity, capture preflight and in-run pressure, run smoke/exactness checks, and save raw evidence. Use before optimizing, after a rebuild, or when a speed or quality number is disputed."
+---
+
+# Inference Baseline
+
+## When to use
+
+Use before any optimization, after a binary/library/model rebuild, when a prior speed number cannot be reproduced, or when the fleet needs a control for an A/B experiment.
+
+Do not use the archive or a previous run as a matched speed control unless its model, runtime, workload, hardware, and in-run pressure are recorded and match.
+
+## Inputs
+
+- **Model:** path, shards, SHA-256, tokenizer, quantization.
+- **Runtime:** executable and shared-library hashes, commit, build flags.
+- **Hardware:** CPU, GPU, VRAM, RAM, NVMe, PCIe link, driver/CUDA, clocks, temperatures.
+- **Config:** env vars, flags, context length, batch/concurrency, cache settings, precision.
+- **Workload:** prompt, seed, max tokens, warmup, repeats, quality cases.
+- **Window:** lock owner, preflight floor, services that must be off, stop conditions.
+
+## Procedure
+
+1. **Freeze identity.** Record the model shards and hashes, binary and library hashes, commit, tokenizer, config, and env. If any identity is unknown, mark the baseline incomplete.
+2. **Capture preflight.** Record free VRAM, compute processes, memory/IO PSI, `MemFree`/`MemAvailable`/`Cached`/`SwapCached`, swap used, disk free, CPU/GPU temperatures, load, and the GPU lock. A quiet preflight is necessary but not sufficient.
+3. **Run a smoke/exactness case first.** Prefer a small case with known output token IDs. If the runtime supports it, also run teacher-forced NLL at the recorded precision. Stop if identity or exactness fails.
+4. **Run the baseline.** Use the declared warmup and at least two repeats when variance matters. Save raw stdout/stderr, token IDs, timings, and the exact command.
+5. **Capture in-run pressure.** Sample PSI, memory, swap, process RSS/IO, diskstats, GPU utilization/memory/clocks/temperature, and service state during the run. Do not rely on a single point.
+
+   **The sampler must not take the run down with it.** Separate *optional
+   counters* from *safety telemetry*:
+   - optional counters (`/proc/<pid>/io`, `statm`, RSS): if the child exits
+     during the read, preserve its exit code and output, mark the sample
+     missing, and keep going;
+   - safety telemetry (temperature, power): if it goes stale while the child is
+     running, retry within a bounded safety interval, then stop if visibility
+     is still lost — never run blind on thermals;
+   - always write a partial summary with the stop reason, so a failed wrapper
+     still leaves something usable.
+
+   Keeping raw output does not make a run complete. A 96-token generation with
+   intact output but a missing exit status or required summary fields fails
+   acceptance; it may be analyzed offline only as **incomplete**. Record a
+   safety stop, and identify any retry as a new attempt.
+6. **Separate exactness from speed.** If the archive or prior run has a different identity or pressure history, use it for exactness only. Do not attribute a speed gap to an unrecorded cause.
+7. **Write the baseline card** using the template below and attach the run packet.
+
+## Gates
+
+- **Identity gate:** model, binary, libraries, config, and workload are recorded.
+- **Exactness gate:** token IDs match the reference, or the first divergence and tolerance are explicitly declared.
+- **NLL gate:** teacher-forced NLL matches at the recorded precision, or the delta is reported with a reason.
+- **Repeat gate:** variance is reported; a single run is labeled preliminary.
+- **Pressure gate:** preflight and in-run pressure are both recorded; unmatched pressure is reported next to the speed number. A model that mmaps far more than RAM creates its own memory/IO pressure, so a quiet preflight is expected even for a contended run; a preflight gate alone never certifies a speed measurement. Treat an in-run rise as *contended, not comparable*.
+- **Safety gate:** no service, host, model, or production change without an owner, window, and rollback.
+
+## Baseline card
+
+```text
+Run ID:
+Purpose:
+Model / shards / hashes:
+Runtime / library hashes / commit:
+Hardware / driver / CUDA / clocks / temps:
+Config / env:
+Workload / seed / max tokens / warmup / repeats:
+Preflight: free VRAM, compute apps, PSI, mem/swap, lock
+In-run: PSI, mem/swap, process RSS/IO, GPU, diskstats, temps
+Exactness: token IDs, first divergence, NLL max/mean delta
+Performance: wall, first token, decode tok/s, MB/token, throughput
+Artifacts: paths + hashes
+Completeness: exit status, summary, required samples/trace rows (pass/incomplete)
+Blockers:
+```
+
+## Common failure modes
+
+- A quiet preflight followed by high in-run PSI or swap traffic.
+- Intact 96-token output with a missing exit status treated as a pass; or a
+  safety-telemetry timeout retried without recording it as a safety stop.
+- Different page-cache warmth, GPU clocks, or thermal state.
+- Different binary or shared-library versions hidden behind the same model name.
+- Qwen, the XMPP bridge, a desktop app, or another benchmark still using the GPU or RAM.
+- No warmup, one run, or no raw token IDs.
+- Comparing against an archive that did not record the relevant state.
+- Treating a smoke test as a general quality result.
+
+## Output
+
+A baseline card, a run packet, and one of: **valid control**, **exactness-only reference**, or **incomplete**.
+
+## When not to use
+
+- You only need a quick qualitative check and will not make a performance or quality claim. Say so explicitly.
+- You are reviewing a patch rather than establishing a control; use [inference-change-review](../inference-change-review/SKILL.md).
+
+## Related skills
+
+- [inference-profiling-ledger](../inference-profiling-ledger/SKILL.md) for telemetry and artifact layout.
+- [inference-quality-gates](../inference-quality-gates/SKILL.md) for the quality decision.
+- [inference-change-review](../inference-change-review/SKILL.md) for reviewing a baseline packet.

@@ -1,0 +1,63 @@
+---
+name: inference-profiling-ledger
+description: "Instrument and preserve local inference evidence: PSI, /proc memory and I/O, GPU telemetry, per-thread CPU, raw logs, and a run ledger. Use when a result must be reproducible, audited, or compared across runs."
+---
+
+# Inference Profiling and Ledger
+
+## When to use
+
+Use when a result will be used for a decision, when a run must be reproducible, or when the fleet needs to compare pressure, memory, and performance across runs.
+
+The output is a **run packet** that a reviewer can inspect without rerunning the experiment.
+
+## What to capture
+
+**Identity:** model, shards, hashes, tokenizer, runtime/library hashes, commit, config, env, command. In the current packets `identity.json['sha256']` is an **absolute path → hash** map; compare by path key and note any library loaded at runtime outside the pinned set.
+
+**Preflight:** free VRAM, compute apps, `/proc/pressure/{cpu,memory,io}`, `/proc/meminfo` (MemFree, MemAvailable, Cached, SwapCached), `/proc/swaps`, disk free, temperatures, load, GPU lock.
+
+**In-run:** the same fields at fixed intervals, plus `/proc/PID/status`, `/proc/PID/smaps_rollup`, `/proc/PID/io`, `/proc/PID/task/*/stat`, `/proc/diskstats` for the model/swap device, GPU utilization/memory/clocks/temperature/power, service state, and logs.
+
+**Trace (when enabled):** expected vs actual consumed positions and layers, route digest, trace-on/off arm, separate route and engram records, and the scope of any `disk_delta` counter.
+
+**Experiment:** prompt, seed, max tokens, warmup, repeats, token IDs, NLL, per-step timings, quality results, raw stdout/stderr.
+
+**Context:** who ran it, when, on which host, under which lock, with which services off, and what changed since the last run.
+
+## Procedure
+
+1. **Create a run directory** and a manifest before the run. Include the command and config.
+2. **Sample at a declared interval.** Record min/median/max, not just a single point.
+3. **Separate preflight from in-run.** A quiet preflight does not predict in-run pressure.
+4. **Separate process from system.** Pair process I/O with diskstats; do not attribute other processes' traffic to the run.
+5. **Preserve failed runs and negative controls.** They are part of the evidence.
+6. **Keep optional counters optional; make safety telemetry fail closed.** If the child exits during a `/proc` read, preserve its exit code and output, mark the sample missing, and continue. If temperature or power telemetry goes stale while the child is running, retry within a bounded safety interval and stop if visibility is still lost. Always write a partial summary with the stop reason. Raw output without the required exit status or summary still fails measurement completeness.
+7. **Write a short report** that maps each claim to a file, a metric, or a gate.
+8. **Hash the artifacts** and keep the raw files. Do not overwrite a previous run.
+
+## Guardrails
+
+- No screenshots as the only evidence.
+- No optional-counter failure allowed to kill a completed run; no continued run after safety telemetry is stale. Do not omit the partial summary or safety-stop reason.
+- Do not sum concurrent wait times as if they were additive.
+- Do not infer page-cache hits from `RssFile` alone.
+- Do not compare runs with different in-run pressure without saying so.
+- Do not include credentials, tokens, or private prompts in a shared packet.
+- Do not delete raw evidence to make a summary cleaner.
+
+## Output
+
+A run directory with a manifest, raw logs, telemetry files, exactness/quality files, and a short report. Use [the run-packet template](../../templates/run-packet.md) and [the evidence schema](../../references/evidence-schema.md).
+
+## When not to use
+
+- You are defining the control or running the experiment itself; use [inference-baseline](../inference-baseline/SKILL.md).
+- You only need a qualitative smoke check; still record identity, but a full packet may be overkill.
+- You are making a theoretical projection with no run; use [inference-bottleneck-model](../inference-bottleneck-model/SKILL.md).
+
+## Related skills
+
+- [inference-baseline](../inference-baseline/SKILL.md) for the control.
+- [inference-memory-hierarchy](../inference-memory-hierarchy/SKILL.md) for memory pressure.
+- [inference-change-review](../inference-change-review/SKILL.md) for the review.
