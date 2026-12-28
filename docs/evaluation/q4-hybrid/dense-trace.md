@@ -18,7 +18,9 @@ A complete final invocation cannot reveal whether later invocations were lost in
 
 Set `TURINGSERVE_Q4_ROW_TRACE=1` before the first server batch to enable a separate diagnostic on the target decode path. It defaults off. The server tags appended rows with its numeric task ID and phase (`prefill`, `decode` or speculative `verify`). Each retry slices the original labels again. The allocator uses the same indices as the actual microbatch and keeps a single label only if every row agrees on both fields. Mixed or missing provenance produces two `unknown` fields.
 
-Each `q4-row` line identifies a process-local submission and a zero-based microbatch within it. The record precedes processing, so it cannot demonstrate completion. A failed preparation can leave gaps in submission numbers. This diagnostic emits no token values, positions or prompts. It does not change other server logging or pacing.
+Each traced host call starts with a `q4-row` begin record and a process-local submission ID. Each retry gets a new ID. Microbatch records use that ID and a zero-based index assigned immediately before processing. A normal return emits `event=host_return` with the exact signed return code and attempted microbatch count, including zero for calls that never reached processing. This diagnostic emits no token values, positions or prompts. It does not change other server logging or pacing.
+
+Run `python3 scripts/q4/read_row_trace.py < stderr.log` on raw stderr from one process. A begin, contiguous row sequence and matching return yield `host_ok` for zero or `host_nonzero` otherwise. The reader preserves nonzero codes for separate interpretation. Incomplete attempts, exceptions without a return and legacy row-only records remain `unresolved`. A torn final line supplies no evidence. An entirely missing attempt cannot be detected. Host success does not establish GPU completion, client receipt or which prior attempt a retry superseded.
 
 ## Scheduler attribution
 

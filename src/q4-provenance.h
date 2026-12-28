@@ -92,6 +92,28 @@ inline void emit(uint64_t submission, unsigned ubatch, row tag) {
     }
 }
 
+// Stack-owned for exactly one synchronous host call. Exceptions and interrupted
+// calls deliberately leave an unmatched begin instead of inventing a return.
+struct attempt {
+    const slice labels;
+    const uint64_t id = next_submission();
+    unsigned count = 0;
+
+    explicit attempt(slice part) : labels(part) {
+        std::fprintf(stderr, "q4-row submission=%" PRIu64 " event=begin\n", id);
+    }
+
+    q4_submission::origin record(row tag) {
+        emit(id, count, tag);
+        return {id, count++, tag.request, tag.kind};
+    }
+
+    void host_return(int ret) const {
+        std::fprintf(stderr, "q4-row submission=%" PRIu64 " event=host_return ret=%d ubatches=%u\n",
+                     id, ret, count);
+    }
+};
+
 // Private server/libllama bridge. No changes to llama_batch or the public decoder.
 LLAMA_API int32_t decode(llama_context * ctx, llama_batch batch, slice part);
 } // namespace q4_provenance
