@@ -65,6 +65,15 @@ in a new series. Verify the three prompt hashes against the fixture separately
 from the three visible output hashes. Require explicit zero cached tokens for
 a cache-disabled control. Report the process as warm after warmup.
 
+### Measure prompt reuse against an unrelated control
+
+1. Start each arm with the same uncached reset in one idle slot. Change only the opener's cache flag. Enable reuse for a changed lookup, an exact repeat and an unrelated question using the same chat template. Reverse arm order in a second run.
+2. Record the requested flag, created snapshots, actual restorations and cached token count separately. Match each checkpoint event to its launch ID. Reject missing event lists. A zero-hit request is a valid outcome. Compare each arm with its own unrelated question before attributing hits to user content.
+3. Compare elapsed time from opener start through repeat completion. Report unrelated latency separately. Mark resource pressure on each request, including resets. Keep a sequence with a contaminated timed request out of the clean timing comparison.
+4. Change a queried value on each side of the checkpoint. Compare the edited request against uncached truth for the identical prompt. Stop on stale output. Check that the restored count does not exceed the common prefix of the fully rendered token sequences. Raw prompt offsets can miss template tokens.
+
+In the [Qwen4 two-checkpoint experiment](https://github.com/kiraboshi/TuringServe/tree/133c7d83bd5b4ad853ab0195c32fe34cfbcb8f56/docs/evaluation/q4-hybrid), an 80-row table restored 794 tokens after an uncached opener. Always-on caching restored 13, the same as its unrelated control. Unrelated requests ran faster with always-on caching. These observations apply to the tested fixture and are unsuitable as fixed pass thresholds.
+
 ## Gates
 
 - **Identity gate:** model, binary, libraries, config, and workload are recorded.
