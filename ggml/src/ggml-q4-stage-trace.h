@@ -52,12 +52,26 @@ struct counter {
         }
     }
 
-    void emit(std::FILE * out, int64_t tokens, int used, bool full, size_t unit, bool pinned) const {
+    void emit(std::FILE * out, int64_t tokens, int used, bool full, size_t unit, bool pinned,
+              const uint8_t * selected) const {
         if (projection) {
+            // Close a gap only upon seeing another selected expert.
+            int previous = -1;
+            int gap1 = 0;
+            int gap2 = 0;
+            for (int i = 0; i < 256; ++i) {
+                if (selected[i]) {
+                    if (previous >= 0) {
+                        gap1 += i - previous == 2;
+                        gap2 += i - previous == 3;
+                    }
+                    previous = i;
+                }
+            }
             std::fprintf(out, "q4-stage layer=%d projection=%s tokens=%lld unique=%d policy=%s "
-                         "expert_bytes=%zu weight_bytes=%zu stage_calls=%zu pinned=%d\n",
+                         "expert_bytes=%zu weight_bytes=%zu stage_calls=%zu pinned=%d gap1=%d gap2=%d\n",
                          layer, projection, (long long) tokens, used, full ? "full" : "packed",
-                         unit, bytes, calls, int(pinned));
+                         unit, bytes, calls, int(pinned), gap1, gap2);
         }
     }
 };

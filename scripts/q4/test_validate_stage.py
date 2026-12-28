@@ -12,7 +12,7 @@ def witness(full=False):
             policy = "full" if n >= 192 else "packed"
             weight = size*(256 if n >= 192 else n)
             yield (f"q4-stage layer={i} projection={op} tokens=56 unique={n} policy={policy} "
-                   f"expert_bytes={size} weight_bytes={weight} stage_calls=1 pinned=1")
+                   f"expert_bytes={size} weight_bytes={weight} stage_calls=1 pinned=1 gap1=0 gap2=0")
 
 
 def excerpt(full=False):
@@ -64,7 +64,7 @@ class ValidateStage(unittest.TestCase):
     def test_fragmentation_and_decode_exclusion(self):
         rows = excerpt()
         for i in range(4,7):
-            rows[i] = rows[i].replace("calls=1", "calls=96")
+            rows[i] = rows[i].replace("calls=1", "calls=96").replace("gap1=0", "gap1=95")
         rows.insert(122, "q4-io width=1 unique=320 bytes=0 reads=40 wait_us=10 cached=120 misses=0 "
                          "bypass=0 direct=0 stage_us=0 naps_total=50 inline_ids=120 pairs=40")
         for i, a, b in [(-4, "1 tokens", "2 tokens"), (-3, "57 tokens", "58 tokens"),
@@ -73,5 +73,31 @@ class ValidateStage(unittest.TestCase):
         self.assertEqual(validate(rows)["stage_calls"], 117+3*95)
         self.assertEqual(validate(rows)["excluded_decode_rows"], 1)
         rows[122] = rows[122].replace("pairs=40", "pairs=0")
+        with self.assertRaises(ValueError):
+            validate(rows)
+
+    def test_policy_specific_gaps(self):
+        rows = excerpt(True)
+        for i in range(4,7):
+            rows[i] = rows[i].replace("gap2=0", "gap2=4")
+        for i in range(43,46):
+            rows[i] = rows[i].replace("calls=1", "calls=3").replace("gap1=0 gap2=0", "gap1=1 gap2=1")
+        result = validate(rows)
+        self.assertEqual(result["projection_gaps"]["full"], dict(gap1=0, gap2=12))
+        self.assertEqual(result["projection_gaps"]["packed"], dict(gap1=3, gap2=3))
+        self.assertEqual(result["packed_bridge_bytes"], 3*306*4096)
+
+    def test_bad_gaps(self):
+        for full, edits in [(True, ("gap2=0", "gap2=5")),
+                            (False, ("gap1=0", "gap1=1")),
+                            (False, ("calls=1", "calls=96")),
+                            (False, (" gap2=0", ""))]:
+            rows = excerpt(full)
+            for i in range(4,7):
+                rows[i] = rows[i].replace(*edits)
+            with self.assertRaises(ValueError):
+                validate(rows)
+        rows = excerpt(True)
+        rows[5] = rows[5].replace("gap1=0", "gap1=1")
         with self.assertRaises(ValueError):
             validate(rows)

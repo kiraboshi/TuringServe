@@ -880,7 +880,7 @@ private:
             ids_for_mmq    = &ids_view;
         }
 #ifdef GGML_CUDA_Q4_STAGE_TRACE
-        staging.emit(stderr, n_tokens, n_used, stream_full, expert_bytes, direct);
+        staging.emit(stderr, n_tokens, n_used, stream_full, expert_bytes, direct, used_mask_.data());
 #endif
 
         if (dst->ne[2] <= mmvq_mmid_max && ggml_is_quantized(src0->type) && (src0->ne[0] % QK8_1 == 0)) {

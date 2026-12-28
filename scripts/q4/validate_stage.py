@@ -9,7 +9,7 @@ from review_io import counters, require, summarize
 SLOT = re.compile(r"[0-9.]+ I slot +\w+: id +0 \| task (\d+) \| +(.*)")
 STAGE = re.compile(r"q4-stage layer=(\d+) projection=(gate|up|down) tokens=56 unique=(\d+) "
                    r"policy=(full|packed) expert_bytes=(\d+) weight_bytes=(\d+) "
-                   r"stage_calls=(\d+) pinned=1")
+                   r"stage_calls=(\d+) pinned=1 gap1=(\d+) gap2=(\d+)")
 FIELDS = "width unique bytes reads wait_us cached misses bypass direct stage_us naps_total inline_ids pairs".split()
 
 
@@ -20,12 +20,15 @@ def validate(lines):
     layers = []
     io = []
     weight = calls = excess = 0
+    gaps = {policy: dict(gap1=0, gap2=0) for policy in ("packed", "full")}
+    added = 0
     for line in lines:
         require(state != "done", "extra record after release")
         if line.startswith("q4-stage"):
             match = STAGE.fullmatch(line)
             require(state == "stage" and match and len(layers) < 117, "unexpected staging record")
-            layer, op, unique, policy, unit, size, runs = match.groups()
+            layer, op, unique, policy, unit, size, runs, one, two = match.groups()
+            one, two = int(one), int(two)
             layer, unique, unit, size, runs = map(int, (layer, unique, unit, size, runs))
             index, pos = divmod(len(layers), 3)
             require(layer == index and op == ("gate", "up", "down")[pos], "projection order")
@@ -35,9 +38,17 @@ def validate(lines):
             require(8 <= unique <= 256 and policy == ("full" if full else "packed"), "policy")
             require(size == unit*(256 if full else unique), "logical bytes")
             require(1 <= runs <= (1 if full else min(unique, 257-unique)), "impossible runs")
+            # Each remaining internal gap in a packed mask needs at least three holes.
+            other = 0 if full else runs - 1 - one - two
+            require(other >= 0 and one + two < unique and
+                    one + 2*two + 3*other <= 256-unique, "impossible internal gaps")
+            gaps[policy]["gap1"] += one
+            gaps[policy]["gap2"] += two
+            if not full:
+                added += unit*(one+2*two)
             if pos:
-                require((unique, runs) == layers[-1], "inconsistent shared routes")
-            layers.append((unique, runs))
+                require((unique, runs, one, two) == layers[-1], "inconsistent shared routes")
+            layers.append((unique, runs, one, two))
             weight += size
             calls += runs
             excess += size - unique*unit
@@ -49,7 +60,7 @@ def validate(lines):
             if not io:
                 require((row["width"], row["cached"], row["misses"], row["stage_us"]) ==
                         (1, 3, 0, 0), "final layer cache")
-                require(row["unique"] == 8 + sum(n for n, _ in layers[::3]) == 3668
+                require(row["unique"] == 8 + sum(n for n, *_ in layers[::3]) == 3668
                         and row["bytes"] == weight == 4734001152, "prefill totals")
                 mode = (row["inline_ids"], row["pairs"])
                 require(mode in ((0, 0), (3, 0), (3, 1)), "projection mode")
@@ -99,8 +110,9 @@ def validate(lines):
             else:
                 raise ValueError("unexpected request boundary or chronology")
     require(state == "done", "incomplete request")
-    full_count = sum(n >= 192 for n, _ in layers[::3])
-    return dict(full_layers=full_count, packed_layers=39-full_count, weight_bytes=weight,
+    full_count = sum(n >= 192 for n, *_ in layers[::3])
+    return dict(projection_gaps=gaps, packed_bridge_bytes=added,
+                full_layers=full_count, packed_layers=39-full_count, weight_bytes=weight,
                 excess_weight_bytes=excess, stage_calls=calls, excluded_decode_rows=len(io)-1)
 
 

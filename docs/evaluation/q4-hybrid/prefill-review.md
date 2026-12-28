@@ -135,7 +135,7 @@ for variant in ("default", "enabled"):
     assert "compute_75" in cmd and "sm_75" in cmd
     assert ("-DGGML_CUDA_Q4_STAGE_TRACE" in cmd) == enabled
     assert ("ggml-q4-stage-trace.h" in (path / "deps").read_text()) == enabled
-    for marker in (b"TURINGSERVE_Q4_STAGE_TRACE", b"q4-stage layer="):
+    for marker in (b"TURINGSERVE_Q4_STAGE_TRACE", b"q4-stage layer=", b"gap1=%d gap2=%d"):
         assert (marker in data) == enabled
 PY
 ```
@@ -153,4 +153,14 @@ For U selected experts, each bridged gap removes one logical stage call and adds
 
 The [synthetic endpoint checks](../../../scripts/q4/test_prefill_gaps.py) reuse the all-packed witness. Clustered IDs give zero. Separating every selected ID by one hole attains both one-gap maxima. Distributing all unused experts between selections in gaps of one or two attains both two-gap maxima. Even knowing the existing run count cannot identify savings. Two runs per projection separated by one versus three holes have identical baseline counters but permit 117 versus zero merges at limit two.
 
-Run `python3 -m unittest discover -s scripts/q4 -p 'test_prefill_gaps.py'` offline. The archive cannot establish a positive saving in calls or time. A useful next diagnostic would count internal gaps of lengths one and two by projection. Transfer cost, submission overhead and remap work would still need separate measurements. No runtime change is proposed from these bounds alone.
+Run `python3 -m unittest discover -s scripts/q4 -p 'test_prefill_gaps.py'` offline. The archive cannot establish a positive saving in calls or time. The opt-in diagnostic now counts internal gaps of lengths one and two by projection. Transfer cost, submission overhead and remap work would still need separate measurements. No runtime change is proposed from these bounds alone.
+
+## Internal gap counters
+
+The current opt-in format appends `gap1` and `gap2` to each staging line. The [host counter](../../../ggml/src/ggml-q4-stage-trace.h) scans the existing selection mask in expert storage order. A gap closes only at the next selected expert. Leading and trailing omissions, and gaps longer than two, contribute to neither field. The scan runs only when the diagnostic is enabled and the projection is recognized. No raw routes are emitted.
+
+The [validator](../../../scripts/q4/validate_stage.py) requires both fields, including zeros, and checks agreement across each triple. For packed calls R with gap counts A and B, R−1−A−B must be nonnegative. At least A+2B+3(R−1−A−B) unselected experts must fit. For full staging the actual single call reveals no run count in the selection mask. Only the selected-count and available-hole constraints apply.
+
+Output `projection_gaps` totals each policy separately across projections. Three projections sharing one gap contribute three observations. Only packed gaps could eliminate existing stage calls. Bridging both sizes would eliminate A+B packed calls and add `packed_bridge_bytes`, the sum of (A+2B) times each packed projection's expert size. Full-policy gaps describe omitted selections inside a span already copied. Neither field estimates time.
+
+The updated CPU checks cover edge omissions, internal lengths one through three, fragmented masks, policy separation and malformed counters. Both isolated SM75 objects were recompiled with the same three warnings. Only the enabled object contained the new format. All six synthetic archive combinations validated using the updated schema. No measured gap records, GPU execution or deployment were involved.
