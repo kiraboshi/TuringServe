@@ -440,3 +440,22 @@ A conservative sanity check is possible for one isolated traced request. It requ
 The final term allows one microsecond of timestamp truncation per interval. Include the single prefill record in the sums and record count. Reject inconsistent or negative residuals. Dividing by decode steps bounds the **average** host scan wall time in this specific request. It does not bound each step individually. The residual also includes prefill, scheduling, unmeasured synchronization, other host work and client overhead. The installed source provenance is incomplete, so the calculation is conditional. It gives no useful attribution for choosing a scan width or predicting speed.
 
 Retain scan 16. If a future profile is warranted, first sample host CPU stacks with symbols for the exact build and inspect the victim-loop instructions separately from hash lookup and list updates. Account for inlining and sampling uncertainty before interpreting low counts. No runtime change was made for this audit.
+
+### Synthetic host replay cost
+
+A [standalone C++ replay](../../../scripts/q4/bench_eviction.cpp) used the same linked slot updates, two-pass hit protection, heat saturation, bounded tail search and key hash as the reviewed CUDA host cache. The synthetic keys use deterministic integer matrix bases 128 MiB apart. Each policy starts empty with the 4500 MiB split layout. The Python launcher verifies the historical route digest and task boundaries. Before measurement the executable reproduces every observed miss count at the original 8730 slots and runs one untimed pass per policy at 10920 slots. Every measured pass must match misses, evictions, visits and bytes in all eight [reference phases](eviction.json).
+
+The [72 samples](bench-eviction.json) comprise 24 rounds, each containing all three policies. Each six-round cycle covers all permutations in adjacent reversed pairs. The primary measure is Linux thread CPU time. Wall time is supplementary. Timed work covers all 139692 projection calls, including the fixture warmup and cached prefill projections, with map operations, node allocation during insertion, list updates and counter collection. Input parsing, initial allocation, reference checking and cache destruction are outside the timer.
+
+| Scan | Median thread CPU ms | Median wall ms | Median paired CPU delta vs 16, ms | Lower CPU rounds |
+|---|---:|---:|---:|---:|
+| 16 | 56.934 | 57.250 | — | — |
+| 4 | 56.237 | 56.558 | −0.709 | 23/24 |
+| 0 (LRU) | 54.420 | 54.608 | −2.524 | 24/24 |
+
+Paired deltas subtract stock within each round before taking the median. The inclusive interquartile ranges were −1.024 to −0.638 ms for scan 4 and −2.690 to −2.453 ms for LRU. All values cover the full replay. These differences include changes in miss handling and instrumentation. The loop omits production contention, device work and real matrix addresses. It cannot isolate time inside the victim loop or predict server speed. Keep the stock policy.
+
+The run used GCC 14.2.0 on an Intel Core i7-10750H, pinned to logical CPU 2 with the existing powersave governor. Frequency and sibling activity were uncontrolled. Reproduction requires the same local route log as the offline comparison.
+
+    g++ -std=c++20 -O3 -Wall -Wextra -Werror scripts/q4/bench_eviction.cpp -o /tmp/q4-bench-eviction
+    taskset -c 2 python3 scripts/q4/bench_eviction.py route-1.log /tmp/q4-bench-eviction
