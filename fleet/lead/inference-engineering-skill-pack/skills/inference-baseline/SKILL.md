@@ -46,6 +46,24 @@ Do not use the archive or a previous run as a matched speed control unless its m
 6. **Separate exactness from speed.** If the archive or prior run has a different identity or pressure history, use it for exactness only. Do not attribute a speed gap to an unrecorded cause.
 7. **Write the baseline card** using the template below and attach the run packet.
 
+## Separating model load from steady-state inference
+
+1. Finish checksumming shards before the load window. Record the executable's embedded revision separately from the checkout HEAD. Verify the shared objects mapped by the live process, including CUDA overrides, against the manifest. If the source relationship is unknown, limit findings to the identified binaries.
+2. Mark preflight, model load, warmup, timed requests and cleanup separately. Report load failures and pressure stops even when no tokens were produced. Keep a bounded wait and preserve every attempt. A retry with a revised gate starts a new comparison series.
+3. On Linux, sample /proc/pressure/memory and /proc/pressure/io. For each resource and stall class, compute the fraction of interval time stalled as the difference in total microseconds divided by elapsed monotonic microseconds. Reject missing or decreasing counters. Record sample boundaries, gaps and overlap with adjacent phases. The avg10 field can still include model load after readiness. Use recent interval deltas alongside it and keep measuring through generation.
+4. Declare the acceptable ranges and matching rule before comparing arms. Record effective expert slots and pinned bytes, since automatic sizing can change with other VRAM users. A clean preflight cannot rescue contended timing. Keep failed and unmatched pairs out of speed claims.
+5. For a fixed-length chat stream require each expected case exactly once per run, an explicit cache count, predicted count, finish reason and stream terminator. Validate the joined visible text against each fixture. Text equality leaves token-ID and teacher-forced likelihood gates open.
+
+### Verify a retry before accepting its results
+
+In the Qwen4 screen, the first attempt stopped during startup. The second
+returned server exit code zero with no measured responses. Neither produced a
+speed sample. A third attempt changed the pressure gate and completed three
+384-token requests after a 16-token warmup. Treat this as the first observation
+in a new series. Verify the three prompt hashes against the fixture separately
+from the three visible output hashes. Require explicit zero cached tokens for
+a cache-disabled control. Report the process as warm after warmup.
+
 ## Gates
 
 - **Identity gate:** model, binary, libraries, config, and workload are recorded.
