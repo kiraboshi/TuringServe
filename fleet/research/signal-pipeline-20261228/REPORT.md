@@ -42,6 +42,31 @@ already differs on shard 1. Use the matching revision and verify both
 hashes for reproduction. Multiple revisions share the same pair, so the
 hashes alone cannot identify the original download revision.
 
+### What changed between shard revisions
+
+The installed first shard and the first shard at 4227bd6 both contain
+16,161,538,144 bytes. Their first 11,006,560 bytes match, including the
+70 metadata entries, 911 tensor descriptors and alignment padding.
+The SHA-256 of this prefix is
+`2769eb306ec68649a04acc90ed23395138715c1bf36727c37693c1f87ee33a51`.
+The full-file mismatch therefore falls in the data region. Header checks
+cannot distinguish changed weights from changed padding between tensors.
+Only header ranges were retrieved for this comparison.
+
+### Cache traffic in the archived mode 2 diagnostic
+
+After excluding 16 warmup steps and the measured prefill, the 383 decode
+steps recorded 13,421 misses in 367,680 expert lookups and zero bypasses.
+Perfect residency could avoid at most 5,771,984,896 logical weight bytes
+in this trace, averaging 14.37 MiB per step.
+
+The [host staging timer](https://github.com/kiraboshi/TuringServe/blob/754046f47b7df3a8559394ec685609f8ca84e745/ggml/src/ggml-cuda/moe_cache.cuh#L705-L717)
+totaled 58.821 ms around copy submission. Device transfers can overlap
+other work, and the 3,908.101 ms of ID waits include other stream activity.
+Neither number bounds recoverable latency. The warmup also exceeded the
+1% memory pressure limit at 2.203%. A timing claim would require a clean
+comparison and device timing that accounts for overlap.
+
 ## Decisions in priority order
 
 | Source | Decision | Next check |
