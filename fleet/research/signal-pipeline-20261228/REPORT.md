@@ -108,3 +108,11 @@ MMVQ or MMQ. This is a source-level feasibility check. The script models
 layout only and does not test loading, kernel execution or output quality.
 For a future trial, verify real strides and compare bytes staged and
 cache hits at equal memory budgets before interpreting throughput.
+
+The [allocator](../../../ggml/src/ggml-cuda/moe_cache.cuh#L913-L941)
+reserves 640 MiB plus 200 MiB of staging headroom on this path.
+A full 4,500 MiB budget therefore requires at least 5,340 MiB free at
+allocation time and a successful device allocation. For the 8,417-slot
+case, use 40 cache layers with split pools and admission disabled. Record
+the runtime slot count and available memory. A smaller allocation or a
+disabled cache invalidates a comparison against that capacity.
