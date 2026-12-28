@@ -13,6 +13,23 @@ The private nap archives include 150 versus 0 (a–d), 150 versus 100 (bd/be) an
 
 In the two adjacent comparisons 100 µs reduced decode time by 1.10% and 0.95% while CPU increased by 0.095 and 0.182 ms per generated token. These figures use the three logged server evaluation times and the JSONL completion CPU total. The old summaries lack full endpoint and pressure evidence. Their prompt counts (53, 52, 40) also differ from the fixtures below. Treat this as evidence of a possible tradeoff only.
 
+### Earlier 150 versus 0 µs comparison
+
+The a–d launcher selected **PROJECT=0**, blocking waits, expert statistics, a 3600 MiB cap and a 12900 MiB pin budget. All four server logs confirm blocking waits, 12656 MiB registered, 8730 slots, split pools and slabs enabled, and admission disabled. Requested sleep comes from the launch labels and script. Actual sleep duration was unmeasured. Temperature zero, seed 42 and cache_prompt false were common to the four clients.
+
+| Archive | Requested µs | Decode ms for 1152 tokens | Server tokens/s | Sampled CPU peak °C |
+|---|---:|---:|---:|---:|
+| a150 | 150 | 30709.33 | 37.51 | 82 |
+| b0 | 0 | 31194.30 | 36.93 | 90 |
+| c0 | 0 | 31404.67 | 36.68 | 91 |
+| d150 | 150 | 30717.34 | 37.50 | 83 |
+
+Exclude each 16-token warmup from timing. All 12 measured requests had 384 generated tokens, zero cached tokens and prompt counts 53, 52 and 40 by position. The four visible SHA-256 values including warmup matched across arms by position. No measured request was dropped. Every arm failed the historical speed target of at least 50 tokens/s on every measured request. No sampled GPU slowdown or package throttle increment was recorded.
+
+Compared with zero sleep, 150 reduced server decode time by 1.55% (0.421 ms/token) in a vs b and 2.19% (0.597 ms/token) in d vs c. All six matched positions favored 150. Sampled CPU peaks were 8 °C lower in each comparison. Starting temperatures differed and the archive lacks process CPU ticks, so CPU time per token and any CPU saving are unknown. The first GPU samples in b, c and d exceeded 65 °C. These were client samples after launch, insufficient to reconstruct the current prelaunch gate. No arm has the complete pressure and identity evidence required for the proposed screen.
+
+Keep these measurements separate from the mode 2 comparisons. The three archives cannot establish a dose-response curve or select a sleep duration for the 4500 MiB profile. The live mode 2 series remains pending. This review used archived evidence only.
+
 ### Earlier 100 versus 50 µs comparison
 
 The bi/bj archive used mode 2 with the same 3600 MiB cap, blocking waits, cache statistics and 8730 allocated slots. Compared with bd/be the launcher also enabled QKCONV and switched the library override from conv4-v1 to qkconv-v1. Keep the two sweeps separate. Each of the four bi/bj arms matched the other three on all four visible hashes including warmup.
