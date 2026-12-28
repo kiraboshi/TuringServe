@@ -5,6 +5,8 @@ import subprocess
 import tempfile
 import unittest
 
+from read_dense_trace import parse
+
 CUDA = Path(__file__).resolve().parents[2] / "ggml/src/ggml-cuda"
 FLAG = "TURINGSERVE_Q4_DENSE_TRACE"
 DRIVER = r"""
@@ -67,6 +69,13 @@ class DenseTrace(unittest.TestCase):
                              ["mmq", "mmvq", "split_mmq", "split_mmvq", "other"])
             self.assertEqual([int(r["node"]) for r in nodes], list(range(2, 7)))
             self.assertTrue(all(r["n"] == "56" for r in nodes))
+
+    def test_emitter_to_reader(self):
+        proc = subprocess.run([self.exe], env={**os.environ, FLAG: "1"}, text=True,
+                              capture_output=True, timeout=5, check=True)
+        groups = parse(proc.stderr.splitlines(keepends=True))
+        self.assertEqual([(g["mode"], len(g["nodes"])) for g in groups],
+                         [("direct", 5), ("capture", 5), ("replay", 0)])
 
     def test_source_binding(self):
         source = (CUDA / "ggml-cuda.cu").read_text()

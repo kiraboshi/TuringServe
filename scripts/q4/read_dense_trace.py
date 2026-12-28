@@ -1,0 +1,70 @@
+"""Validate one process's raw q4-dense stderr, preserving invocation-local nodes."""
+import json
+import re
+import sys
+
+PREFIX = r"q4-dense invocation=(?P<invocation>[1-9][0-9]{0,19}) "
+HEADER = re.compile(PREFIX + (
+    r"device=(?P<device>[0-9]+) mode=(?P<mode>direct|capture|replay) "
+    r"request=unknown phase=unknown ubatch=unknown split=unknown graph_id=unknown "
+    r"selections=(?P<selections>[0-9]+)\n"
+))
+ROW = re.compile(PREFIX + (
+    r"node=(?P<node>[0-9]+) path=(?P<path>mmq|mmvq|split_mmq|split_mmvq|other) "
+    r"weight_type=(?P<weight_type>[0-9]+) k=(?P<k>[1-9][0-9]*) "
+    r"m=(?P<m>[1-9][0-9]*) n=(?P<n>[1-9][0-9]*)\n"
+))
+UNKNOWN = dict.fromkeys(("request", "phase", "ubatch", "split", "graph_id"), "unknown")
+
+
+def parse(lines):
+    groups = {}
+    for line_no, line in enumerate(lines, 1):
+        if "q4-dense" not in line:
+            continue
+        header = HEADER.fullmatch(line)
+        match = header or ROW.fullmatch(line)
+        if not match:
+            raise ValueError(f"line {line_no}: malformed or truncated dense record")
+        data = match.groupdict()
+        for key, raw in data.items():
+            if key in ("mode", "path"):
+                continue
+            bits = 64 if key == "invocation" else 63 if key in ("k", "m", "n") else 31
+            if len(raw) > 20 or int(raw) >= 1 << bits or raw != str(int(raw)):
+                raise ValueError(f"line {line_no}: invalid {key}")
+            data[key] = int(raw)
+        seq = data.pop("invocation")
+        if header:
+            if seq in groups:
+                raise ValueError(f"line {line_no}: repeated invocation {seq}")
+            if data["mode"] == "replay" and data["selections"]:
+                raise ValueError(f"line {line_no}: replay cannot select nodes")
+            groups[seq] = dict(invocation=seq, **data, **UNKNOWN, nodes=[])
+            continue
+        if seq not in groups:
+            raise ValueError(f"line {line_no}: node without header")
+        group = groups[seq]
+        nodes = group["nodes"]
+        if len(nodes) >= group["selections"]:
+            raise ValueError(f"line {line_no}: extra node for invocation {seq}")
+        if nodes and data["node"] <= nodes[-1]["node"]:
+            raise ValueError(f"line {line_no}: duplicate or reordered node")
+        nodes.append(data)
+
+    if not groups:
+        raise ValueError("no dense trace records")
+    # Headers are flushed after submission and may arrive out of order.
+    if max(groups) != len(groups):
+        raise ValueError("missing invocation header")
+    for group in groups.values():
+        if len(group["nodes"]) != group["selections"]:
+            raise ValueError(f"incomplete invocation {group['invocation']}")
+    return [groups[i] for i in sorted(groups)]
+
+
+if __name__ == "__main__":
+    try:
+        print(json.dumps(parse(sys.stdin), indent=2))
+    except ValueError as exc:
+        sys.exit(str(exc))
