@@ -104,3 +104,20 @@ c++ -std=c++17 -Wall -Wextra -Iggml/include scripts/q4/test_route_layout.cpp \
 ```
 
 The [test](../../../scripts/q4/test_route_layout.cpp) checks real ggml graph metadata and models the row read with seeded storage for T = 1 and 3. Scheduling and CUDA behavior above come from source inspection. The test does not execute the graph, verify backend acceptance of the synthetic view or compare projection outputs.
+
+## Remaining decode cost in project2
+
+Run `python3 scripts/q4/project_windows.py path/to/project2/log` on the private Q4_IO log. The [reader](../../../scripts/q4/project_windows.py) checks task boundaries, 16 warmup rows, one measured prefill and 383 decode steps. Compare the first and last 96 steps (one-based 1–96 and 288–383) of the same lighthouse response. Each cell gives the per-step mean followed by the median and inclusive 25th–75th percentiles.
+
+| Counter | Early | Late | Mean change |
+|---|---:|---:|---:|
+| Misses per 960 lookups | 54.41 · 42 [18–78.75] | 29.21 · 24 [17–36.5] | −46.3% |
+| Logical expert payload (MiB) | 22.33 · 17.60 [7.38–32.21] | 11.95 · 9.71 [7.02–14.81] | −46.5% |
+| ID wait (ms) | 10.938 · 10.426 [9.556–11.942] | 9.999 · 9.841 [9.505–10.250] | −8.6% |
+| Staging enqueue (µs) | 211.79 · 185.50 [89.25–326.00] | 137.89 · 119.00 [84.75–174.00] | −34.9% |
+
+The late window still spends about 10 ms per step inside the 40 ID waits despite roughly half the traffic. With `--width 64` and `--width 128`, late mean waits are 9.974 and 9.972 ms respectively. These overlapping sensitivity checks reuse the same response. Token content, routing and cache history vary with position. The quartiles describe variation within one traced run.
+
+All payload was marked direct from pinned sources. Logical bytes do not measure PCIe utilization. [Staging](../../../ggml/src/ggml-cuda/moe_cache.cuh#L701) times host enqueue work. [ID wait](../../../ggml/src/ggml-cuda/moe_cache.cuh#L518) includes prior queued work, ID transfer, host sleep, synchronization and trace overhead. Keep the counters separate. Neither isolates a kernel or establishes the fraction of decode time recoverable by tuning.
+
+**Candidate experiment.** Compare TURINGSERVE_Q4_NAP_US=150 with 100 at fixed mode 2. The cumulative nap counter rose by 40 on every measured step. That changes requested sleep from 6 to 4 ms per step. GPU work can progress during sleep and the OS can oversleep, so no 2 ms speedup is implied. Use matched alternating launches, identical prompts and output checks, and trace-off server decode time per token as the primary outcome. Track CPU time, pressure and throttling. Use separate traced runs to check late wait distributions and comparable payload. Retain the current setting unless repeated measurements improve end-to-end decode within the same resource limits.

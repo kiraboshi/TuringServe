@@ -126,4 +126,4 @@ The target must lie strictly between the complete samples. Other events must lie
 
 Run `python3 -m unittest discover -s scripts/q4 -p 'test_process_counters.py'` on Linux for the synchronized control. A child reserves 8 MiB of private anonymous memory and waits for the parent to finish sampling. It touches each page, acknowledges completion and waits for the second sample before exiting. The test requires a positive lower bound on minor faults. It makes no assumption about exact counts or storage activity. This tests collection separately from model execution.
 
-See the [paired projection dispatch and route layout review](paired-projection.md) for source assumptions, counter interpretation and a proposed synthetic stride check.
+See the [paired projection dispatch and route layout review](paired-projection.md) for source assumptions, counter interpretation and [early versus late mode 2 decode costs](paired-projection.md#remaining-decode-cost-in-project2).
