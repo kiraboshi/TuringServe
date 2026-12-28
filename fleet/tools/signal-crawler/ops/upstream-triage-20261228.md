@@ -204,3 +204,22 @@ both report zero. All three records are in the global .nv.info section
 at offsets 0x180, 0x18c and 0x1a4 respectively for register count,
 frame size and minimum stack. These values alone cannot establish spill
 traffic or achieved occupancy.
+
+## 14:40 UTC · two merged changes with different implications
+
+The feed reported both PRs closed. GitHub pull metadata confirmed both
+merges, and the merge commit file lists distinguish their scope.
+
+- [Qwen converter #36048](https://github.com/ggml-org/llama.cpp/commit/01d62f13256f522b29bf8e6c3ad4638a2f79395b)
+  merged at 14:35 UTC. The final diff covers conversion/qwen.py and
+  tests/test_conversion_fp8.py only. The existing GGUF decision stands.
+- [Host expert cache #33248](https://github.com/ggml-org/llama.cpp/commit/df263f8d224348370e1c5cd0cab7cd04c863f953)
+  merged at 14:36 UTC. This adds a host RAM tier for routed experts.
+  Upstream requires a device cache or automatic fitting for a positive
+  `--moe-cache-host-mib` setting. The option is absent from the local
+  fb75916 common and src trees. Review integration separately from prompt
+  checkpoint reuse. A system-wide I/O pressure stop cannot identify which
+  process or file caused stalls. Before proposing a port, attribute reads
+  to expert misses and compare disk bytes, host memory pressure and decode
+  time at equal device budgets and matched output. Adding RAM demand could
+  increase contention on this host.
