@@ -50,20 +50,46 @@ def summarize(rows, previous, legacy=None):
                 scanned=len(rows), candidates=items)
 
 
+def read_current(state, expected_invocation):
+    """Accept only the expected successful poll from the single writer."""
+    status = state/"upstream-attempt.json"
+    for _ in range(3):
+        before = status.read_bytes()
+        report = json.loads((state/"upstream.json").read_bytes())
+        if before != status.read_bytes():
+            continue
+        attempt = json.loads(before)
+        if (expected_invocation and attempt.get("invocation_id") == expected_invocation
+                and attempt.get("outcome") == "success" and report.get("checked_utc")
+                and attempt.get("checked_utc") == report["checked_utc"]):
+            return report
+        break
+    raise ValueError("no confirmed snapshot for expected poll")
+
+
 def main():
     state = Path(os.environ.get("XDG_STATE_HOME", Path.home()/".local/state"))/"signal-review"
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
-    attempt = dict(attempted_utc=datetime.now(timezone.utc).isoformat(),
-                   checked_utc=None, retry_at=None, outcome="running")
+    path = state/"upstream.json"
+    status = state/"upstream-attempt.json"
+    old = json.loads(path.read_text()) if path.exists() else {}
+    prior = json.loads(status.read_text()) if status.exists() else {}
+    # Carry the last accepted index through interrupted or unsuccessful polls.
+    baseline = prior.get("committed_seen", old.get("seen", {}))
+    attempt = dict(invocation_id=os.environ.get("INVOCATION_ID"),
+                   committed_seen=baseline, attempted_utc=datetime.now(timezone.utc).isoformat(),
+                   checked_utc=old.get("checked_utc"), retry_at=None, outcome="running")
 
     def publish():
         with tempfile.NamedTemporaryFile(mode="w", dir=state, delete=False) as tmp:
             json.dump(attempt, tmp)
-        os.replace(tmp.name, state/"upstream-attempt.json")
+        os.replace(tmp.name, status)
 
     publish()
     try:
         attempt["outcome"] = refresh(state, attempt)
+        if attempt["outcome"] == "success":
+            del attempt["committed_seen"]
     except Exception:
         attempt["outcome"] = "error"
         raise
@@ -73,8 +99,6 @@ def main():
 
 def refresh(state, attempt):
     path = state/"upstream.json"
-    old = json.loads(path.read_text()) if path.exists() else {}
-    attempt["checked_utc"] = old.get("checked_utc")
     pause = state/"upstream-retry-at"
     now = time.time()
     retry = float(pause.read_text()) if pause.exists() else 0
@@ -95,7 +119,7 @@ def refresh(state, attempt):
             outcome = "rate_limited"
     if retry > now:
         print("GitHub quota exhausted. Next eligible check", datetime.fromtimestamp(retry, timezone.utc),
-              "Last upstream snapshot", old.get("checked_utc", "unavailable"))
+              "Last upstream snapshot", attempt["checked_utc"] or "unavailable")
         attempt["retry_at"] = retry
         return outcome
     legacy_path = Path.home()/"Documents/deepseek-harness/default-workspace/fleet/research/state.json"
@@ -105,7 +129,7 @@ def refresh(state, attempt):
         if not isinstance(keys, (list, dict)):
             raise ValueError("invalid legacy discovery index")
         legacy = set(keys)
-    report = summarize(rows, old.get("seen", {}), legacy)
+    report = summarize(rows, attempt["committed_seen"], legacy)
     report["checked_utc"] = datetime.now(timezone.utc).isoformat()
     with tempfile.NamedTemporaryFile(mode="w", dir=state, delete=False) as tmp:
         json.dump(report, tmp, indent=2)

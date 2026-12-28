@@ -88,5 +88,46 @@ class Quota(unittest.TestCase):
             self.assertEqual(report["candidates"][0]["change"], "unchanged")
 
 
+class Interrupted(unittest.TestCase):
+    def test_retry_after_snapshot_replacement(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        import upstream
+
+        for window in ("error", "running"):
+            with self.subTest(window=window), tempfile.TemporaryDirectory() as root, \
+                    patch.dict(os.environ, {"XDG_STATE_HOME": root, "INVOCATION_ID": "a"}), \
+                    patch("upstream.urlopen") as fetch, patch("upstream.Path.home", return_value=Path(root)):
+                state = Path(root)/"signal-review"
+                row = dict(number=1, title="CUDA", state="open", updated_at="2026-12-28T18:00:00Z")
+                read = fetch.return_value.__enter__.return_value.read
+                read.return_value = json.dumps([row]).encode()
+                upstream.main()
+                with self.assertRaises(ValueError):
+                    upstream.read_current(state, "b")
+                os.environ["INVOCATION_ID"] = "b"
+                row["updated_at"] = "2026-12-28T19:00:00Z"
+                read.return_value = json.dumps([row]).encode()
+                replace = os.replace
+
+                def interrupt(src, dst):
+                    if dst.name == "upstream-attempt.json" and json.loads(Path(src).read_text())["outcome"] == "success":
+                        raise OSError("interrupted publication")
+                    replace(src, dst)
+
+                fault = (patch.object(Path, "unlink", side_effect=OSError("cleanup failed"))
+                         if window == "error" else patch("upstream.os.replace", side_effect=interrupt))
+                with fault, self.assertRaises(OSError):
+                    upstream.main()
+                self.assertEqual(json.loads((state/"upstream-attempt.json").read_text())["outcome"], window)
+                with self.assertRaises(ValueError):
+                    upstream.read_current(state, "b")
+                os.environ["INVOCATION_ID"] = "c"
+                upstream.main()
+                self.assertEqual(upstream.read_current(state, "c")["candidates"][0]["change"], "updated")
+
+
 if __name__ == "__main__":
     unittest.main()
