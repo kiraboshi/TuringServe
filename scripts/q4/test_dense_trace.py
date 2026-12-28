@@ -20,7 +20,7 @@ int main() {
         for (auto p : {path::mmq, path::mmvq, path::split_mmq, path::split_mmvq, path::other}) {
             auto * out = t.slot(i++, 8, 2048, 512, 56);
             if (bool(out) != (enabled() && mode != 2)) return 1;
-            if (out && p != path::other) *out = p;
+            if (out && p != path::other) out->selected = p;
         }
         t.flush();
     }
@@ -83,7 +83,7 @@ class DenseTrace(unittest.TestCase):
                 ("mmq", "ggml_cuda_mul_mat_q("), ("mmvq", "ggml_cuda_mul_mat_vec_q("),
                 ("split_mmq", "ggml_cuda_op_mul_mat(ctx, src0, src1, dst, ggml_cuda_op_mul_mat_q,"),
                 ("split_mmvq", "ggml_cuda_op_mul_mat(ctx, src0, src1, dst, ggml_cuda_op_mul_mat_vec_q,")]:
-            following = source.split("*selection = q4_dense::path::" + label + "; }", 1)[1]
+            following = source.split("selection->selected = q4_dense::path::" + label + "; }", 1)[1]
             self.assertTrue(following.lstrip().startswith(call))
         self.assertIn("ggml_cuda_mul_mat(ctx, &src0_slice, &src1_slice, &dst_slice);", source)
         self.assertEqual(source.count("trace->slot("), 1)

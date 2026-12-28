@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common.cuh"
+#include "dense-tile.hpp"
 #include "vecdotq.cuh"
 #include "mma.cuh"
 
@@ -3927,6 +3928,7 @@ struct mmq_args {
     int64_t nchannels_x; int64_t nchannels_y; int64_t stride_channel_x; int64_t stride_channel_y; int64_t stride_channel_dst;
     int64_t nsamples_x; int64_t nsamples_y; int64_t stride_sample_x; int64_t stride_sample_y; int64_t stride_sample_dst;
     bool use_stream_k; int64_t ncols_max;
+    q4_dense::tile * dense_tile = nullptr;
 };
 
 template<ggml_type type>
@@ -3973,6 +3975,10 @@ static void launch_mul_mat_q(ggml_backend_cuda_context & ctx, const mmq_args & a
     const uint3 sample_ratio_fd    = init_fastdiv_values(sample_ratio);
 
     if (!args.use_stream_k) {
+        if (args.dense_tile) {
+            *args.dense_tile = {mmq_x, mmq_y, q4_dense::dims(block_nums_xy_tiling), q4_dense::dims(block_dims),
+                                {}, {}, false, args.nrows_x % mmq_y != 0, false};
+        }
         if (args.nrows_x % mmq_y == 0) {
             constexpr bool need_check = false;
             mul_mat_q<type, mmq_x, need_check><<<block_nums_xy_tiling, block_dims, nbytes_shared, stream>>>
@@ -4012,6 +4018,12 @@ static void launch_mul_mat_q(ggml_backend_cuda_context & ctx, const mmq_args & a
 
     const dim3 block_nums_fixup(block_nums_stream_k.x, mmq_y/warp_size, 1);
     const dim3 block_dims_fixup(block_dims.x, block_dims.y/2, block_dims.z);
+    if (args.dense_tile) {
+        *args.dense_tile = {mmq_x, mmq_y, q4_dense::dims(block_nums_stream_k), q4_dense::dims(block_dims),
+                            fixup_needed ? q4_dense::dims(block_nums_fixup) : q4_dense::dimensions{},
+                            fixup_needed ? q4_dense::dims(block_dims_fixup) : q4_dense::dimensions{},
+                            true, args.nrows_x % mmq_y != 0, fixup_needed};
+    }
 
     if (args.nrows_x % mmq_y == 0) {
         constexpr bool need_check = false;
@@ -4164,7 +4176,8 @@ extern DECL_MMQ_CASE(GGML_TYPE_IQ4_XS);
 // -------------------------------------------------------------------------------------------------------------------------
 
 void ggml_cuda_mul_mat_q(
-        ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst);
+        ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
+        q4_dense::tile * dense_tile = nullptr);
 
 void ggml_cuda_op_mul_mat_q(
     ggml_backend_cuda_context & ctx,

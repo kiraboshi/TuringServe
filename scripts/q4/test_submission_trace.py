@@ -43,7 +43,7 @@ static int ggml_backend_graph_compute_async(void * b, ggml_cgraph * g) {
     auto & t = output[ctx.part == view::remainder ? 2 : ctx.split];
     const bool replay = ctx.part == view::remainder;
     t.prepare(0, ctx.end - ctx.begin, replay || ctx.part == view::prefix, !replay, ctx);
-    if (!replay) *t.slot(0, 8, 2048, 512, 56) = q4_dense::path::mmq;
+    if (!replay) t.slot(0, 8, 2048, 512, 56)->selected = q4_dense::path::mmq;
     return 9;
 }
 int main() {

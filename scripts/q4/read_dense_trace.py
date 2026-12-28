@@ -16,8 +16,47 @@ HEADER = re.compile(PREFIX + (
 ROW = re.compile(PREFIX + (
     r"node=(?P<node>[0-9]+) path=(?P<path>mmq|mmvq|split_mmq|split_mmvq|other) "
     r"weight_type=(?P<weight_type>[0-9]+) k=(?P<k>[1-9][0-9]*) "
-    r"m=(?P<m>[1-9][0-9]*) n=(?P<n>[1-9][0-9]*)\n"
+    r"m=(?P<m>[1-9][0-9]*) n=(?P<n>[1-9][0-9]*)"
+    r"(?P<launch> tile=[0-9]+,[0-9]+ grid=[0-9]+,[0-9]+,[0-9]+ block=[0-9]+,[0-9]+,[0-9]+"
+    r" stream_k=[01] check=[01] fixup=[01] fixup_grid=[0-9]+,[0-9]+,[0-9]+"
+    r" fixup_block=[0-9]+,[0-9]+,[0-9]+)?\n"
 ))
+
+
+def parse_launch(raw, row):
+    if row["path"] != "mmq":
+        raise ValueError("tile metadata outside direct dense MMQ")
+    detail = {}
+    for pair in raw.split():
+        key, text = pair.split("=")
+        if key in ("stream_k", "check", "fixup"):
+            detail[key] = text == "1"
+        else:
+            values = [int(x) for x in text.split(",")]
+            if any(x >= 1 << 32 for x in values):
+                raise ValueError("launch dimension overflow")
+            detail[key] = values
+    if not all(detail["tile"] + detail["grid"] + detail["block"]):
+        raise ValueError("empty launch dimension")
+    x, y = detail["tile"]
+    grid, block = detail["grid"], detail["block"]
+    if detail["check"] != bool(row["m"] % y):
+        raise ValueError("inconsistent bounds check")
+    if detail["stream_k"]:
+        if grid[1:] != [1, 1]:
+            raise ValueError("invalid stream-k grid")
+    elif detail["fixup"] or grid[:2] != [(row["m"]+y-1)//y, (row["n"]+x-1)//x]:
+        raise ValueError("invalid tiled grid")
+    fg, fb = detail["fixup_grid"], detail["fixup_block"]
+    if detail["fixup"]:
+        if not all(fg + fb) or fg != [grid[0], y//block[0], 1] or fb != [block[0], block[1]//2, block[2]]:
+            raise ValueError("invalid fixup dimensions")
+    elif any(fg + fb):
+        raise ValueError("unexpected fixup dimensions")
+    return detail
+
+
+
 def validate_context(data, line_no):
     def known(key):
         return data[key] != "unknown"
@@ -47,6 +86,7 @@ def parse(lines):
         if not match:
             raise ValueError(f"line {line_no}: malformed or truncated dense record")
         data = match.groupdict()
+        launch = data.pop("launch", None)
         for key, raw in data.items():
             if raw is None or raw == "unknown":
                 data[key] = "unknown"
@@ -76,6 +116,8 @@ def parse(lines):
             raise ValueError(f"line {line_no}: node outside submitted view")
         if nodes and data["node"] <= nodes[-1]["node"]:
             raise ValueError(f"line {line_no}: duplicate or reordered node")
+        if launch:
+            data["launch"] = parse_launch(launch, data)
         nodes.append(data)
 
     if not groups:

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../ggml-q4-submission.hpp"
+#include "dense-tile.hpp"
 
 #include <atomic>
 #include <cinttypes>
@@ -31,12 +32,21 @@ inline bool enabled() {
     return on;
 }
 
+struct selection {
+    path selected = path::other;
+    tile launch{};
+
+    tile * direct_mmq() {
+        return selected == path::mmq ? &launch : nullptr;
+    }
+};
+
 class trace {
     struct row {
         int index;
         int type;
         int64_t k, m, n;
-        path selected;
+        selection choice;
     };
     std::vector<row> rows;
     uint64_t invocation = 0;
@@ -58,12 +68,12 @@ public:
         }
     }
 
-    path * slot(int index, int type, int64_t k, int64_t m, int64_t n) {
+    selection * slot(int index, int type, int64_t k, int64_t m, int64_t n) {
         if (!mode || replay) {
             return nullptr;
         }
-        rows.push_back({index, type, k, m, n, path::other});
-        return &rows.back().selected;
+        rows.push_back({index, type, k, m, n, {}});
+        return &rows.back().choice;
     }
 
     void flush() const {
@@ -89,9 +99,20 @@ public:
         std::fprintf(stderr, "q4-dense invocation=%" PRIu64 " device=%d mode=%s %s %s graph_id=unknown selections=%zu\n",
                      invocation, device, mode, origin, bounds, rows.size());
         for (const auto & r : rows) {
+            char detail[384] = {};
+            const auto & t = r.choice.launch;
+            if (r.choice.selected == path::mmq && t.x) {
+                std::snprintf(detail, sizeof(detail),
+                        " tile=%d,%d grid=%u,%u,%u block=%u,%u,%u stream_k=%d check=%d fixup=%d"
+                        " fixup_grid=%u,%u,%u fixup_block=%u,%u,%u",
+                        t.x, t.y, t.grid.x, t.grid.y, t.grid.z, t.block.x, t.block.y, t.block.z,
+                        int(t.stream_k), int(t.check), int(t.fixup),
+                        t.fixup_grid.x, t.fixup_grid.y, t.fixup_grid.z,
+                        t.fixup_block.x, t.fixup_block.y, t.fixup_block.z);
+            }
             std::fprintf(stderr, "q4-dense invocation=%" PRIu64 " node=%d path=%s weight_type=%d "
-                    "k=%" PRId64 " m=%" PRId64 " n=%" PRId64 "\n",
-                    invocation, r.index, label(r.selected), r.type, r.k, r.m, r.n);
+                    "k=%" PRId64 " m=%" PRId64 " n=%" PRId64 "%s\n",
+                    invocation, r.index, label(r.choice.selected), r.type, r.k, r.m, r.n, detail);
         }
     }
 };

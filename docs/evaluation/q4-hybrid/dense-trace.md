@@ -29,3 +29,11 @@ Enable both flags to correlate `q4-row` and `q4-dense` within one process by the
 Scheduler split IDs are zero-based. Each view has a half-open range `[begin, end)` relative to that split. A `full` view covers the whole split. Overlap submits a `prefix` of the next split early and its `remainder` later. A `callback` view records the range submitted between evaluation callbacks. Node indices are local to the submitted graph order. Graph optimization can reorder nodes, so a range alone cannot establish original tensor identity.
 
 The scheduler binds the metadata only around the inline backend call on the submitting thread. CUDA copies the values into its host trace before return. Nested calls restore the previous scope. A different thread, backend or graph has no implicit access to the record. Replay labels describe the current submission and never reconstruct the original selections. No new synchronization or device completion checks are added.
+
+## Direct dense MMQ launch details
+
+With `TURINGSERVE_Q4_DENSE_TRACE=1`, the ordinary dense MMQ branch passes its preallocated selection slot into the host launch helper. The helper records the selected tile and launch dimensions before submitting work. Formatting and stderr writes occur after graph evaluation and outside capture. No additional CUDA calls or waits are required.
+
+The reader exposes these fields under a node's optional `launch` object. The tile is ordered X, Y (activation columns, weight rows). Grid and thread block dimensions use CUDA X, Y, Z order. `check` indicates the row boundary check. `stream_k` and `fixup` are separate decisions. Both fixup dimension triples are zero when the extra kernel is skipped.
+
+A capture records the host selection once. Replay supplies no new rows. Routed slices, split wrappers (including full-width chunks), MMVQ and other paths have no tile details. Older traces without these fields remain readable. Missing details cannot establish whether a fixup occurred. These fields give no measured device duration or completion guarantee.
