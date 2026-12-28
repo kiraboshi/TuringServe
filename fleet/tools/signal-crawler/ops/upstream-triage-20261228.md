@@ -411,3 +411,21 @@ name and graph size. A wide internal matrix alone cannot establish
 multi-token prefill. A future capture should tag the actual microbatch,
 request phase and graph split, retain source types, strides and view
 relationships, and record dense MMQ dispatch for more than eight rows.
+
+### 19:02 UTC upstream update · Shared expert gate and up projections
+
+The [#34719 description](https://github.com/ggml-org/llama.cpp/pull/34719)
+at head `9b0d46f1075b` describes packing the fused GLU output for a dense
+down projection via #34122. The timestamp alone does not establish a code
+change. This check covers the description and local dispatch, without a
+revision diff.
+
+At TuringServe `ca803f8`, `src/models/qwen4exp.cpp` builds a dense shared
+expert separately from the routed experts. Archived nodes 90–93 show gate
+and up projections to 512 channels, SwiGLU, then a 2,048-channel shared
+output for one token. Keep the cached verification decision unchanged.
+For a future prefill trace, more than eight rows excludes the local MMVQ
+branch but does not guarantee MMQ. Look for fused gate/up execution,
+a dense MMQ down projection and a matching packed scratch write and read
+in the same invocation. This producer differs from the RMSNorm and scale
+pair in #35006. Neither reuse nor a performance gain is established.
