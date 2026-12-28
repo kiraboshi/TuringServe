@@ -12,12 +12,13 @@ from review_decode_screen import number, review
 ARMS = ("A1", "B1", "B2", "A2")
 
 
-def compare(arms):
+def compare(arms, *, cross_prompt=False):
+    required = [1, 2, 3] if cross_prompt else [1, 2, 3, 4]
     if list(arms) != list(ARMS):
         raise ValueError("expected A1 B1 B2 A2 in launch order")
     for name, rows in arms.items():
-        if [p["position"] for p in rows] != [1, 2, 3, 4]:
-            raise ValueError(f"{name}: need all four measured positions")
+        if [p["position"] for p in rows] != required:
+            raise ValueError(f"{name}: unexpected measured positions")
         for r in rows:
             for field in ("ms_per_token", "psi_memory_pct", "psi_io_pct"):
                 if not number(r[field]) or r[field] < 0:
@@ -36,7 +37,9 @@ def compare(arms):
             deltas.extend([row["AB"], row["BA"]])
         results.append(row)
     direction = "inconclusive"
-    if deltas and max(deltas) < 0:
+    if cross_prompt and common != required:
+        direction = "inconclusive"
+    elif deltas and max(deltas) < 0:
         direction = "lower B ms/token at all common positions"
     elif deltas and min(deltas) > 0:
         direction = "lower A ms/token at all common positions"

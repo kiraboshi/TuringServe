@@ -1,0 +1,201 @@
+{
+  "arms": {
+    "A1": [
+      {
+        "position": 1,
+        "fixture": 0,
+        "ms_per_token": 23.27542708333333,
+        "psi_memory_pct": 0.3507016091245482,
+        "psi_io_pct": 0.7242752901954683,
+        "pressure_excluded": false
+      },
+      {
+        "position": 2,
+        "fixture": 1,
+        "ms_per_token": 24.24444791666667,
+        "psi_memory_pct": 0.04841535331669838,
+        "psi_io_pct": 0.3234065077059291,
+        "pressure_excluded": false
+      },
+      {
+        "position": 3,
+        "fixture": 2,
+        "ms_per_token": 25.492515625,
+        "psi_memory_pct": 0.03741243633251023,
+        "psi_io_pct": 0.27914110438286105,
+        "pressure_excluded": false
+      }
+    ],
+    "B1": [
+      {
+        "position": 1,
+        "fixture": 0,
+        "ms_per_token": 22.100520833333334,
+        "psi_memory_pct": 0.03790873130942518,
+        "psi_io_pct": 0.23720475020851123,
+        "pressure_excluded": false
+      },
+      {
+        "position": 2,
+        "fixture": 1,
+        "ms_per_token": 23.311002604166664,
+        "psi_memory_pct": 0.06392525110609813,
+        "psi_io_pct": 0.34928790673089877,
+        "pressure_excluded": false
+      },
+      {
+        "position": 3,
+        "fixture": 2,
+        "ms_per_token": 24.69059635416667,
+        "psi_memory_pct": 0.4462762668244643,
+        "psi_io_pct": 1.9536961368289867,
+        "pressure_excluded": false
+      }
+    ],
+    "B2": [
+      {
+        "position": 1,
+        "fixture": 0,
+        "ms_per_token": 22.176502604166668,
+        "psi_memory_pct": 0.0710057278269139,
+        "psi_io_pct": 0.3011020444810484,
+        "pressure_excluded": false
+      },
+      {
+        "position": 2,
+        "fixture": 1,
+        "ms_per_token": 23.562927083333335,
+        "psi_memory_pct": 0.09720178599898999,
+        "psi_io_pct": 1.7972399192852841,
+        "pressure_excluded": false
+      },
+      {
+        "position": 3,
+        "fixture": 2,
+        "ms_per_token": 24.8896640625,
+        "psi_memory_pct": 0.07828668192681598,
+        "psi_io_pct": 0.4439632651056928,
+        "pressure_excluded": false
+      }
+    ],
+    "A2": [
+      {
+        "position": 1,
+        "fixture": 0,
+        "ms_per_token": 22.963341145833336,
+        "psi_memory_pct": 0.08185456681242322,
+        "psi_io_pct": 0.2797131157446961,
+        "pressure_excluded": false
+      },
+      {
+        "position": 2,
+        "fixture": 1,
+        "ms_per_token": 24.098614583333333,
+        "psi_memory_pct": 0.04657079852270322,
+        "psi_io_pct": 0.2226761341640616,
+        "pressure_excluded": false
+      },
+      {
+        "position": 3,
+        "fixture": 2,
+        "ms_per_token": 25.588244791666668,
+        "psi_memory_pct": 0.017408271374351695,
+        "psi_io_pct": 0.5269360829471249,
+        "pressure_excluded": false
+      }
+    ]
+  },
+  "b_minus_a_ms_per_token": [
+    {
+      "position": 1,
+      "AB": -1.1749062499999958,
+      "BA": -0.7868385416666683
+    },
+    {
+      "position": 2,
+      "AB": -0.9334453125000053,
+      "BA": -0.5356874999999981
+    },
+    {
+      "position": 3,
+      "AB": -0.8019192708333307,
+      "BA": -0.6985807291666681
+    }
+  ],
+  "common_positions": [
+    1,
+    2,
+    3
+  ],
+  "direction": "lower B ms/token at all common positions",
+  "guards": {
+    "A1": {
+      "project": 0,
+      "preflight": [
+        {
+          "memory_pct": 0.14791146421036114,
+          "io_pct": 0.7064026864790112
+        }
+      ],
+      "peak_cpu_c": 76.0,
+      "peak_gpu_c": 72.44,
+      "free_before_mib": 5415.2,
+      "warmup_pct": {
+        "memory": 0.01184477487554169,
+        "io": 0.2222637167822235
+      }
+    },
+    "B1": {
+      "project": 2,
+      "preflight": [
+        {
+          "memory_pct": 0.4769891209432751,
+          "io_pct": 0.6475628772251117
+        }
+      ],
+      "peak_cpu_c": 81.0,
+      "peak_gpu_c": 76.12,
+      "free_before_mib": 5415.2,
+      "warmup_pct": {
+        "memory": 1.7628451957772537,
+        "io": 2.250187225779143
+      }
+    },
+    "B2": {
+      "project": 2,
+      "preflight": [
+        {
+          "memory_pct": 7.885352280613533,
+          "io_pct": 9.550400445783504
+        },
+        {
+          "memory_pct": 0.12292317530837574,
+          "io_pct": 0.526967662516873
+        }
+      ],
+      "peak_cpu_c": 83.0,
+      "peak_gpu_c": 77.47,
+      "free_before_mib": 5415.2,
+      "warmup_pct": {
+        "memory": 0.010569429461559436,
+        "io": 0.13612144003523519
+      }
+    },
+    "A2": {
+      "project": 0,
+      "preflight": [
+        {
+          "memory_pct": 0.25793728868029364,
+          "io_pct": 0.5891615938710408
+        }
+      ],
+      "peak_cpu_c": 84.0,
+      "peak_gpu_c": 77.03,
+      "free_before_mib": 5415.2,
+      "warmup_pct": {
+        "memory": 0.07150145099542715,
+        "io": 0.47924024124926257
+      }
+    }
+  }
+}

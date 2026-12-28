@@ -498,7 +498,7 @@ Position 1 exceeded the unrounded request pressure limits in A1 (1.3268% memory)
 
     python3 scripts/q4/compare_project.py timedA1 timedB1 timedB2 timedA2
 
-### Proposed cross-prompt replication (not run)
+### Cross-prompt replication protocol (predeclared in b054ca0)
 
 Freeze the three distinct fixtures and expected UTF-8 visible-text hashes from [cold_screen.py](../../../scripts/q4/cold_screen.py) before launch. The archived stock3, stock4, block1 and block2 packets independently reproduce all three hashes and prompt counts. Never derive the expected answer from a new arm. These are regression references. They do not establish story quality, factual accuracy, code correctness or token-level equivalence.
 
@@ -506,3 +506,22 @@ Freeze the three distinct fixtures and expected UTF-8 visible-text hashes from [
 2. Measure exactly 384 tokens each for lighthouse, cloud guide and library code in that order on every launch. Require 56, 52 and 59 prompt tokens respectively, zero cached tokens, length finish, stream terminator, matching prompt and response hashes and positive finite timing. Require all twelve measured responses to pass even if pressure excludes timing. Stop on the first guard or validation failure, retain partial evidence and do not retry.
 3. Record monotonic request windows and all four PSI counter deltas around each request. Validate actual launch settings, samples, allocations, clean exit and outputs before advancing. The existing repeated-prompt scorer assumes four identical measured prompts. Use a three-fixture validator instead.
 4. Compute B1−A1 and B2−A2 predicted ms/token for each fixture separately under the same unrounded pressure gates. Require six qualified comparisons with one strict sign for a directional result across this set. If coverage is incomplete or signs conflict, report an inconclusive set result and show the individual qualified differences. No cross-prompt pooling. Fixed order controls prior requests across arms but confounds prompt identity with position. A single series cannot establish sustained throughput.
+
+### Cross-prompt replication results
+
+PROJECT=2 reduced decode time per token for each of the three fixtures in both launch orders. All 12 measured visible outputs matched their pre-existing references, and every measured request passed both unrounded pressure limits. The [aggregate](cross-abba.json) preserves per-request pressure, server decode milliseconds per token, signed differences and launch checks. Differences below use unrounded values. Throughput change is 100 × (A ms/token ÷ B ms/token − 1).
+
+| Fixture | A1 | B1 | B2 | A2 | B1 − A1 | B2 − A2 | Throughput change AB / BA |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Lighthouse | 23.2754 | 22.1005 | 22.1765 | 22.9633 | −1.1749 | −0.7868 | +5.32% / +3.55% |
+| Cloud guide | 24.2444 | 23.3110 | 23.5629 | 24.0986 | −0.9334 | −0.5357 | +4.00% / +2.27% |
+| Library code | 25.4925 | 24.6906 | 24.8897 | 25.5882 | −0.8019 | −0.6986 | +3.25% / +2.81% |
+
+All arms allocated 10920 slots with 5415.2 MiB free beforehand. The B2 preflight needed two five-second windows to clear pressure. B1 warmup exceeded both limits (1.763% memory and 2.250% I/O). All four warmups matched and were excluded. Sampled CPU and GPU peaks were 84 °C and 77.47 °C. No guard failed, and no launch was retried.
+
+This result covers one fixed sequence on the installed build. The code fixture checks visible-text regression only. Pair dispatch was checked separately on the lighthouse fixture. No default was changed.
+
+Use the client once per guarded server, then score the four local directories, each containing results and samples. The scorer checks fixtures and pressure. Verify identities, launch flags, thermal evidence and cleanup separately.
+
+    python3 scripts/q4/cross_project.py run --port 1248 crossA1/results
+    python3 scripts/q4/cross_project.py score crossA1 crossB1 crossB2 crossA2

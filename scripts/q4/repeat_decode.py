@@ -20,16 +20,16 @@ def pressure():
     return counters
 
 
-def run(port, output):
+def run(port, output, *, fixtures=(0, 0, 0, 0), counts=(56,)):
     with urlopen(f"http://127.0.0.1:{port}/slots", timeout=5) as response:
         slots = json.load(response)
         if len(slots) != 1 or slots[0]["is_processing"]:
             raise ValueError("need one idle slot")
     origin = time.monotonic()
-    for position in range(5):
+    for position, index in enumerate((0, *fixtures)):
         limit = 384 if position else 16
         payload = dict(model=MODEL, stream=True, temperature=0, seed=42, cache_prompt=False,
-                       max_tokens=limit, messages=[dict(role="user", content=PROMPTS[0])])
+                       max_tokens=limit, messages=[dict(role="user", content=PROMPTS[index])])
         before = pressure()
         wall = time.time()
         start = time.monotonic()
@@ -37,11 +37,11 @@ def run(port, output):
             row = parse_stream(response, start, limit)
         end = time.monotonic()
         delta = {k: v-before[k] for k, v in pressure().items()}
-        match = row["text_sha256"] == EXPECTED[0] if position else None
-        row.update(position=position, prompt_sha256=digest(PROMPTS[0]), match=match,
+        match = row["text_sha256"] == EXPECTED[index] if position else None
+        row.update(position=position, prompt_sha256=digest(PROMPTS[index]), match=match,
                    wall=wall, start_s=start-origin, end_s=end-origin, **delta)
         print(json.dumps(row), file=output, flush=True)
-        if match is False or row["timings"]["prompt_n"] != 56 or min(delta.values()) < 0:
+        if match is False or row["timings"]["prompt_n"] != counts[index] or min(delta.values()) < 0:
             raise ValueError("invalid reference, prompt count or pressure interval")
 
 
