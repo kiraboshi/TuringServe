@@ -2,6 +2,14 @@ import unittest
 from upstream import summarize
 
 class Discovery(unittest.TestCase):
+    def test_build_time(self):
+        row = dict(number=31182, title="GGML-CUDA: Optimized build time of project ggml-cuda",
+                   state="open", updated_at="2026-12-28T12:18:16Z")
+        runtime = dict(row, number=2, title="CUDA prefill")
+        ranked = summarize([row, runtime], {})["candidates"]
+        self.assertEqual([(r["title"], r["priority"]) for r in ranked],
+                         [(runtime["title"], 3), (row["title"], 1)])
+
     def test_replay(self):
         row = dict(number=1, title="CUDA\n prefill", state="open", updated_at="2026-12-20T01:00:00Z")
         first = summarize([row], {})

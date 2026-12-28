@@ -35,6 +35,9 @@ def summarize(rows, previous, legacy=None):
             raise ValueError("stale upstream response")
         seen[key] = stamp
         priority = sum(weight for weight, pattern in RULES if re.search(pattern, title, re.I))
+        # Build latency is separate from inference latency. Retain for review.
+        if priority and re.search(r"\b(?:build|compile|compilation)[ -]times?\b", title, re.I):
+            priority = 1
         if priority:
             items.append(dict(url=f"https://github.com/{REPO}/pull/{number}", title=title,
                               priority=priority, updated=stamp, state=row["state"],
