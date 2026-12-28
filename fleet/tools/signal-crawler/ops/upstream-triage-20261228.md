@@ -48,3 +48,13 @@ DeltaNet. Skip a GPU trial until there is a compatible implementation.
 For any future port, check state recovery after partial acceptance and exact
 window boundaries before benchmarking memory traffic. The second PR came
 from following the first PR's dependency link.
+
+## Vulkan allocation probing · skip for the CUDA run
+
+The 13:00 UTC refresh surfaced [#33327](https://github.com/ggml-org/llama.cpp/pull/33327).
+At [9305e69](https://github.com/ggml-org/llama.cpp/pull/33327/commits/9305e695c1680d5934c8d2e14a672643b4aab91b),
+the proposed change in `src/llama-moe-cache.cpp` checks the backend registry
+name before probing larger allocations. Only Vulkan qualifies for that probe.
+Revisit for Vulkan allocation failures. The local CUDA experiment concerns
+the distribution of a fixed budget among three matrix sizes, so this probe
+does not address its remaining cache misses.
